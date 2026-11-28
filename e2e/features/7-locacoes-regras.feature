@@ -481,14 +481,14 @@ Funcionalidade: Regras de Negócio de Locações
   #    que mostrava "Valor Total". Este cenário conferia aquele comprovante;
   #    precisa ser reescrito para conferir a soma aluguel + garagem em outro
   #    lugar (resumo verde do formulário, antes de salvar).
-  @quebrado
-  Cenário: Comprovante de Contrato - Somar aluguel e garagem
+  # ⚠️ 28/nov/2026 (#121): reescrito -- confere a soma no card da locação na lista.
+  @sistemaCompleto
+  Cenário: Locação com garagem - valor do card soma aluguel e garagem
     Dado que existe uma locação com:
       | campo          | valor   |
       | Aluguel        | 1500.00 |
       | Garagem        | 400.00  |
-    Então no campo "Valor Total" devo ver "1900.00"
-    E não apenas o valor do aluguel
+    Então o card da locação na lista deve mostrar "1900.00" como valor do aluguel
 
   # ⚠️ Corrigido em 13/set/2026 (issue #99, cluster "Locações") -- 2 causas:
   # 1) não existe (e nunca existiu) botão "Encerrar Locação" na tela -- o
