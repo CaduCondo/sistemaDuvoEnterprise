@@ -967,7 +967,13 @@ export default function Payments() {
                 title={`Recibo ${idx + 1}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleViewReceipt(p, entry);
+                  // #86: só abre o recibo "daquela parcela" quando existe HISTÓRICO real de
+                  // pagamentos. Sem histórico o "recibo 1" é artificial (o próprio pagamento da
+                  // linha): abrir como parcela pulava a busca dos dados completos e descartava o
+                  // detalhamento -- o recibo da rescisão (e o de aluguel com proporcional/multa)
+                  // caía no modelo genérico de aluguel.
+                  const temHistorico = Array.isArray(p.partialPayments) && p.partialPayments.length > 0;
+                  handleViewReceipt(p, temHistorico ? entry : undefined);
                 }}
               >
                 {idx + 1}
