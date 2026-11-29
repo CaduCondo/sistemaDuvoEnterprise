@@ -45,3 +45,48 @@ describe("edição do Código PIX por linha (#138)", () => {
     expect(deveSalvarPix("ABC", "")).toBe(true);
   });
 });
+
+// Issue #144 (Cadu, 29/nov/2026): digitar o Código PIX numa linha de um recebimento pago em
+// partes copiava o código para as outras linhas. Cada linha tem o seu próprio código.
+import { aplicarPixNaLinha, pixDaEntrada } from "../edicaoPix";
+
+describe("Código PIX próprio de cada linha (#144)", () => {
+  const duasPartes = [{ amount: 600 }, { amount: 400 }];
+
+  test("digitar na 1ª linha NÃO muda a 2ª (o defeito copiava para todas)", () => {
+    const r = aplicarPixNaLinha({ partialPayments: duasPartes, pixDoPagamento: null, indice: 0, valor: "AAA" });
+    expect(pixDaEntrada(r.partialPayments[0], r.pixDoPagamento)).toBe("AAA");
+    expect(pixDaEntrada(r.partialPayments[1], r.pixDoPagamento)).toBe("");
+  });
+
+  test("cada linha aceita um código diferente", () => {
+    const a = aplicarPixNaLinha({ partialPayments: duasPartes, pixDoPagamento: null, indice: 0, valor: "AAA" });
+    const b = aplicarPixNaLinha({ partialPayments: a.partialPayments, pixDoPagamento: a.pixDoPagamento, indice: 1, valor: "BBB" });
+    expect(pixDaEntrada(b.partialPayments[0], b.pixDoPagamento)).toBe("AAA");
+    expect(pixDaEntrada(b.partialPayments[1], b.pixDoPagamento)).toBe("BBB");
+  });
+
+  test("recebimento antigo com um código só (todas as linhas mostram o mesmo): editar uma linha não mexe nas outras", () => {
+    const r = aplicarPixNaLinha({ partialPayments: duasPartes, pixDoPagamento: "ANTIGO", indice: 1, valor: "NOVO" });
+    expect(pixDaEntrada(r.partialPayments[0], r.pixDoPagamento)).toBe("ANTIGO");
+    expect(pixDaEntrada(r.partialPayments[1], r.pixDoPagamento)).toBe("NOVO");
+  });
+
+  test("editar a linha do saldo em aberto (sem entrada) não muda as linhas já pagas", () => {
+    const r = aplicarPixNaLinha({ partialPayments: duasPartes, pixDoPagamento: "ANTIGO", indice: null, valor: "SALDO" });
+    expect(r.pixDoPagamento).toBe("SALDO");
+    expect(pixDaEntrada(r.partialPayments[0], r.pixDoPagamento)).toBe("ANTIGO");
+    expect(pixDaEntrada(r.partialPayments[1], r.pixDoPagamento)).toBe("ANTIGO");
+  });
+
+  test("recebimento sem histórico (1 linha) continua guardando no próprio recebimento", () => {
+    const r = aplicarPixNaLinha({ partialPayments: [], pixDoPagamento: null, indice: null, valor: "UNICO" });
+    expect(r.pixDoPagamento).toBe("UNICO");
+    expect(r.partialPayments).toEqual([]);
+  });
+
+  test("não altera a lista original (sem efeito colateral)", () => {
+    aplicarPixNaLinha({ partialPayments: duasPartes, pixDoPagamento: null, indice: 0, valor: "AAA" });
+    expect(duasPartes[0]).toEqual({ amount: 600 });
+  });
+});
