@@ -16,7 +16,7 @@ sequenciais. Um cenário sem nenhuma das duas está fora de propósito (ver
 
 | Tag | O que é | Quem tem |
 |---|---|---|
-| `@smoke` | **Rodada 1.** Poucos cenários, rápidos, críticos — os que se quebrarem param o sistema ou mexem em dinheiro. Roda a cada push, primeiro. | 13 cenários (lista completa abaixo) |
+| `@smoke` | **Rodada 1.** Poucos cenários, rápidos, críticos — os que se quebrarem param o sistema ou mexem em dinheiro. Roda a cada push, primeiro. | 14 cenários (lista completa abaixo) |
 | `@sistemaCompleto` | **Rodada 2.** Todo o resto: cada regra de negócio, arquivo por arquivo. Roda a cada push, só depois do `@smoke` passar. Por definição, cobre tudo que o `@smoke` não cobre — nenhum cenário é testado duas vezes. | 142 cenários (todos os outros "saudáveis") |
 | `@quebrado` | Cenário com **defeito conhecido no teste** (não no sistema) — o preparo não cria o dado que o cenário confere, ou o cenário procura algo que a tela nunca teve. Fora das duas rodadas até ser corrigido, para não virar vermelho permanente (ver "Por que foi feito assim"). | nenhum hoje (ver abaixo) |
 | *(sem tag)* | Cenário que é o **contrato de uma funcionalidade que ainda não existe** — não é defeito de teste, é o produto que falta. Fica assim até a funcionalidade ser implementada. | 2 cenários (lista abaixo) |
@@ -73,8 +73,8 @@ Se aparecer um novo defeito de teste, marcar `@quebrado` e listar aqui.
 |---|---|
 | `9-regressao-visual.feature` | Breadcrumbs corretos em todas as páginas |
 
-Conferência rápida da soma: 13 (`@smoke`) + 157 (`@sistemaCompleto`) + 6
-(`@quebrado`) + 1 (sem tag) = **177**, que é o total que
+Conferência rápida da soma (29/nov/2026): 14 (`@smoke`) + 204 (`@sistemaCompleto`) + 0
+(`@quebrado`) + 2 (sem tag) = **220**, que é o total que
 `npm run test:bdd:dry` reporta. Se essa soma não fechar, alguma tag está
 errada.
 
