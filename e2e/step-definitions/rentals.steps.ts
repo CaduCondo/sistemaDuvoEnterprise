@@ -2021,12 +2021,20 @@ Then('não apenas o valor do aluguel', async function() {
  */
 Then('a data de término deve ser atualizada para {string}', async function(this: CustomWorld, date: string) {
   const DatabaseHelper = (await import('../helpers/database.helper')).default;
-  const rental = await DatabaseHelper.getRental(this.rentalId!);
-
   const [day, month, year] = date.split('/');
   const expectedValue = `${year}-${month}-${day}`;
 
-  expect(rental.end_date).toBe(expectedValue);
+  // 29/nov/2026 (#121): a rescisão grava em várias etapas depois do clique em
+  // "Confirmar"; ler o banco uma única vez, após espera fixa de 2s, falhou numa
+  // rodada do CI (data ainda "2026-12-31") e passou na seguinte -- teste instável.
+  // Espera até 25s o valor chegar, e continua falhando de verdade se nunca chegar.
+  await expect
+    .poll(async () => (await DatabaseHelper.getRental(this.rentalId!)).end_date, {
+      message: `a data de término da locação não virou ${expectedValue}`,
+      timeout: 25000,
+      intervals: [500, 1000, 2000],
+    })
+    .toBe(expectedValue);
 });
 
 /**
