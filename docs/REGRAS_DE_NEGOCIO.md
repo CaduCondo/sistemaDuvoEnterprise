@@ -1900,6 +1900,15 @@ SENÃO:
 - Editar código PIX diretamente na tabela
 - Botões: Salvar / Cancelar
 
+**5.1.1 Cada linha tem o seu Código PIX (issue #144, 29/nov/2026)**
+Um recebimento pago em mais de uma vez aparece no Financeiro em **várias linhas**
+(uma por pagamento). Passo a passo:
+1. Clique no código PIX da linha que você quer preencher e digite.
+2. Aperte Enter. Só **aquela** linha guarda o código; as outras não mudam.
+3. Cada linha aceita um código diferente.
+Recebimentos antigos, que tinham um código só (todas as linhas mostravam o mesmo),
+continuam mostrando esse código nas linhas que você ainda não editou.
+
 **5.2 Validação**
 - Permitir qualquer string alfanumérica
 - Salvar na tabela `payments` → campo `payment_code`
