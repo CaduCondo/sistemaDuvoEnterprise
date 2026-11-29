@@ -2019,7 +2019,7 @@ Then('não apenas o valor do aluguel', async function() {
  * mesmo padrão já usado no passo vizinho ("os pagamentos após... devem ser
  * cancelados").
  */
-Then('a data de término deve ser atualizada para {string}', async function(this: CustomWorld, date: string) {
+Then('a data de término deve ser atualizada para {string}', { timeout: 40 * 1000 }, async function(this: CustomWorld, date: string) {
   const DatabaseHelper = (await import('../helpers/database.helper')).default;
   const [day, month, year] = date.split('/');
   const expectedValue = `${year}-${month}-${day}`;
