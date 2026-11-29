@@ -81,3 +81,16 @@ Funcionalidade: Permissões do Perfil Admin
     Quando acesso "/settings"
     E clico na aba "Permissões"
     Então devo ver a lista de perfis e permissões
+  # #121 (telas sem cenário): as abas E-mails e Logs só eram abertas por ninguém. Só leitura --
+  # não mexe em nenhum dado, só prova que a tela abre com o conteúdo certo para o Admin.
+  @sistemaCompleto
+  Cenário: Admin abre a aba E-mails das Configurações
+    Quando abro a aba "E-mails" das Configurações
+    Então devo ver "Configurações de E-mail"
+    E devo ver "Controle quais e-mails automáticos o sistema deve enviar"
+
+  @sistemaCompleto
+  Cenário: Admin abre a aba Logs das Configurações
+    Quando abro a aba "Logs" das Configurações
+    Então devo ver "Logs de Auditoria"
+    E devo ver "Histórico completo de ações no sistema"
