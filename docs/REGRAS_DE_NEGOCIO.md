@@ -4039,8 +4039,17 @@ não exigiu migração.
      mudaram (e os valores antigo/novo, exceto em **inquilinos**: ali só o nome
      dos campos, para não copiar dado pessoal para o histórico).
 3. O histórico **não pode ser alterado nem apagado** pelas telas.
-4. Alteração que só mexe na data de atualização não entra no histórico (não
-   polui).
+4. Alteração que só mexe na data de atualização (ou no código PIX, que a tela
+   gera sozinha ao abrir o recebimento) não entra no histórico (não polui).
+5. **Login e logout**: cada entrada e cada saída de verdade ficam registradas
+   **uma vez**. Clicar várias vezes em "Sair" não cria várias linhas, e uma
+   saída seguida de um novo login registra as duas (issue #143).
+6. Criação e exclusão têm resumo legível ("Imóvel criado(a)", "Recebimento
+   excluído(a)"); a edição mostra "Campos alterados: ...".
+7. **Tela Logs**: por padrão mostra só o que **pessoas** fizeram. O que o sistema
+   faz sozinho (rotinas e os testes automáticos do DEV, que criam e apagam
+   milhares de registros, sem usuário) fica escondido; marque "Mostrar ações do
+   sistema" para ver. Mostra os 200 mais recentes.
 
 **Detalhes que importam**
 
@@ -4051,5 +4060,6 @@ não exigiu migração.
   verdade é a das issues #94/#123 (permissões no servidor).
 - Os registros do banco levam `origem = banco` no detalhe, para distinguir dos
   registros que as telas já faziam (login, usuário etc.).
-- Banco: migration `20261126120000_trilha_de_autoria.sql`. **Aplicada no DEV;
-  em PRODUÇÃO ainda não** — precisa rodar antes de levar a `develop` para a `main`.
+- Banco: migrations `20261126120000_trilha_de_autoria.sql` e
+  `20261129120000_trilha_resumo_legivel.sql` (resumos, #143). **Aplicadas no DEV;
+  em PRODUÇÃO ainda não** — rodar as duas, nessa ordem, antes de levar a `develop` para a `main`.
