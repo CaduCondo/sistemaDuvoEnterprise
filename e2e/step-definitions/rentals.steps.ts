@@ -2173,6 +2173,11 @@ Then('o card da locação na lista deve mostrar {string} como valor do aluguel',
   }
   await this.page.goto('/rentals');
   await this.page.waitForLoadState('domcontentloaded');
+  // A lista abre em TABELA; o rótulo "Valor do Aluguel" só existe nos cards (modo grade).
+  // Filtra pelo inquilino único do teste para o card dele aparecer sem depender de página.
+  await this.page.locator('#rentals-view-grid').click();
+  await this.page.locator('#rentals-search-input').fill(this.tenantName ?? '');
+  await this.page.waitForTimeout(800);
 
   const esperado = parseFloat(esperadoTexto);
   const formatado = esperado.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
