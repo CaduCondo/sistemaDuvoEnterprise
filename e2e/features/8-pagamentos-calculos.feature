@@ -256,3 +256,15 @@ Funcionalidade: Cálculos e Regras de Pagamentos
     Dado que existe um recebimento pendente de "1000.00" vencido em janeiro de 2030
     Quando registro o pagamento desse recebimento em "2030-01-20" sem remover multa nem juros
     Então o valor esperado gravado deve ser o aluguel mais multa e juros dos percentuais configurados
+
+  # #121 (pagamento parcial): pagar o recebimento em duas vezes pela tela. Depois da 1a parte o
+  # recebimento fica "Parcial" com o que foi pago; depois da 2a fecha como "Pago" com a soma das
+  # duas e o histórico guarda cada parte (a soma nunca pode duplicar nem perder uma parte).
+  @sistemaCompleto
+  Cenário: Pagar o recebimento em duas partes - fica parcial e depois pago, com histórico (#121)
+    Dado que existe um recebimento pendente de "1000.00" vencido em janeiro de 2030
+    Quando registro pela tela um pagamento de "400.00" desse recebimento
+    Então o recebimento deve ficar "partial" com "400.00" pago e 1 pagamentos no histórico
+    Quando registro pela tela um pagamento de "600.00" desse recebimento
+    Então o recebimento deve ficar "paid" com "1000.00" pago e 2 pagamentos no histórico
+    E os valores do histórico do recebimento devem ser "400.00,600.00"
