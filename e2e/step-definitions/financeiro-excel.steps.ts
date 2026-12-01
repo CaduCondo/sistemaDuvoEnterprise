@@ -23,12 +23,14 @@ When('clico em Exportar Excel do Financeiro e guardo a planilha', { timeout: 60 
 function linhasDoInquilino(world: CustomWorld): Record<string, unknown>[] {
   const wb = XLSX.readFile(world.testData.financeiroXlsx);
   const linhas = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-  return linhas.filter((l) => String(l['Inquilino']) === world.testData.pix.inquilino);
+  // O nome gravado leva o selo [E2E] na frente: compara por trecho, como a tela faz.
+  return linhas.filter((l) => String(l['Inquilino']).includes(world.testData.pix.inquilino));
 }
 
 Then('a planilha deve ter {int} linhas desse recebimento com os valores pagos {string}', async function (this: CustomWorld, qtd: number, valores: string) {
   const linhas = linhasDoInquilino(this);
-  expect(linhas, `a planilha deveria ter ${qtd} linhas desse recebimento`).toHaveLength(qtd);
+  const nomes = [...new Set(XLSX.utils.sheet_to_json<Record<string, unknown>>(XLSX.readFile(this.testData.financeiroXlsx).Sheets[XLSX.readFile(this.testData.financeiroXlsx).SheetNames[0]], { defval: '' }).map((l) => String(l['Inquilino'])))];
+  expect(linhas, `a planilha deveria ter ${qtd} linhas desse recebimento (inquilinos na planilha: ${nomes.join(' | ')})`).toHaveLength(qtd);
   const pagos = linhas.map((l) => Number(l['Valor Pago']).toFixed(2)).join(',');
   expect(pagos, 'os valores pagos da planilha não batem com os pagamentos feitos').toBe(valores);
   for (const l of linhas) expect(String(l['Status']), 'status errado na planilha').toBe('Pago');
@@ -42,6 +44,6 @@ Then('a planilha deve mostrar o Código PIX {string} na {int}ª linha desse rece
 Then('a planilha não deve ter linhas de outros inquilinos', async function (this: CustomWorld) {
   const wb = XLSX.readFile(this.testData.financeiroXlsx);
   const linhas = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-  const outros = linhas.filter((l) => String(l['Inquilino']) !== this.testData.pix.inquilino && String(l['Inquilino']).trim() !== '');
+  const outros = linhas.filter((l) => !String(l['Inquilino']).includes(this.testData.pix.inquilino) && String(l['Inquilino']).trim() !== '');
   expect(outros.length, 'a planilha trouxe linhas de fora do filtro da tela').toBe(0);
 });
