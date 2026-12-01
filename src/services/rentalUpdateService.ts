@@ -3,6 +3,7 @@ import type { Rental } from "@/types";
 import { diasProporcionalFimContrato } from "@/lib/contractEnd";
 import { calcularProporcionalAluguelEGaragem } from "@/lib/rentalCalculations";
 import { dataLocalISO } from "@/lib/dateLocal";
+import { calcularAjusteDeVencimento } from "@/lib/ajusteVencimento";
 
 /**
  * Service para gerenciar atualizações de recebimentos quando uma locação é editada
@@ -418,6 +419,21 @@ export async function syncPaymentDueDay(
     return;
   }
 
+  // #146: os dias entre o vencimento antigo e o novo (quando o novo é mais tarde) são cobrados UMA
+  // vez, no primeiro recebimento regular em aberto. Os valores vêm da locação.
+  const { data: locacao } = await supabase
+    .from("rentals")
+    .select("rent_value, has_garage, garage_value")
+    .eq("id", rentalId)
+    .single();
+  const aluguelMensal = Number(locacao?.rent_value || 0);
+  const garagemMensal = locacao?.has_garage ? Number(locacao?.garage_value || 0) : 0;
+  const ehRegular = (p: any) => !p.contract_end && p.payment_kind !== "agreement" && p.payment_kind !== "termination";
+  const alvoDoAjuste = [...(payments as any[])]
+    .filter(ehRegular)
+    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))[0];
+  const hoje = dataLocalISO();
+
   let atualizados = 0;
   for (const payment of payments as any[]) {
     // Fim de contrato (proporcional final e recebimento de Fim de Contrato)
@@ -437,9 +453,34 @@ export async function syncPaymentDueDay(
 
     if (novaDataVencimento === payment.due_date) continue;
 
+    const atualizacao: Record<string, unknown> = { due_date: novaDataVencimento };
+
+    // Saiu do atraso: com o vencimento novo (depois de hoje) o recebimento volta a ser pendente.
+    if (payment.status === "overdue" && novaDataVencimento >= hoje) atualizacao.status = "pending";
+
+    if (alvoDoAjuste && payment.id === alvoDoAjuste.id && payment.payment_kind !== "termination") {
+      const ajuste = calcularAjusteDeVencimento({
+        vencimentoAntigo: payment.due_date,
+        novoDia: newPaymentDay,
+        aluguel: aluguelMensal,
+        garagem: garagemMensal,
+      });
+      if (ajuste.total > 0) {
+        const detalhe: any[] = Array.isArray(payment.breakdown) && payment.breakdown.length > 0
+          ? [...payment.breakdown]
+          : [{ type: "addition", amount: Number(payment.expected_amount || 0), description: "Aluguel" }];
+        detalhe.push({ type: "addition", amount: ajuste.aluguel, description: ajuste.descricaoAluguel });
+        if (ajuste.garagem > 0) {
+          detalhe.push({ type: "addition", amount: ajuste.garagem, description: ajuste.descricaoGaragem });
+        }
+        atualizacao.breakdown = detalhe;
+        atualizacao.expected_amount = Math.round((Number(payment.expected_amount || 0) + ajuste.total) * 100) / 100;
+      }
+    }
+
     const { error: updateError } = await supabase
       .from("payments")
-      .update({ due_date: novaDataVencimento })
+      .update(atualizacao)
       .eq("id", payment.id);
 
     if (updateError) throw updateError;
