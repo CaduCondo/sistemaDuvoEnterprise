@@ -21,7 +21,7 @@ const MESES: Record<string, number> = {
 };
 
 /** "Março/2026" -> { mes: 3, ano: 2026, nomeDoMes: "Março" } */
-function lerPeriodo(periodoBR: string) {
+export function lerPeriodo(periodoBR: string) {
   const [nomeDoMes, ano] = periodoBR.split('/');
   const mes = MESES[nomeDoMes.trim().toLowerCase()];
   if (!mes) throw new Error(`Não reconheci o mês "${nomeDoMes}" em "${periodoBR}".`);
