@@ -80,6 +80,7 @@ import { useAlert } from "@/contexts/AlertContext";
 import * as XLSX from "xlsx";
 import { Payment, Property, Rental, Tenant } from "@/types";
 import { formatCurrency } from "@/lib/masks";
+import { locaisVisiveis, podeVerLocal } from "@/lib/permissoesLocal";
 import { CelulaPixEmEdicao, aplicarPixNaLinha, chaveDaLinha, deveSalvarPix, linhaEstaEmEdicao, pixDaEntrada } from "@/lib/edicaoPix";
 import { tituloDoPeriodo } from "@/lib/mesesFinanceiro";
 import { HelpDialog } from "@/components/HelpDialog";
@@ -944,11 +945,12 @@ export default function Financial() {
 
       // 🔥 APLICAR FILTRO DE LOCALIZAÇÃO NOS PAGAMENTOS
       let filteredPayments = formattedPayments;
-      if (user?.role === "financial" && allowedLocations.length > 0) {
-        filteredPayments = formattedPayments.filter(payment => {
-          const locationId = payment.property?.locationId;
-          return locationId && allowedLocations.includes(locationId);
-        });
+      // #148: financeiro sem nenhum local liberado não vê nenhum (lista vazia NÃO é "sem restrição").
+      const restricaoDeLocais = locaisVisiveis(user?.role, allowedLocations);
+      if (restricaoDeLocais !== null) {
+        filteredPayments = formattedPayments.filter(payment =>
+          podeVerLocal(restricaoDeLocais, payment.property?.locationId)
+        );
       }
 
       // Atualizar cache com dados já filtrados
@@ -1308,8 +1310,9 @@ export default function Financial() {
 
       // Se nenhum local selecionado
       if (locationIds.length === 0) {
-        if (isFinancial && allowedLocationIds.length > 0) {
-          // Para usuários financeiros, filtrar pelos locais permitidos
+        if (isFinancial) {
+          // Para usuários financeiros, filtrar pelos locais permitidos (#148: lista vazia = nenhum;
+          // o PostgREST devolve vazio para `in.()`, e o filtro de pagamentos acima também zera).
           query = query.in("location_id", allowedLocationIds);
         }
         // Para admin/broker, busca todos
@@ -1778,9 +1781,10 @@ export default function Financial() {
     
     if (selectedLocationIds.length === 0) {
       // Quando nenhum local selecionado, para financeiros filtrar pelos permitidos
-      if (isFinancial && allowedLocationIds.length > 0) {
+      if (isFinancial) {
+        // #148: lista vazia = nenhum local liberado = nenhuma despesa.
         filteredExpenses = locationExpensesData.filter(expense => 
-          allowedLocationIds.includes(expense.location_id)
+          podeVerLocal(locaisVisiveis("financial", allowedLocationIds), expense.location_id)
         );
       }
       // Para admin/broker, usa todos
@@ -1862,7 +1866,8 @@ export default function Financial() {
     }));
     
     // 🔥 FILTRO: Para usuários financeiros, mostrar apenas locais permitidos
-    if (isFinancial && allowedLocationIds.length > 0) {
+    if (isFinancial) {
+      // #148: sem nenhum local liberado, o filtro não oferece nenhum.
       options = options.filter(opt => allowedLocationIds.includes(opt.id));
     }
     
