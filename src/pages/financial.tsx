@@ -80,7 +80,7 @@ import { useAlert } from "@/contexts/AlertContext";
 import * as XLSX from "xlsx";
 import { Payment, Property, Rental, Tenant } from "@/types";
 import { formatCurrency } from "@/lib/masks";
-import { CelulaPixEmEdicao, chaveDaLinha, deveSalvarPix, linhaEstaEmEdicao } from "@/lib/edicaoPix";
+import { CelulaPixEmEdicao, aplicarPixNaLinha, chaveDaLinha, deveSalvarPix, linhaEstaEmEdicao, pixDaEntrada } from "@/lib/edicaoPix";
 import { tituloDoPeriodo } from "@/lib/mesesFinanceiro";
 import { HelpDialog } from "@/components/HelpDialog";
 
@@ -829,6 +829,9 @@ export default function Financial() {
           return {
             ...base,
             _rowKey: `${base.id}-${index}`,
+            // #144: cada linha tem o seu próprio Código PIX (guardado na entrada do histórico).
+            _entryIndex: index,
+            pixCode: pixDaEntrada(entry, payment.pix_code),
             // Valor esperado desse boleto como um todo (o mais atual, já
             // com multa/juros do último pagamento) — usado para somar os
             // totais 1 vez por boleto, não 1 vez por linha exibida.
@@ -1614,7 +1617,8 @@ export default function Financial() {
 
   const handleStartPixEdit = (payment: Payment) => {
     cancelouPixRef.current = false; // nova edição: esquece um cancelamento anterior
-    setEditingPixCell({ id: payment.id, rowKey: chaveDaLinha(payment as any) });
+    const indice = (payment as any)._entryIndex;
+    setEditingPixCell({ id: payment.id, rowKey: chaveDaLinha(payment as any), indice: typeof indice === "number" ? indice : null });
     setEditingPixValue(payment.pixCode || "");
   };
 
@@ -1626,7 +1630,7 @@ export default function Financial() {
     if (!editingPixCell || salvandoPixRef.current) return;
 
     // Clicou e saiu sem mudar nada: só fecha o campo (sem gravar nem avisar "sucesso").
-    const original = payments.find((p) => p.id === editingPixCell.id)?.pixCode;
+    const original = payments.find((p) => chaveDaLinha(p as any) === editingPixCell.rowKey)?.pixCode;
     if (!deveSalvarPix(original, editingPixValue)) {
       setEditingPixCell(null);
       setEditingPixValue("");
@@ -1635,20 +1639,41 @@ export default function Financial() {
 
     salvandoPixRef.current = true;
     try {
+      // #144: lê o recebimento no banco na hora (não confia na tela) e grava o código SÓ na linha
+      // clicada; as outras linhas do mesmo recebimento não mudam.
+      const { data: atual, error: erroLeitura } = await supabase
+        .from("payments")
+        .select("pix_code, partial_payments")
+        .eq("id", editingPixCell.id)
+        .single();
+      if (erroLeitura) throw erroLeitura;
+
+      const novo = aplicarPixNaLinha({
+        partialPayments: Array.isArray(atual?.partial_payments) ? (atual!.partial_payments as any[]) : [],
+        pixDoPagamento: atual?.pix_code,
+        indice: editingPixCell.indice ?? null,
+        valor: editingPixValue,
+      });
+
       const { error } = await supabase
         .from("payments")
-        .update({ pix_code: editingPixValue })
+        .update({ pix_code: novo.pixDoPagamento, partial_payments: novo.partialPayments as any })
         .eq("id", editingPixCell.id);
 
       if (error) throw error;
 
-      // Atualizar estado local
+      // Atualizar estado local: cada linha do recebimento mostra o seu próprio código.
       setPayments(prevPayments =>
-        prevPayments.map(p =>
-          p.id === editingPixCell.id
-            ? { ...p, pixCode: editingPixValue }
-            : p
-        )
+        prevPayments.map(p => {
+          if (p.id !== editingPixCell.id) return p;
+          const i = (p as any)._entryIndex;
+          return {
+            ...p,
+            pixCode: typeof i === "number"
+              ? pixDaEntrada(novo.partialPayments[i], novo.pixDoPagamento)
+              : (novo.pixDoPagamento ?? ""),
+          };
+        })
       );
 
       showAlert({

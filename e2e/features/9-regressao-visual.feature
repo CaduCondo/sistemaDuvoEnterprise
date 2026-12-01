@@ -143,3 +143,11 @@ Funcionalidade: Testes de Regressão Visual
       | /payments   |
       | /financial  |
       | /settings   |
+
+  # #145 (produção, 30/nov/2026): com lang="en" o Chrome traduzia a tela sozinho (Signore virava "Signo")
+  # e o botão ficava preso em "Salvando...". A página tem que declarar português e pedir para não ser traduzida.
+  @sistemaCompleto
+  Cenário: A página declara português e pede para o navegador não traduzir (#145)
+    Quando abro a página inicial do sistema
+    Então o idioma declarado da página deve ser "pt-BR"
+    E a página deve pedir para o navegador não traduzir

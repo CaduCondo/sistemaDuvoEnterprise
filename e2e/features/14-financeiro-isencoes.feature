@@ -65,7 +65,8 @@ Funcionalidade: Isenção de taxa por Local na tela Financeiro
     E nenhuma mensagem de sucesso deve ter aparecido
     Quando aperto Enter no Código PIX
     Então devo ver o aviso "Código PIX atualizado" e fecho no OK
-    E o Código PIX "PIX-ABC-123" deve estar gravado nesse recebimento
+    E o Código PIX "PIX-ABC-123" deve estar gravado na 2ª linha desse recebimento
+    E a 1ª linha desse recebimento não deve ter Código PIX
 
   @sistemaCompleto
   Cenário: Clicar no Código PIX e sair sem digitar não salva nada nem avisa sucesso (#138)
@@ -75,3 +76,25 @@ Funcionalidade: Isenção de taxa por Local na tela Financeiro
     E clico fora do campo de Código PIX
     Então nenhuma mensagem de sucesso deve ter aparecido
     E nenhum Código PIX deve estar gravado nesse recebimento
+
+  # Issue #144 (Cadu, produção, 29/nov/2026): digitou o Código PIX de uma linha de um recebimento
+  # pago em 2 partes e o mesmo código apareceu na outra linha. Cada linha tem o seu registro e
+  # precisa aceitar um código diferente.
+  @sistemaCompleto
+  Cenário: Cada linha de um recebimento pago em 2 partes guarda o seu próprio Código PIX (#144)
+    Dado que existe um local com um recebimento pago em 2 partes de "1500.00" e "300.00" em "Janeiro/2030"
+    Quando abro o Financeiro em "Janeiro/2030" filtrado por esse local
+    E clico no Código PIX da 1ª linha desse recebimento
+    E digito "PIX-AAA-111" no Código PIX sem confirmar
+    E aperto Enter no Código PIX
+    Então devo ver o aviso "Código PIX atualizado" e fecho no OK
+    E a 1ª linha desse recebimento deve mostrar o Código PIX "PIX-AAA-111" na tela
+    E a 2ª linha desse recebimento não deve mostrar Código PIX na tela
+    Quando clico no Código PIX da 2ª linha desse recebimento
+    E digito "PIX-BBB-222" no Código PIX sem confirmar
+    E aperto Enter no Código PIX
+    Então devo ver o aviso "Código PIX atualizado" e fecho no OK
+    E a 1ª linha desse recebimento deve mostrar o Código PIX "PIX-AAA-111" na tela
+    E a 2ª linha desse recebimento deve mostrar o Código PIX "PIX-BBB-222" na tela
+    E o Código PIX "PIX-AAA-111" deve estar gravado na 1ª linha desse recebimento
+    E o Código PIX "PIX-BBB-222" deve estar gravado na 2ª linha desse recebimento

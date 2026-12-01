@@ -447,14 +447,35 @@ Then('devo ver o aviso {string} e fecho no OK', async function (this: CustomWorl
   await expect(alerta).toBeHidden({ timeout: 10000 });
 });
 
-Then('o Código PIX {string} deve estar gravado nesse recebimento', async function (this: CustomWorld, esperado: string) {
+/**
+ * #144: o Código PIX de cada linha mora na própria entrada do histórico de pagamentos
+ * (`partial_payments[i].pix_code`). Linha sem código próprio = null.
+ */
+async function pixDaLinhaNoBanco(world: CustomWorld, posicao: number): Promise<string | null> {
   const { supabaseAdmin } = await import('../helpers/database.helper');
+  const { data } = await supabaseAdmin.from('payments').select('partial_payments').eq('id', world.testData.pix.paymentId).single();
+  const entrada = (data?.partial_payments || [])[posicao - 1];
+  return entrada?.pix_code ?? null;
+}
+
+Then('o Código PIX {string} deve estar gravado na {int}ª linha desse recebimento', async function (this: CustomWorld, esperado: string, posicao: number) {
   await expect
-    .poll(async () => {
-      const { data } = await supabaseAdmin.from('payments').select('pix_code').eq('id', this.testData.pix.paymentId).single();
-      return data?.pix_code ?? null;
-    }, { timeout: 15000, message: 'o Código PIX não foi gravado no banco' })
+    .poll(() => pixDaLinhaNoBanco(this, posicao), { timeout: 15000, message: `o Código PIX não foi gravado na linha ${posicao}` })
     .toBe(esperado);
+});
+
+Then('a {int}ª linha desse recebimento não deve ter Código PIX', async function (this: CustomWorld, posicao: number) {
+  expect(await pixDaLinhaNoBanco(this, posicao), `a linha ${posicao} ganhou um Código PIX que ninguém digitou nela (o código foi copiado de outra linha)`).toBeNull();
+});
+
+Then('a {int}ª linha desse recebimento deve mostrar o Código PIX {string} na tela', async function (this: CustomWorld, posicao: number, esperado: string) {
+  const celula = linhaDoRecebimento(this, posicao).locator('td').last();
+  await expect(celula, `a linha ${posicao} não mostra o Código PIX "${esperado}"`).toHaveText(esperado, { timeout: 15000 });
+});
+
+Then('a {int}ª linha desse recebimento não deve mostrar Código PIX na tela', async function (this: CustomWorld, posicao: number) {
+  const celula = linhaDoRecebimento(this, posicao).locator('td').last();
+  await expect(celula, `a linha ${posicao} mostra um Código PIX que não é dela`).toHaveText('-', { timeout: 15000 });
 });
 
 When('clico fora do campo de Código PIX', async function (this: CustomWorld) {
@@ -464,6 +485,9 @@ When('clico fora do campo de Código PIX', async function (this: CustomWorld) {
 
 Then('nenhum Código PIX deve estar gravado nesse recebimento', async function (this: CustomWorld) {
   const { supabaseAdmin } = await import('../helpers/database.helper');
-  const { data } = await supabaseAdmin.from('payments').select('pix_code').eq('id', this.testData.pix.paymentId).single();
+  const { data } = await supabaseAdmin.from('payments').select('pix_code, partial_payments').eq('id', this.testData.pix.paymentId).single();
   expect(data?.pix_code ?? null, 'o sistema gravou um Código PIX sem eu digitar nada').toBeNull();
+  for (const e of data?.partial_payments || []) {
+    expect(e?.pix_code ?? null, 'o sistema gravou um Código PIX numa linha sem eu digitar nada').toBeNull();
+  }
 });

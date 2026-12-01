@@ -81,3 +81,33 @@ Funcionalidade: Permissões do Perfil Admin
     Quando acesso "/settings"
     E clico na aba "Permissões"
     Então devo ver a lista de perfis e permissões
+  # #121 (telas sem cenário): as abas E-mails e Logs só eram abertas por ninguém. Só leitura --
+  # não mexe em nenhum dado, só prova que a tela abre com o conteúdo certo para o Admin.
+  @sistemaCompleto
+  Cenário: Admin abre a aba E-mails das Configurações
+    Quando abro a aba "E-mails" das Configurações
+    Então devo ver "Configurações de E-mail"
+    E devo ver "Controle quais e-mails automáticos o sistema deve enviar"
+
+  @sistemaCompleto
+  Cenário: Admin abre a aba Logs das Configurações
+    Quando abro a aba "Logs" das Configurações
+    Então devo ver "Logs de Auditoria"
+    E devo ver "Histórico completo de ações no sistema"
+
+  # #143: no print do Cadu, um clique em Sair gravou 3 "Logout" no mesmo segundo. Três cliques
+  # no mesmo instante reproduzem; tem que sobrar UM registro.
+  @sistemaCompleto
+  Cenário: Sair várias vezes seguidas grava um único logout (#143)
+    Quando clico em Sair várias vezes seguidas, sem esperar a tela
+    Então deve existir exatamente 1 log de logout novo desse usuário
+
+  # #143: ações do sistema (testes e rotinas, sem usuário) enchiam a tela de Logs; agora ficam
+  # escondidas até marcar a opção.
+  @sistemaCompleto
+  Cenário: A tela de Logs esconde as ações do sistema até marcar a opção (#143)
+    Dado que existe um log de ação do sistema sem usuário
+    Quando abro a aba "Logs" das Configurações
+    Então não devo ver esse log de ação do sistema
+    Quando marco a opção de mostrar ações do sistema
+    Então devo ver esse log de ação do sistema

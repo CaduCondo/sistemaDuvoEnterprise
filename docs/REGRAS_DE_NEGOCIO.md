@@ -1900,6 +1900,15 @@ SENÃO:
 - Editar código PIX diretamente na tabela
 - Botões: Salvar / Cancelar
 
+**5.1.1 Cada linha tem o seu Código PIX (issue #144, 29/nov/2026)**
+Um recebimento pago em mais de uma vez aparece no Financeiro em **várias linhas**
+(uma por pagamento). Passo a passo:
+1. Clique no código PIX da linha que você quer preencher e digite.
+2. Aperte Enter. Só **aquela** linha guarda o código; as outras não mudam.
+3. Cada linha aceita um código diferente.
+Recebimentos antigos, que tinham um código só (todas as linhas mostravam o mesmo),
+continuam mostrando esse código nas linhas que você ainda não editou.
+
 **5.2 Validação**
 - Permitir qualquer string alfanumérica
 - Salvar na tabela `payments` → campo `payment_code`
@@ -1970,6 +1979,25 @@ refletir o novo valor:
 - **Recebimentos que já estavam desatualizados antes dessa correção**
   foram corrigidos manualmente via SQL direto no banco (não retroativo por
   código — é uma correção pontual dos dados já existentes).
+
+#### Mudar o DIA DE VENCIMENTO da locação (issue #146, 01/dez/2026)
+
+Passo a passo, como o sistema trata quando você troca o dia de vencimento na
+edição da locação (sem mexer nas datas de início/fim):
+
+1. **Todos os recebimentos em aberto** (pendentes e atrasados) passam a vencer
+   no dia novo, cada um no seu mês. Pagos e parciais não mudam. Fim de contrato
+   e parcelas de acordo também não mudam. Mês que não tem o dia novo (31 em
+   novembro) usa o último dia do mês.
+2. **Se o dia novo é mais TARDE** (ex.: 15 → 30), o inquilino ganhou esses
+   dias. Eles são **cobrados uma vez só**, no **primeiro recebimento em aberto**:
+   aluguel ÷ 30 × dias (a garagem entra em linha separada). O detalhamento do
+   recebimento mostra uma linha "Ajuste do novo vencimento (15 dias, de 15/11
+   para 30/11)". Exemplo: aluguel R$ 1.650,00, 15 → 30 = 15 dias = R$ 825,00 a mais.
+3. Um recebimento que estava **atrasado** e passa a vencer depois de hoje volta
+   a ficar **pendente** (não é mais atraso).
+4. Se o dia novo é mais **CEDO**, só a data muda: não se cobra nem se devolve
+   nada. *(Regra a confirmar com o Cadu.)*
 
 ---
 
@@ -4039,8 +4067,17 @@ não exigiu migração.
      mudaram (e os valores antigo/novo, exceto em **inquilinos**: ali só o nome
      dos campos, para não copiar dado pessoal para o histórico).
 3. O histórico **não pode ser alterado nem apagado** pelas telas.
-4. Alteração que só mexe na data de atualização não entra no histórico (não
-   polui).
+4. Alteração que só mexe na data de atualização (ou no código PIX, que a tela
+   gera sozinha ao abrir o recebimento) não entra no histórico (não polui).
+5. **Login e logout**: cada entrada e cada saída de verdade ficam registradas
+   **uma vez**. Clicar várias vezes em "Sair" não cria várias linhas, e uma
+   saída seguida de um novo login registra as duas (issue #143).
+6. Criação e exclusão têm resumo legível ("Imóvel criado(a)", "Recebimento
+   excluído(a)"); a edição mostra "Campos alterados: ...".
+7. **Tela Logs**: por padrão mostra só o que **pessoas** fizeram. O que o sistema
+   faz sozinho (rotinas e os testes automáticos do DEV, que criam e apagam
+   milhares de registros, sem usuário) fica escondido; marque "Mostrar ações do
+   sistema" para ver. Mostra os 200 mais recentes.
 
 **Detalhes que importam**
 
@@ -4051,5 +4088,6 @@ não exigiu migração.
   verdade é a das issues #94/#123 (permissões no servidor).
 - Os registros do banco levam `origem = banco` no detalhe, para distinguir dos
   registros que as telas já faziam (login, usuário etc.).
-- Banco: migration `20261126120000_trilha_de_autoria.sql`. **Aplicada no DEV;
-  em PRODUÇÃO ainda não** — precisa rodar antes de levar a `develop` para a `main`.
+- Banco: migrations `20261126120000_trilha_de_autoria.sql` e
+  `20261129120000_trilha_resumo_legivel.sql` (resumos, #143). **Aplicadas no DEV;
+  em PRODUÇÃO ainda não** — rodar as duas, nessa ordem, antes de levar a `develop` para a `main`.

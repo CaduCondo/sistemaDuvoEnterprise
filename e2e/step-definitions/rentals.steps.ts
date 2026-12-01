@@ -2019,14 +2019,22 @@ Then('não apenas o valor do aluguel', async function() {
  * mesmo padrão já usado no passo vizinho ("os pagamentos após... devem ser
  * cancelados").
  */
-Then('a data de término deve ser atualizada para {string}', async function(this: CustomWorld, date: string) {
+Then('a data de término deve ser atualizada para {string}', { timeout: 40 * 1000 }, async function(this: CustomWorld, date: string) {
   const DatabaseHelper = (await import('../helpers/database.helper')).default;
-  const rental = await DatabaseHelper.getRental(this.rentalId!);
-
   const [day, month, year] = date.split('/');
   const expectedValue = `${year}-${month}-${day}`;
 
-  expect(rental.end_date).toBe(expectedValue);
+  // 29/nov/2026 (#121): a rescisão grava em várias etapas depois do clique em
+  // "Confirmar"; ler o banco uma única vez, após espera fixa de 2s, falhou numa
+  // rodada do CI (data ainda "2026-12-31") e passou na seguinte -- teste instável.
+  // Espera até 25s o valor chegar, e continua falhando de verdade se nunca chegar.
+  await expect
+    .poll(async () => (await DatabaseHelper.getRental(this.rentalId!)).end_date, {
+      message: `a data de término da locação não virou ${expectedValue}`,
+      timeout: 25000,
+      intervals: [500, 1000, 2000],
+    })
+    .toBe(expectedValue);
 });
 
 /**
@@ -2155,4 +2163,42 @@ Then('todos os botões de ação da locação encerrada devem estar disponíveis
       `o botão "${id}" não apareceu pra uma locação Encerrada -- não dá pra trabalhar com a rescisão ou o acordo dela`
     ).toBeVisible({ timeout: 10000 });
   }
+});
+
+/**
+ * #121 (religar @quebrado): o antigo "Comprovante de Contrato" com "Valor Total"
+ * não existe mais (virou o contrato de verdade, 18/nov/2026). A soma aluguel +
+ * garagem continua valendo e aparece no card da locação na lista
+ * ("Valor do Aluguel" = aluguel + garagem). Este passo fecha o contrato que abre
+ * ao salvar, volta para a lista e confere o valor do card DA locação criada pelo
+ * teste (achado pelo nome do inquilino único), sem cair em valor de outra linha.
+ */
+Then('o card da locação na lista deve mostrar {string} como valor do aluguel', async function(this: import('../support/world').CustomWorld, esperadoTexto: string) {
+  const dialogo = this.page.locator('#contrato-locacao-dialog');
+  if (await dialogo.isVisible().catch(() => false)) {
+    await dialogo.getByRole('button', { name: /fechar|close/i }).first().click();
+    await dialogo.waitFor({ state: 'hidden', timeout: 10000 });
+  }
+  await this.page.goto('/rentals');
+  await this.page.waitForLoadState('domcontentloaded');
+  // A lista abre em TABELA; o rótulo "Valor do Aluguel" só existe nos cards (modo grade).
+  // Filtra pelo inquilino único do teste para o card dele aparecer sem depender de página.
+  await this.page.locator('#rentals-view-grid').click();
+  await this.page.locator('#rentals-search-input').fill(this.tenantName ?? '');
+  await this.page.waitForTimeout(800);
+
+  const esperado = parseFloat(esperadoTexto);
+  const formatado = esperado.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nomeInquilino = this.tenantName;
+  if (!nomeInquilino) throw new Error('O passo "existe uma locação com:" não guardou o nome do inquilino.');
+
+  // sobe do nome do inquilino até o card que contém o rótulo "Valor do Aluguel"
+  const card = this.page
+    .getByText(nomeInquilino, { exact: false })
+    .first()
+    .locator('xpath=ancestor::*[contains(., "Valor do Aluguel")][1]');
+  await expect(card, `não achei o card da locação de "${nomeInquilino}" na lista`).toBeVisible({ timeout: 15000 });
+  const texto = (await card.innerText()).replace(/\s+/g, ' ');
+  expect(texto, `o card deveria mostrar o valor total R$ ${formatado} (aluguel + garagem), mas mostrou: ${texto}`)
+    .toContain(`R$ ${formatado}`);
 });

@@ -481,14 +481,14 @@ Funcionalidade: Regras de Negócio de Locações
   #    que mostrava "Valor Total". Este cenário conferia aquele comprovante;
   #    precisa ser reescrito para conferir a soma aluguel + garagem em outro
   #    lugar (resumo verde do formulário, antes de salvar).
-  @quebrado
-  Cenário: Comprovante de Contrato - Somar aluguel e garagem
+  # ⚠️ 28/nov/2026 (#121): reescrito -- confere a soma no card da locação na lista.
+  @sistemaCompleto
+  Cenário: Locação com garagem - valor do card soma aluguel e garagem
     Dado que existe uma locação com:
       | campo          | valor   |
       | Aluguel        | 1500.00 |
       | Garagem        | 400.00  |
-    Então no campo "Valor Total" devo ver "1900.00"
-    E não apenas o valor do aluguel
+    Então o card da locação na lista deve mostrar "1900.00" como valor do aluguel
 
   # ⚠️ Corrigido em 13/set/2026 (issue #99, cluster "Locações") -- 2 causas:
   # 1) não existe (e nunca existiu) botão "Encerrar Locação" na tela -- o
@@ -510,3 +510,25 @@ Funcionalidade: Regras de Negócio de Locações
     Então a data de término deve ser atualizada para "30/06/2026"
     E os pagamentos após "30/06/2026" devem ser cancelados
     E o imóvel deve ficar "Disponível"
+
+  # Issue #146 (Cadu, produção, 30/nov/2026): o vencimento da locação foi trocado do dia 15 para o 30
+  # e o recebimento só mudou de data; os 15 dias entre as duas datas não foram cobrados.
+  @sistemaCompleto
+  Cenário: Mudar o dia de vencimento para mais tarde cobra os dias de diferença (#146)
+    Dado que existe uma locação com vencimento no dia "15" e um recebimento pendente de "1000.00" em janeiro de 2030
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "30"
+    E salvo as alterações
+    Então o recebimento deve passar a vencer em "2030-01-30"
+    E o valor esperado do recebimento deve ser "1500.00"
+    E o detalhamento do recebimento deve ter o ajuste "Ajuste do novo vencimento (15 dias" de "500.00"
+
+  @sistemaCompleto
+  Cenário: Mudar o dia de vencimento para mais cedo só troca a data (#146)
+    Dado que existe uma locação com vencimento no dia "15" e um recebimento pendente de "1000.00" em janeiro de 2030
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "10"
+    E salvo as alterações
+    Então o recebimento deve passar a vencer em "2030-01-10"
+    E o valor esperado do recebimento deve ser "1000.00"
+    E o detalhamento do recebimento não deve ter nenhum ajuste de vencimento

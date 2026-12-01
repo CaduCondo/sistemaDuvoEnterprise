@@ -49,22 +49,29 @@ export function LogsTab() {
   const [entityFilter, setEntityFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  // #143: por padrão só aparece o que PESSOAS fizeram. O que o sistema faz sozinho (rotinas e a
+  // bateria de testes do DEV, que cria e apaga milhares de registros sem usuário) ficava
+  // empurrando as ações reais para fora das 100 linhas mais novas.
+  const [mostrarSistema, setMostrarSistema] = useState(false);
 
   useEffect(() => {
     fetchLogs();
-  }, []);
+  }, [mostrarSistema]);
 
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      const query = supabase
+      let query = supabase
         .from("audit_logs")
         .select(`
           *,
           user:system_users(name)
         `)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(200);
+
+      // Filtra no banco (não na tela) para as 200 linhas serem todas de pessoas.
+      if (!mostrarSistema) query = query.not("user_id", "is", null);
 
       const { data, error } = await query;
 
@@ -240,6 +247,16 @@ export function LogsTab() {
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
         </div>
+
+        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer w-fit">
+          <input
+            id="logs-mostrar-sistema"
+            type="checkbox"
+            checked={mostrarSistema}
+            onChange={(e) => setMostrarSistema(e.target.checked)}
+          />
+          Mostrar ações do sistema (rotinas e testes automáticos, sem usuário)
+        </label>
 
         {/* Tabela de Logs */}
         <ScrollArea className="h-[600px] w-full rounded-md border">

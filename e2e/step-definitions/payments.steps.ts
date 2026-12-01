@@ -1662,3 +1662,62 @@ Then('o valor esperado gravado deve ser o aluguel mais multa e juros dos percent
     }, { timeout: 20000, message: `valor esperado gravado deveria ser ${esperado} (aluguel ${base} + multa ${multa} + juros ${juros})` })
     .toBeCloseTo(esperado, 2);
 });
+
+/** =================== Pagamento em partes pela tela (#121 - pagamento parcial) =================== */
+
+/**
+ * Abre, pela tela de Recebimentos, o recebimento de janeiro/2030 do inquilino do cenário
+ * (mesmo caminho que o usuário faz) e registra um pagamento do valor informado.
+ * A data é sempre ANTES do vencimento (05/01/2030), então não entra multa nem juros.
+ */
+When('registro pela tela um pagamento de {string} desse recebimento', { timeout: 90 * 1000 }, async function (this: import('../support/world').CustomWorld, valor: string) {
+  const nome = this.testData.tenantName;
+  await this.page.goto('/payments');
+  await this.page.waitForLoadState('domcontentloaded');
+  await expect(this.page.locator('#payments-tab-pending'), 'a lista de Recebimentos não carregou').toBeVisible({ timeout: 30000 });
+  await escolherMesesNoSeletor(this.page, ['Janeiro']);
+  await this.page.waitForTimeout(600);
+  await this.page.locator('#period-selector-year').click();
+  await this.page.getByRole('option', { name: '2030', exact: true }).click();
+  await this.page.waitForTimeout(2000);
+  await this.page.locator('#payments-search-input').fill(nome);
+  await this.page.waitForTimeout(1200);
+  await this.page.locator('tbody tr').filter({ hasText: nome }).first().click();
+
+  const dialogo = this.page.locator('#payments-manage-dialog');
+  await expect(dialogo, 'o detalhe do recebimento não abriu').toBeVisible({ timeout: 20000 });
+  await expect(dialogo.locator('[data-testid="payment-loading"]')).toHaveCount(0, { timeout: 20000 });
+  await this.page.locator('#payment_date').fill('2030-01-05');
+
+  // O campo é uma máscara de moeda: digita só os números (centavos), como o usuário.
+  const centavos = String(Math.round(parseFloat(valor) * 100));
+  const campo = this.page.locator('#amount_to_pay');
+  await campo.click();
+  await campo.fill('');
+  await campo.pressSequentially(centavos);
+  await this.page.waitForTimeout(800);
+  await this.page.locator('#manage-payment-submit').click();
+
+  const alerta = this.page.getByRole('alertdialog');
+  await expect(alerta, 'o aviso de sucesso do recebimento não apareceu').toBeVisible({ timeout: 20000 });
+  await alerta.getByRole('button', { name: /^OK$/i }).click();
+});
+
+Then('o recebimento deve ficar {string} com {string} pago e {int} pagamentos no histórico', async function (this: import('../support/world').CustomWorld, status: string, pago: string, qtd: number) {
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const id = this.testData.atraso.paymentId;
+  await expect
+    .poll(async () => {
+      const { data } = await supabaseAdmin.from('payments').select('status, paid_amount, partial_payments').eq('id', id).single();
+      const hist = Array.isArray(data?.partial_payments) ? data!.partial_payments.length : 0;
+      return `${data?.status}|${Number(data?.paid_amount).toFixed(2)}|${hist}`;
+    }, { timeout: 20000, message: `esperava status ${status}, pago ${pago} e ${qtd} no histórico` })
+    .toBe(`${status}|${parseFloat(pago).toFixed(2)}|${qtd}`);
+});
+
+Then('os valores do histórico do recebimento devem ser {string}', async function (this: import('../support/world').CustomWorld, lista: string) {
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const { data } = await supabaseAdmin.from('payments').select('partial_payments').eq('id', this.testData.atraso.paymentId).single();
+  const valores = (data?.partial_payments || []).map((p: any) => Number(p.amount).toFixed(2)).join(',');
+  expect(valores, 'o histórico de pagamentos não bate com o que foi pago pela tela').toBe(lista);
+});

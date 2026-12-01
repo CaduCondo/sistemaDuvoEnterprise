@@ -57,3 +57,13 @@ Funcionalidade: Painel de Gestão - totais batem com o Financeiro (#120)
     Então os 0 meses devem estar marcados no filtro
     E o filtro de meses deve oferecer "Marcar todos"
     E o card "Receita Bruta" do Financeiro deve mostrar "0.00"
+
+  # #121 (pagamento parcial): um recebimento pago em 2 partes vira 2 linhas no
+  # Financeiro, mas o dinheiro é UM só -- a Receita Bruta soma 1x (600 + 400 =
+  # 1000), nunca 2x. Falso positivo evitado: os valores das partes (600/400)
+  # são diferentes do total (1000), então somar errado dá outro número.
+  @sistemaCompleto
+  Cenário: Recebimento pago em 2 partes soma uma vez só na Receita Bruta (#121)
+    Dado que existe um local com um recebimento pago em 2 partes de "600.00" e "400.00" em "Abril/2030"
+    Quando abro o Financeiro de "2030" com os meses "Abril" filtrado por esse local
+    Então o card "Receita Bruta" do Financeiro deve mostrar "1000.00"

@@ -16,9 +16,9 @@ sequenciais. Um cenário sem nenhuma das duas está fora de propósito (ver
 
 | Tag | O que é | Quem tem |
 |---|---|---|
-| `@smoke` | **Rodada 1.** Poucos cenários, rápidos, críticos — os que se quebrarem param o sistema ou mexem em dinheiro. Roda a cada push, primeiro. | 13 cenários (lista completa abaixo) |
+| `@smoke` | **Rodada 1.** Poucos cenários, rápidos, críticos — os que se quebrarem param o sistema ou mexem em dinheiro. Roda a cada push, primeiro. | 14 cenários (lista completa abaixo) |
 | `@sistemaCompleto` | **Rodada 2.** Todo o resto: cada regra de negócio, arquivo por arquivo. Roda a cada push, só depois do `@smoke` passar. Por definição, cobre tudo que o `@smoke` não cobre — nenhum cenário é testado duas vezes. | 142 cenários (todos os outros "saudáveis") |
-| `@quebrado` | Cenário com **defeito conhecido no teste** (não no sistema) — o preparo não cria o dado que o cenário confere, ou o cenário procura algo que a tela nunca teve. Fora das duas rodadas até ser corrigido, para não virar vermelho permanente (ver "Por que foi feito assim"). | 6 cenários (lista abaixo) |
+| `@quebrado` | Cenário com **defeito conhecido no teste** (não no sistema) — o preparo não cria o dado que o cenário confere, ou o cenário procura algo que a tela nunca teve. Fora das duas rodadas até ser corrigido, para não virar vermelho permanente (ver "Por que foi feito assim"). | nenhum hoje (ver abaixo) |
 | *(sem tag)* | Cenário que é o **contrato de uma funcionalidade que ainda não existe** — não é defeito de teste, é o produto que falta. Fica assim até a funcionalidade ser implementada. | 2 cenários (lista abaixo) |
 | tag de página (`@autenticacao`, `@imoveis`, `@inquilinos`, `@locacoes`, `@pagamentos`, `@caucoes`, `@rescisao`, `@anuncioPublico`, `@permissoesAdmin`, `@permissoesFinanceiro`, `@permissoesGestao`, `@regressaoVisual`, `@contrato`, `@financeiro`, `@fundacao`) | Uma por arquivo `.feature`, no topo, acima de `Funcionalidade:`. Todo cenário do arquivo herda ela automaticamente. Serve para rodar só os testes de uma tela, independente da rodada. | todos os cenários (uma tag por arquivo) |
 | `@security`, `@performance`, `@stress`, `@permissions`, `@api-tests`, `@regression` | Não são tags do Cucumber/BDD — são **projetos do Playwright** (`playwright.config.ts`), usados pelos testes `.spec.ts` em `e2e/tests/*`. Cobrem outro tipo de teste (SQL injection/XSS, tempo de carregamento, requisições concorrentes...). Rodam só no workflow manual `e2e-tests.yml`, com `--project=<nome>`. | ver `e2e/tests/{security,performance,stress,permissions,api}` |
@@ -60,16 +60,12 @@ tabela de `@quebrado` acima). Escrever ou consertar um cenário de "receber
 aluguel" para o smoke é tarefa registrada no backlog (ver kanban/GitHub —
 card "Escrever cenário de smoke para receber aluguel").
 
-## Os 6 `@quebrado` de hoje (conferido em 29/set/2026)
+## `@quebrado` de hoje: nenhum (conferido em 28/nov/2026)
 
-| Arquivo | Cenário |
-|---|---|
-| `7-locacoes-regras.feature` | Criar locação - Caução integral |
-| `7-locacoes-regras.feature` | Criar locação - Gerar pagamentos automaticamente |
-| `7-locacoes-regras.feature` | Comprovante de Contrato - Somar aluguel e garagem |
-| `8-pagamentos-calculos.feature` | Calcular pagamento com garagem |
-| `8-pagamentos-calculos.feature` | Registrar pagamento como pago |
-| `10-caucoes.feature` | Exportar relatório para Excel |
+Todos os cenários que estavam `@quebrado` foram consertados e religados (issue #121).
+O último, "Comprovante de Contrato - Somar aluguel e garagem", foi reescrito como
+"Locação com garagem - valor do card soma aluguel e garagem" (`@sistemaCompleto`).
+Se aparecer um novo defeito de teste, marcar `@quebrado` e listar aqui.
 
 ## O 1 sem tag de rodada (funcionalidade que ainda não existe)
 
@@ -77,8 +73,8 @@ card "Escrever cenário de smoke para receber aluguel").
 |---|---|
 | `9-regressao-visual.feature` | Breadcrumbs corretos em todas as páginas |
 
-Conferência rápida da soma: 13 (`@smoke`) + 157 (`@sistemaCompleto`) + 6
-(`@quebrado`) + 1 (sem tag) = **177**, que é o total que
+Conferência rápida da soma (29/nov/2026): 14 (`@smoke`) + 213 (`@sistemaCompleto`) + 0
+(`@quebrado`) + 2 (sem tag) = **229**, que é o total que
 `npm run test:bdd:dry` reporta. Se essa soma não fechar, alguma tag está
 errada.
 
