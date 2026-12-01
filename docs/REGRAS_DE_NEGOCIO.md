@@ -1980,6 +1980,25 @@ refletir o novo valor:
   foram corrigidos manualmente via SQL direto no banco (não retroativo por
   código — é uma correção pontual dos dados já existentes).
 
+#### Mudar o DIA DE VENCIMENTO da locação (issue #146, 01/dez/2026)
+
+Passo a passo, como o sistema trata quando você troca o dia de vencimento na
+edição da locação (sem mexer nas datas de início/fim):
+
+1. **Todos os recebimentos em aberto** (pendentes e atrasados) passam a vencer
+   no dia novo, cada um no seu mês. Pagos e parciais não mudam. Fim de contrato
+   e parcelas de acordo também não mudam. Mês que não tem o dia novo (31 em
+   novembro) usa o último dia do mês.
+2. **Se o dia novo é mais TARDE** (ex.: 15 → 30), o inquilino ganhou esses
+   dias. Eles são **cobrados uma vez só**, no **primeiro recebimento em aberto**:
+   aluguel ÷ 30 × dias (a garagem entra em linha separada). O detalhamento do
+   recebimento mostra uma linha "Ajuste do novo vencimento (15 dias, de 15/11
+   para 30/11)". Exemplo: aluguel R$ 1.650,00, 15 → 30 = 15 dias = R$ 825,00 a mais.
+3. Um recebimento que estava **atrasado** e passa a vencer depois de hoje volta
+   a ficar **pendente** (não é mais atraso).
+4. Se o dia novo é mais **CEDO**, só a data muda: não se cobra nem se devolve
+   nada. *(Regra a confirmar com o Cadu.)*
+
 ---
 
 ## 💰 Caução
