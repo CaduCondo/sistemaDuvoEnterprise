@@ -98,3 +98,19 @@ Funcionalidade: Isenção de taxa por Local na tela Financeiro
     E a 2ª linha desse recebimento deve mostrar o Código PIX "PIX-BBB-222" na tela
     E o Código PIX "PIX-AAA-111" deve estar gravado na 1ª linha desse recebimento
     E o Código PIX "PIX-BBB-222" deve estar gravado na 2ª linha desse recebimento
+
+  # #121 (telas sem cenário): "Exportar Excel" do Financeiro. A planilha tem que ter uma linha por
+  # pagamento (um recebimento pago em 2 partes vira 2 linhas), com os valores e o Código PIX de cada
+  # linha, e só o que o filtro da tela deixa ver.
+  @sistemaCompleto
+  Cenário: Exportar Excel do Financeiro traz uma linha por pagamento com valores e Código PIX
+    Dado que existe um local com um recebimento pago em 2 partes de "1500.00" e "300.00" em "Janeiro/2030"
+    Quando abro o Financeiro em "Janeiro/2030" filtrado por esse local
+    E clico no Código PIX da 1ª linha desse recebimento
+    E digito "PIX-AAA-111" no Código PIX sem confirmar
+    E aperto Enter no Código PIX
+    Então devo ver o aviso "Código PIX atualizado" e fecho no OK
+    Quando clico em Exportar Excel do Financeiro e guardo a planilha
+    Então a planilha deve ter 2 linhas desse recebimento com os valores pagos "1500.00,300.00"
+    E a planilha deve mostrar o Código PIX "PIX-AAA-111" na 1ª linha desse recebimento
+    E a planilha não deve ter linhas de outros inquilinos
