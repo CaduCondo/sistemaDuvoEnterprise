@@ -73,8 +73,8 @@ Se aparecer um novo defeito de teste, marcar `@quebrado` e listar aqui.
 |---|---|
 | `9-regressao-visual.feature` | Breadcrumbs corretos em todas as páginas |
 
-Conferência rápida da soma (29/nov/2026): 14 (`@smoke`) + 216 (`@sistemaCompleto`) + 0
-(`@quebrado`) + 2 (sem tag) = **232**, que é o total que
+Conferência rápida da soma (29/nov/2026): 14 (`@smoke`) + 217 (`@sistemaCompleto`) + 0
+(`@quebrado`) + 2 (sem tag) = **233**, que é o total que
 `npm run test:bdd:dry` reporta. Se essa soma não fechar, alguma tag está
 errada.
 

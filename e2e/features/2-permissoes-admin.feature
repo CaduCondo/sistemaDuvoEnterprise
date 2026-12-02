@@ -111,3 +111,12 @@ Funcionalidade: Permissões do Perfil Admin
     Então não devo ver esse log de ação do sistema
     Quando marco a opção de mostrar ações do sistema
     Então devo ver esse log de ação do sistema
+
+  # #121 (telas sem cenário): criar usuário de verdade pela tela. Perfil Corretor, senha temporária
+  # gravada protegida (hash), troca obrigatória no 1º acesso. O teste apaga só o usuário que criou.
+  @sistemaCompleto
+  Cenário: Admin cria um usuário Corretor pela tela
+    Quando abro a aba "Usuários" das Configurações
+    E crio pela tela um usuário Corretor de teste
+    Então o usuário criado deve aparecer na lista de usuários
+    E o usuário criado deve estar gravado como Corretor com senha temporária protegida
