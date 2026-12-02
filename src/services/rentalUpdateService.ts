@@ -429,7 +429,17 @@ export async function syncPaymentDueDay(
   const aluguelMensal = Number(locacao?.rent_value || 0);
   const garagemMensal = locacao?.has_garage ? Number(locacao?.garage_value || 0) : 0;
   const hoje = dataLocalISO();
-  const alvoDoAjuste = escolherRecebimentoDoAjuste(payments as any[], newPaymentDay, hoje);
+  // Último recebimento regular já pago/parcial/renegociado: o ajuste vai para o primeiro em aberto DEPOIS dele.
+  const { data: acertados } = await supabase
+    .from("payments")
+    .select("*")
+    .eq("rental_id", rentalId)
+    .in("status", ["paid", "partial", "renegotiated"])
+    .order("due_date", { ascending: false });
+  const ultimoAcertado = (acertados || []).find(
+    (p: any) => !p.contract_end && p.payment_kind !== "agreement" && p.payment_kind !== "termination"
+  );
+  const alvoDoAjuste = escolherRecebimentoDoAjuste(payments as any[], ultimoAcertado?.due_date ?? null);
 
   let atualizados = 0;
   for (const payment of payments as any[]) {

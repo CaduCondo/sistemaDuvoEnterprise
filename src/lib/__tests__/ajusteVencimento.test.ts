@@ -47,32 +47,33 @@ describe("ajuste de vencimento: cobra os dias de diferença (#146)", () => {
   });
 });
 
-// #149-teste do Cadu (DEV, J. Colombo apto 03, dia 1 -> 15): a cobrança dos dias foi parar num
-// recebimento de fev/2025 que continuava em aberto, e o de dezembro ficou sem nada.
+// Teste do Cadu (DEV, J. Colombo apto 03, dia 1 -> 15): havia 11 recebimentos de 2025 gravados como
+// pendentes (nunca baixados) e a cobrança dos dias foi parar no de fev/2025; o de dezembro ficou sem nada.
+// Regra: leva a cobrança o PRIMEIRO recebimento regular em aberto DEPOIS do último já pago/parcial.
 describe("qual recebimento leva a cobrança dos dias", () => {
   const r = (id: string, due: string, extra: object = {}) => ({ id, due_date: due, ...extra });
 
-  test("pula recebimento antigo ainda em aberto e escolhe o próximo a vencer", () => {
+  test("J. Colombo: pula os antigos esquecidos em aberto e escolhe o primeiro depois do último pago", () => {
     const lista = [r("fev25", "2025-02-01"), r("mai25", "2025-05-01"), r("dez26", "2026-12-01"), r("jan27", "2027-01-01")];
-    expect(escolherRecebimentoDoAjuste(lista, 15, "2026-12-02")?.id).toBe("dez26");
+    expect(escolherRecebimentoDoAjuste(lista, "2026-11-01")?.id).toBe("dez26");
   });
 
-  test("sem recebimento antigo em aberto, é o primeiro da fila (exemplo do Cadu)", () => {
+  test("nada pago ainda: é o primeiro da fila", () => {
     const lista = [r("dez26", "2026-12-01"), r("jan27", "2027-01-01")];
-    expect(escolherRecebimentoDoAjuste(lista, 15, "2026-11-20")?.id).toBe("dez26");
+    expect(escolherRecebimentoDoAjuste(lista, null)?.id).toBe("dez26");
+  });
+
+  test("recebimento atrasado logo depois do último pago também é o escolhido (data nova antes de hoje)", () => {
+    const lista = [r("nov26", "2026-11-01", { status: "overdue" }), r("dez26", "2026-12-01")];
+    expect(escolherRecebimentoDoAjuste(lista, "2026-10-01")?.id).toBe("nov26");
   });
 
   test("ignora fim de contrato, acordo e rescisão", () => {
     const lista = [r("fim", "2026-12-01", { contract_end: true }), r("acordo", "2026-12-01", { payment_kind: "agreement" }), r("resc", "2026-12-01", { payment_kind: "termination" }), r("jan27", "2027-01-01")];
-    expect(escolherRecebimentoDoAjuste(lista, 15, "2026-12-02")?.id).toBe("jan27");
+    expect(escolherRecebimentoDoAjuste(lista, null)?.id).toBe("jan27");
   });
 
-  test("se todos já venceram mesmo com a data nova, cai no mais antigo (como era antes)", () => {
-    const lista = [r("a", "2025-02-01"), r("b", "2025-03-01")];
-    expect(escolherRecebimentoDoAjuste(lista, 15, "2026-12-02")?.id).toBe("a");
-  });
-
-  test("sem nenhum recebimento regular: nada a escolher", () => {
-    expect(escolherRecebimentoDoAjuste([r("x", "2026-12-01", { contract_end: true })], 15, "2026-12-02")).toBeUndefined();
+  test("tudo antes do último pago: nada a escolher", () => {
+    expect(escolherRecebimentoDoAjuste([r("a", "2025-02-01")], "2026-11-01")).toBeUndefined();
   });
 });

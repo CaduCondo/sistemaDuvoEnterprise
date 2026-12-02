@@ -51,23 +51,17 @@ export function calcularAjusteDeVencimento(args: {
 }
 
 /**
- * Escolhe o recebimento que recebe a cobrança dos dias de diferença: o primeiro recebimento REGULAR
- * em aberto cuja NOVA data de vencimento ainda não passou (o próximo a vencer).
- * Antes pegava o mais antigo em aberto, e a cobrança caía em recebimentos velhos esquecidos
- * (ex.: fev/2025 em aberto) em vez do de dezembro. Se todos já venceram, cai no mais antigo.
+ * Escolhe o recebimento que recebe a cobrança dos dias de diferença: o PRIMEIRO recebimento regular
+ * em aberto DEPOIS do último já pago (ou parcial). Recebimentos antigos que ficaram esquecidos em
+ * aberto (ex.: fev a dez/2025 nunca baixados) só trocam de data, não levam a cobrança.
+ * Não depende de a data nova ser antes ou depois de hoje. Sem nenhum pago, é o primeiro da fila.
  */
 export function escolherRecebimentoDoAjuste<T extends { due_date: string; contract_end?: boolean | null; payment_kind?: string | null }>(
   pagamentosEmAberto: T[],
-  novoDia: number,
-  hojeISO: string
+  vencimentoDoUltimoPago: string | null
 ): T | undefined {
-  const regulares = pagamentosEmAberto
+  return pagamentosEmAberto
     .filter((p) => !p.contract_end && p.payment_kind !== "agreement" && p.payment_kind !== "termination")
-    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
-  const novaData = (p: T) => {
-    const [ano, mes] = String(p.due_date).split("-").map(Number);
-    const dia = Math.min(novoDia, new Date(ano, mes, 0).getDate());
-    return `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
-  };
-  return regulares.find((p) => novaData(p) >= hojeISO) ?? regulares[0];
+    .filter((p) => !vencimentoDoUltimoPago || String(p.due_date) > vencimentoDoUltimoPago)
+    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))[0];
 }

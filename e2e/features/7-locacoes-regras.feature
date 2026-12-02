@@ -536,9 +536,9 @@ Funcionalidade: Regras de Negócio de Locações
   # Caso real do Cadu (DEV, J. Colombo apto 03, dia 1 -> 15): um recebimento antigo continuava em
   # aberto e levou a cobrança dos dias; o recebimento do mês ficou sem nada.
   @sistemaCompleto
-  Cenário: A cobrança dos dias vai para o próximo recebimento a vencer, não para um antigo em aberto (#146)
+  Cenário: A cobrança dos dias vai para o primeiro em aberto depois do último pago, não para um antigo esquecido (#146)
     Dado que existe uma locação com vencimento no dia "15" e um recebimento pendente de "1000.00" em janeiro de 2030
-    E que essa locação tem um recebimento antigo em aberto de "1000.00" em fevereiro de 2025
+    E que essa locação tem um recebimento antigo em aberto de "1000.00" em fevereiro de 2025 e um recebimento já pago em dezembro de 2029
     Quando edito a locação
     E altero o dia de vencimento da locação para "30"
     E salvo as alterações
@@ -546,3 +546,15 @@ Funcionalidade: Regras de Negócio de Locações
     E o valor esperado do recebimento deve ser "1500.00"
     E o detalhamento do recebimento deve ter o ajuste "Ajuste do novo vencimento (15 dias" de "500.00"
     E o recebimento antigo em aberto deve continuar sem nenhum ajuste, com o valor "1000.00"
+
+  # 2º cenário do Cadu: a data NOVA continua antes de hoje (recebimento já vencido). Os dias que o
+  # inquilino ganhou também são cobrados nesse recebimento, e ele continua vencido.
+  @sistemaCompleto
+  Cenário: Mudar o dia de vencimento de um recebimento já vencido também cobra os dias e ele continua vencido (#146)
+    Dado que existe uma locação com vencimento no dia "15" e um recebimento já vencido de "1000.00" em janeiro de 2020
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "30"
+    E salvo as alterações
+    Então o recebimento deve passar a vencer em "2020-01-30"
+    E o valor esperado do recebimento deve ser "1500.00"
+    E o detalhamento do recebimento deve ter o ajuste "Ajuste do novo vencimento (15 dias" de "500.00"
