@@ -72,3 +72,18 @@ Funcionalidade: Cadastro de Locais (Configurações)
     E excluo o local da lista
     Então devo ver a mensagem "Local excluído com sucesso"
     E o local não deve mais aparecer na lista de Locais
+
+  # #121 (telas sem cenário): ciclo completo de uma Forma de Pagamento pela tela --
+  # criar, trocar o nome e excluir, conferindo a lista e o banco a cada passo.
+  @sistemaCompleto
+  Cenário: Criar, editar e excluir uma Forma de Pagamento pela tela
+    Quando abro a aba "Formas Pagamento" das Configurações
+    E crio pela tela a forma de pagamento de teste
+    Então devo ver o aviso "Forma de pagamento criada" e fecho no OK
+    E a forma de pagamento criada deve estar na lista e gravada no banco
+    Quando troco pela tela o nome da forma de pagamento criada
+    Então devo ver o aviso "Forma de pagamento atualizada" e fecho no OK
+    E a forma de pagamento deve aparecer com o nome novo e sem o nome antigo
+    Quando excluo pela tela a forma de pagamento criada
+    Então devo ver o aviso "Forma de pagamento excluída" e fecho no OK
+    E a forma de pagamento criada não deve mais existir
