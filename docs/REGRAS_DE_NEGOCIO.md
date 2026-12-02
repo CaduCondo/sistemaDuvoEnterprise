@@ -1994,7 +1994,9 @@ edição da locação (sem mexer nas datas de início/fim):
    e parcelas de acordo também não mudam. Mês que não tem o dia novo (31 em
    novembro) usa o último dia do mês.
 2. **Se o dia novo é mais TARDE** (ex.: 15 → 30), o inquilino ganhou esses
-   dias. Eles são **cobrados uma vez só**, no **primeiro recebimento em aberto**:
+   dias. Eles são **cobrados uma vez só**, no **próximo recebimento a vencer**
+   (o primeiro em aberto cuja data nova ainda não passou; recebimentos velhos que
+   ficaram esquecidos em aberto não levam a cobrança, só trocam de data):
    aluguel ÷ 30 × dias (a garagem entra em linha separada). O detalhamento do
    recebimento mostra uma linha "Ajuste do novo vencimento (15 dias, de 15/11
    para 30/11)". Exemplo: aluguel R$ 1.650,00, 15 → 30 = 15 dias = R$ 825,00 a mais.

@@ -532,3 +532,17 @@ Funcionalidade: Regras de Negócio de Locações
     Então o recebimento deve passar a vencer em "2030-01-10"
     E o valor esperado do recebimento deve ser "1000.00"
     E o detalhamento do recebimento não deve ter nenhum ajuste de vencimento
+
+  # Caso real do Cadu (DEV, J. Colombo apto 03, dia 1 -> 15): um recebimento antigo continuava em
+  # aberto e levou a cobrança dos dias; o recebimento do mês ficou sem nada.
+  @sistemaCompleto
+  Cenário: A cobrança dos dias vai para o próximo recebimento a vencer, não para um antigo em aberto (#146)
+    Dado que existe uma locação com vencimento no dia "15" e um recebimento pendente de "1000.00" em janeiro de 2030
+    E que essa locação tem um recebimento antigo em aberto de "1000.00" em fevereiro de 2025
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "30"
+    E salvo as alterações
+    Então o recebimento deve passar a vencer em "2030-01-30"
+    E o valor esperado do recebimento deve ser "1500.00"
+    E o detalhamento do recebimento deve ter o ajuste "Ajuste do novo vencimento (15 dias" de "500.00"
+    E o recebimento antigo em aberto deve continuar sem nenhum ajuste, com o valor "1000.00"

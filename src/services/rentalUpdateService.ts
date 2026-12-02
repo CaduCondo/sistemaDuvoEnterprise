@@ -3,7 +3,7 @@ import type { Rental } from "@/types";
 import { diasProporcionalFimContrato } from "@/lib/contractEnd";
 import { calcularProporcionalAluguelEGaragem } from "@/lib/rentalCalculations";
 import { dataLocalISO } from "@/lib/dateLocal";
-import { calcularAjusteDeVencimento } from "@/lib/ajusteVencimento";
+import { calcularAjusteDeVencimento, escolherRecebimentoDoAjuste } from "@/lib/ajusteVencimento";
 
 /**
  * Service para gerenciar atualizações de recebimentos quando uma locação é editada
@@ -428,11 +428,8 @@ export async function syncPaymentDueDay(
     .single();
   const aluguelMensal = Number(locacao?.rent_value || 0);
   const garagemMensal = locacao?.has_garage ? Number(locacao?.garage_value || 0) : 0;
-  const ehRegular = (p: any) => !p.contract_end && p.payment_kind !== "agreement" && p.payment_kind !== "termination";
-  const alvoDoAjuste = [...(payments as any[])]
-    .filter(ehRegular)
-    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))[0];
   const hoje = dataLocalISO();
+  const alvoDoAjuste = escolherRecebimentoDoAjuste(payments as any[], newPaymentDay, hoje);
 
   let atualizados = 0;
   for (const payment of payments as any[]) {

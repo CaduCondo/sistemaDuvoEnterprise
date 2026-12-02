@@ -30,7 +30,7 @@ Given(
     });
     this.rentalId = rental.id;
     // "edito a locação" (rentals.steps.ts) abre a locação pelo nome do inquilino guardado aqui.
-    this.testData = { ...this.testData, rental: { tenantName: nome }, venc: { paymentId: pagamento.id, aluguel: v } };
+    this.testData = { ...this.testData, rental: { tenantName: nome }, venc: { paymentId: pagamento.id, aluguel: v, dia: d } };
   }
 );
 
@@ -67,4 +67,26 @@ Then('o detalhamento do recebimento não deve ter nenhum ajuste de vencimento', 
   const r = await lerRecebimento(this);
   const ajustes = (r.breakdown as any[] || []).filter((l) => String(l.description).includes('Ajuste do novo vencimento'));
   expect(ajustes, 'apareceu um ajuste de vencimento que não devia existir').toHaveLength(0);
+});
+
+// Caso real do Cadu (DEV, J. Colombo apto 03): havia um recebimento velho ainda em aberto e a cobrança
+// dos dias foi parar nele, em vez de ir para o próximo a vencer.
+Given('que essa locação tem um recebimento antigo em aberto de {string} em fevereiro de 2025', { timeout: 60 * 1000 }, async function (this: CustomWorld, valor: string) {
+  const DatabaseHelper = (await import('../helpers/database.helper')).default;
+  const v = parseFloat(valor);
+  const dia = String(this.testData.venc.dia).padStart(2, '0');
+  const antigo = await DatabaseHelper.upsertPayment({
+    rental_id: this.rentalId, reference_month: '02', reference_year: '2025',
+    due_date: `2025-02-${dia}`, expected_amount: v, status: 'overdue', paid_amount: 0, installment: 1,
+    breakdown: [{ description: 'Aluguel', amount: v, type: 'addition' }],
+  });
+  this.testData.venc.antigoId = antigo.id;
+});
+
+Then('o recebimento antigo em aberto deve continuar sem nenhum ajuste, com o valor {string}', async function (this: CustomWorld, esperado: string) {
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const { data } = await supabaseAdmin.from('payments').select('expected_amount, breakdown').eq('id', this.testData.venc.antigoId).single();
+  expect(Number(data!.expected_amount), 'o recebimento antigo recebeu a cobrança que era do próximo a vencer').toBeCloseTo(parseFloat(esperado), 2);
+  const ajustes = ((data!.breakdown as any[]) || []).filter((l) => String(l.description).includes('Ajuste do novo vencimento'));
+  expect(ajustes, 'apareceu ajuste de vencimento no recebimento antigo').toHaveLength(0);
 });
