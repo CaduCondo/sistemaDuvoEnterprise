@@ -444,6 +444,10 @@ o acesso na hora, sem esperar o login vencer (24 h).
 - Permite associar usuários `financial` a locais específicos
 - Usuários só visualizam dados dos locais permitidos
 - Admin/Broker veem todos os locais automaticamente
+- **Financeiro sem nenhum local liberado não vê nenhum** (issue #148, 01/dez/2026):
+  no Painel e na tela Financeiro os valores aparecem zerados e o filtro de
+  Locais fica vazio. Para um usuário financeiro enxergar dados, libere pelo
+  menos um Local em Configurações → Permissões.
 
 **Exemplo**:
 ```
