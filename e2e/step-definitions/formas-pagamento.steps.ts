@@ -16,7 +16,7 @@ When('crio pela tela a forma de pagamento de teste', { timeout: 60 * 1000 }, asy
 });
 
 function linhaDaForma(world: CustomWorld, nome: string) {
-  return world.page.locator('div.border.rounded-lg').filter({ hasText: nome }).first();
+  return world.page.locator('div.border.rounded-lg.p-3').filter({ hasText: nome }).first();
 }
 
 Then('a forma de pagamento criada deve estar na lista e gravada no banco', async function (this: CustomWorld) {
