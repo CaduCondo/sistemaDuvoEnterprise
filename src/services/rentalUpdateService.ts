@@ -503,10 +503,13 @@ export async function syncPaymentDueDay(
 }
 
 /**
- * Refaz só o ÚLTIMO TRECHO do contrato com o dia de vencimento novo (regra de fim de contrato, #108):
- *  - o proporcional final e o recebimento de Fim de Contrato PENDENTES são apagados e recriados;
- *  - parcela regular em aberto que deixou de caber até a data fim é apagada (fica só o proporcional);
- *  - parcela regular que passou a caber depois da última existente é criada com o valor cheio.
+ * Refaz só o ÚLTIMO TRECHO do contrato com o dia de vencimento novo (regra de fim de contrato, #108),
+ * mexendo SÓ no que realmente mudou (cada gravação vira um registro na auditoria, e o recebimento de
+ * Fim de Contrato pode ter despesas/desconto digitados -- nunca é apagado à toa):
+ *  - proporcional final pendente: atualizado no lugar se o valor mudou; criado se faltava; apagado se
+ *    deixou de existir (0 dias);
+ *  - parcela regular em aberto que deixou de caber até a data fim: apagada (fica só o proporcional);
+ *  - parcela regular que passou a caber depois da última existente: criada com o valor cheio.
  * Nada que já foi pago/parcial é tocado, e nada do passado é recriado.
  */
 export async function refazerFimDoContrato(params: {
@@ -522,8 +525,6 @@ export async function refazerFimDoContrato(params: {
   const { generateExpectedPayments, chaveDoRecebimento } = await import("./paymentService");
   const esperados: any[] = generateExpectedPayments({ rentalId, startDate, endDate, monthlyRent, paymentDay, hasGarage, garageValue });
 
-  await apagarFimDeContratoPendente(rentalId);
-
   const existentes = await buscarRecebimentos(rentalId);
   const regularesExistentes = existentes.filter((p) => (p.payment_kind || "rent") === "rent" && !p.contract_end);
   const regularesEsperados = esperados.filter((e) => (e.payment_kind || "rent") === "rent" && !e.contract_end);
@@ -536,23 +537,44 @@ export async function refazerFimDoContrato(params: {
   const apagar = regularesExistentes
     .filter((p) => (p.status === "pending" || p.status === "overdue") && chaveDoRecebimento(p) > ultimaChaveEsperada)
     .map((p) => p.id);
+
+  // Fim de contrato (proporcional final e recebimento de Fim de Contrato): compara com o que já existe.
+  const fimExistentes = existentes.filter((p) => p.contract_end === true);
+  const fimEsperados = esperados.filter((e) => !!e.contract_end);
+  const fimPorChave = new Map(fimExistentes.map((p) => [chaveDoRecebimento(p), p]));
+  const chavesFimEsperadas = new Set(fimEsperados.map((e) => chaveDoRecebimento(e)));
+  const emAberto = (p: any) => p.status === "pending" || p.status === "overdue";
+
+  for (const e of fimEsperados) {
+    const atual: any = fimPorChave.get(chaveDoRecebimento(e));
+    // Só o proporcional tem valor que depende do dia; o de Fim de Contrato (caução, despesas) nunca é refeito.
+    if (atual && emAberto(atual) && e.payment_kind !== "termination" &&
+        Math.abs(Number(atual.expected_amount) - Number(e.expected_amount)) > 0.01) {
+      const { error } = await (supabase as any)
+        .from("payments")
+        .update({ expected_amount: e.expected_amount, breakdown: e.breakdown })
+        .eq("id", atual.id);
+      if (error) throw error;
+    }
+  }
+  // Proporcional que deixou de existir (0 dias): sai. O de Fim de Contrato só sai se a data fim mudou (não é o caso aqui).
+  for (const p of fimExistentes as any[]) {
+    if (emAberto(p) && p.payment_kind !== "termination" && !chavesFimEsperadas.has(chaveDoRecebimento(p))) apagar.push(p.id);
+  }
+
   if (apagar.length > 0) {
     const { error } = await supabase.from("payments").delete().in("id", apagar);
     if (error) throw error;
-    console.log(`🗑️ [refazerFimDoContrato] ${apagar.length} parcela(s) cheia(s) a mais apagada(s)`);
+    console.log(`🗑️ [refazerFimDoContrato] ${apagar.length} recebimento(s) a mais apagado(s)`);
   }
 
   const numeros = regularesExistentes.filter((p) => !apagar.includes(p.id)).map((p) => Number(p.installment) || 0);
   let proximoNumero = numeros.length > 0 ? Math.max(...numeros) + 1 : 1;
 
-  const jaExistemDoFim = new Set(
-    existentes.filter((p) => p.contract_end === true).map((p) => chaveDoRecebimento(p))
-  );
   const criar = esperados
     .filter((e) => {
-      const ehFim = !!e.contract_end;
-      if (ehFim) return !jaExistemDoFim.has(chaveDoRecebimento(e));
       const chave = chaveDoRecebimento(e);
+      if (e.contract_end) return !fimPorChave.has(chave);
       return chave > ultimaChaveExistente && !chavesExistentes.has(chave);
     })
     .map((e) => ({ ...e, installment: e.payment_kind === "termination" ? null : proximoNumero++ }));

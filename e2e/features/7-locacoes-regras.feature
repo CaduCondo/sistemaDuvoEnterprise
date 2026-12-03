@@ -641,6 +641,7 @@ Funcionalidade: Regras de Negócio de Locações
     E salvo as alterações
     Então o recebimento de "2020-06" deve passar a vencer em "2020-06-15"
     E o proporcional de fim de contrato deve passar a ser de "500.00"
+    E o log de auditoria não deve ter nenhuma exclusão de recebimento dessa locação
 
   @sistemaCompleto
   Cenário: 9 - Se o último vencimento deixa de caber no contrato, sai o valor cheio e fica só o proporcional

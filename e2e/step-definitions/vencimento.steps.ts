@@ -201,3 +201,12 @@ Then('o log de auditoria deve ter 1 registro da locação e no máximo 1 por rec
   const daTela = todas.filter((l) => (l.metadata as any)?.origem !== 'banco');
   expect(daTela, 'apareceu registro gravado pela tela, repetindo o do banco').toHaveLength(0);
 });
+
+// Fim de contrato refeito só onde mudou: nenhum recebimento da locação pode ter sido apagado (cada exclusão
+// vira um registro na auditoria, e o recebimento de Fim de Contrato pode ter despesas digitadas).
+Then('o log de auditoria não deve ter nenhuma exclusão de recebimento dessa locação', async function (this: CustomWorld) {
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const { data } = await supabaseAdmin.from('audit_logs').select('changes_summary')
+    .eq('entity_type', 'payment').eq('action_type', 'delete').eq('old_values->>rental_id', this.rentalId);
+  expect(data || [], 'apareceu exclusão de recebimento desnecessária no log').toHaveLength(0);
+});
