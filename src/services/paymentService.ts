@@ -662,7 +662,18 @@ export function generateExpectedPayments(params: {
 
   // **ETAPA 2: Criar o primeiro recebimento (sempre parcela 1/XX)**
   // ✅ CORREÇÃO CRÍTICA: Calcular due_date PRIMEIRO, depois extrair reference dela
-  const firstPaymentDueDate = getValidDueDate(paymentDay, firstPaymentYear, firstPaymentMonth);
+  let firstPaymentDueDate = getValidDueDate(paymentDay, firstPaymentYear, firstPaymentMonth);
+  let diasPrimeiraParcela = daysToChargeFirstPayment;
+
+  // Contrato que termina ANTES do 1º vencimento (issue #133, regra do Cadu de
+  // 03/dez/2026): cobra só os dias do contrato -- do início até a data fim,
+  // os dois dias inclusive, como já fazem a 1ª parcela e o proporcional de fim
+  // de contrato -- e vence NA DATA FIM. Ex.: 20/07 a 03/08, vencimento dia 5:
+  // 15 dias, vencendo 03/08 (antes gerava 16 dias vencendo 05/08).
+  if (firstPaymentDueDate > endDate) {
+    firstPaymentDueDate = endDate;
+    diasPrimeiraParcela = diasEntre(startDate, endDate) + 1;
+  }
   
   // ✅ CORREÇÃO CRÍTICA: Extrair reference_month/year DA DUE_DATE final
   // Isso garante 100% de sincronia entre filtro e vencimento
@@ -682,7 +693,7 @@ export function generateExpectedPayments(params: {
   // ✅ Usa a mesma função compartilhada que updateFuturePaymentsOnPaymentDayChange
   // usa ao recalcular — garante que os dois nunca mais divirjam.
   const { breakdown: firstPaymentBreakdown, expectedAmount: firstPaymentAmount } =
-    buildFirstInstallmentBreakdown(daysToChargeFirstPayment, rentValue, garage);
+    buildFirstInstallmentBreakdown(diasPrimeiraParcela, rentValue, garage);
 
   paymentsToCreate.push({
     rental_id: rentalId,
