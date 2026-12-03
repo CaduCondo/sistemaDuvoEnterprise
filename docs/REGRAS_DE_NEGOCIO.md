@@ -1275,6 +1275,12 @@ Passo a passo de como o sistema conta:
    - Se a data fim cair **antes** do dia de vencimento do mês (ex.: vencimento
      dia 20, fim 10/09), o último vencimento é o do mês anterior (20/08) e o
      proporcional conta de 21/08 a 10/09 = 21 dias.
+   - **Contrato que termina antes do 1º vencimento** (regra do Cadu de
+     03/dez/2026, issue #133): existe uma parcela só, que cobra **apenas os
+     dias do contrato** (do início até a data fim, os dois dias inclusive) e
+     vence **na data fim**. Ex.: de 20/07 a 03/08, aluguel R$ 3.000,00,
+     vencimento dia 5 → 15 dias = R$ 1.500,00, vencendo 03/08. Nada vence
+     depois de o inquilino sair. O Fim de Contrato continua sendo criado.
 3. **Fim de Contrato:** é o "recebimento de rescisão" de quem sai no fim
    normal do contrato. Nasce **junto com a locação**, vencendo na data fim,
    com R$ 0,00 gravado. O valor da devolução do caução (só o que foi
