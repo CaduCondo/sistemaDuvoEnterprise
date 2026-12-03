@@ -265,6 +265,7 @@ Funcionalidade: Cálculos e Regras de Pagamentos
     Dado que existe um recebimento pendente de "1000.00" vencido em janeiro de 2030
     Quando registro pela tela um pagamento de "400.00" desse recebimento
     Então o recebimento deve ficar "partial" com "400.00" pago e 1 pagamentos no histórico
+    E a lista de Recebimentos deve mostrar o valor restante de "600.00" desse recebimento
     Quando registro pela tela um pagamento de "600.00" desse recebimento
     Então o recebimento deve ficar "paid" com "1000.00" pago e 2 pagamentos no histórico
     E os valores do histórico do recebimento devem ser "400.00,600.00"
