@@ -4091,8 +4091,12 @@ não exigiu migração.
 5. **Login e logout**: cada entrada e cada saída de verdade ficam registradas
    **uma vez**. Clicar várias vezes em "Sair" não cria várias linhas, e uma
    saída seguida de um novo login registra as duas (issue #143).
-6. Criação e exclusão têm resumo legível ("Imóvel criado(a)", "Recebimento
-   excluído(a)"); a edição mostra "Campos alterados: ...".
+6. **Um registro por ação, com texto legível** (3/dez/2026): quem escreve o histórico
+   de imóvel, inquilino, locação e recebimento é só o banco (a tela não grava um
+   segundo registro da mesma ação). O texto traz o contexto e os campos em
+   português. Exemplo: "Locação alterado(a) - Local: JD. COLOMBO - Complemento: APTO
+   03 - Inquilino: Fulano - Campos alterados: Dia de vencimento". Contadores que o
+   sistema recalcula sozinho (como o total de parcelas) não geram registro.
 7. **Tela Logs**: por padrão mostra só o que **pessoas** fizeram. O que o sistema
    faz sozinho (rotinas e os testes automáticos do DEV, que criam e apagam
    milhares de registros, sem usuário) fica escondido; marque "Mostrar ações do

@@ -530,6 +530,7 @@ Funcionalidade: Regras de Negócio de Locações
     E o recebimento de "2020-03" deve ter a linha "Aluguel - 10 dias a mais (vencimento mudou de 05/03 para 15/03)" de "1000.00"
     E o recebimento de "2020-04" deve passar a vencer em "2020-04-15"
     E o recebimento de "2020-04" não deve ter nenhuma linha de mudança de vencimento
+    E o log de auditoria deve ter 1 registro da locação e no máximo 1 por recebimento, sem repetidos nem registros desnecessários
 
   @sistemaCompleto
   Cenário: 2 - Dia mais tarde com 3 meses atrasados: a cobrança vai para o mês atual e os atrasados não mudam

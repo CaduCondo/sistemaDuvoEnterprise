@@ -32,9 +32,17 @@ interface AuditLogParams {
 }
 
 /**
+ * Imóvel, inquilino, locação e recebimento são registrados pelo GATILHO do banco (migrations de trilha de
+ * autoria, #54/#143), que já sabe o usuário e pega também o que não passa por esta tela. Gravar de novo
+ * aqui fazia dois registros da mesma ação, com segundos de diferença. Por isso, para esses itens, não grava.
+ */
+const ENTIDADES_REGISTRADAS_PELO_BANCO = new Set<string>(["property", "tenant", "rental", "payment"]);
+
+/**
  * Registra uma ação de auditoria no banco de dados
  */
 export async function logAudit(params: AuditLogParams): Promise<void> {
+  if (ENTIDADES_REGISTRADAS_PELO_BANCO.has(params.entity_type)) return;
   try {
     console.log("🔍 [audit] Tentando registrar log:", params);
 

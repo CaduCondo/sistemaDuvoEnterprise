@@ -161,3 +161,43 @@ Then('não deve existir recebimento regular de {string}', async function (this: 
     }, { timeout: 25000, message: `o recebimento cheio de ${mes} deveria ter saído` })
     .toBe(0);
 });
+
+/**
+ * Trilha de auditoria (#143): uma ação do usuário = UM registro. Depois de trocar o dia de vencimento
+ * pela tela, o log tem que ter 1 registro da locação e no máximo 1 por recebimento alterado, todos
+ * escritos pelo banco (com usuário e texto legível), sem o registro repetido da tela e sem registro de
+ * contador interno (total_installments).
+ */
+Then('o log de auditoria deve ter 1 registro da locação e no máximo 1 por recebimento, sem repetidos nem registros desnecessários', { timeout: 60 * 1000 }, async function (this: CustomWorld) {
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const { data: pagamentos } = await supabaseAdmin.from('payments').select('id').eq('rental_id', this.rentalId);
+  const ids = [this.rentalId, ...(pagamentos || []).map((p) => p.id)];
+
+  await expect
+    .poll(async () => {
+      const { data } = await supabaseAdmin.from('audit_logs').select('entity_id').eq('action_type', 'update').eq('entity_type', 'rental').eq('entity_id', this.rentalId);
+      return (data || []).length;
+    }, { timeout: 25000, message: 'o log da alteração da locação não apareceu' })
+    .toBeGreaterThan(0);
+
+  const { data: linhas } = await supabaseAdmin
+    .from('audit_logs')
+    .select('entity_id, entity_type, action_type, changes_summary, user_id, metadata')
+    .in('entity_id', ids)
+    .eq('action_type', 'update');
+  const todas = linhas || [];
+
+  const daLocacao = todas.filter((l) => l.entity_id === this.rentalId);
+  expect(daLocacao, `esperava 1 registro da locação, vieram ${daLocacao.length}: ${JSON.stringify(daLocacao.map((l) => l.changes_summary))}`).toHaveLength(1);
+  expect(daLocacao[0].changes_summary, 'o texto do log da locação deveria dizer qual campo mudou, em português').toContain('Dia de vencimento');
+  expect(daLocacao[0].changes_summary, 'o texto do log deveria trazer o inquilino').toContain('Inquilino:');
+
+  const porRecebimento = new Map<string, number>();
+  for (const l of todas.filter((x) => x.entity_type === 'payment')) porRecebimento.set(l.entity_id, (porRecebimento.get(l.entity_id) || 0) + 1);
+  for (const [id, qtd] of porRecebimento) expect(qtd, `o recebimento ${id} tem ${qtd} registros de alteração (devia ter no máximo 1)`).toBeLessThanOrEqual(1);
+
+  const ruido = todas.filter((l) => /Número total|total_installments/i.test(String(l.changes_summary)));
+  expect(ruido, 'apareceu registro de contador interno (total_installments), que é desnecessário').toHaveLength(0);
+  const daTela = todas.filter((l) => (l.metadata as any)?.origem !== 'banco');
+  expect(daTela, 'apareceu registro gravado pela tela, repetindo o do banco').toHaveLength(0);
+});
