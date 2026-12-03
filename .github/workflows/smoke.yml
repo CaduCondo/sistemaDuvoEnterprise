@@ -190,10 +190,41 @@ jobs:
     needs: [smoke, sistema_completo]
     if: always()
     runs-on: ubuntu-latest
+    # Para consultar, na decisao abaixo, se existe rodada mais nova esperando.
+    permissions:
+      actions: read
+      contents: read
 
     steps:
       - name: Baixar o codigo
         uses: actions/checkout@v4
+
+      # UM e-mail por ciclo (pedido do Cadu, 3/dez/2026): varios pushes seguidos geravam um
+      # e-mail para cada rodada. Agora so a ULTIMA rodada do ciclo avisa:
+      #  - rodada de pull request nao avisa (o push do mesmo codigo ja avisa);
+      #  - rodada cancelada nao avisa;
+      #  - se existe rodada MAIS NOVA da mesma branch esperando ou rodando, esta nao avisa --
+      #    quem avisa e a mais nova, que ja testa tudo o que esta aqui.
+      - name: Decidir se este e o fim do ciclo
+        id: ciclo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMERO: ${{ github.run_number }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          EVENTO: ${{ github.event_name }}
+          SMOKE: ${{ needs.smoke.result }}
+        run: |
+          enviar=sim
+          if [ "$EVENTO" = "pull_request" ]; then enviar=nao; motivo="rodada de pull request"; fi
+          if [ "$SMOKE" = "cancelled" ]; then enviar=nao; motivo="rodada cancelada"; fi
+          if [ "$enviar" = "sim" ] && [ "$EVENTO" != "workflow_dispatch" ]; then
+            mais_novas=$(gh api "repos/$REPO/actions/workflows/smoke.yml/runs?branch=$BRANCH&per_page=30" \
+              --jq "[.workflow_runs[] | select(.run_number > $NUMERO) | select(.status != \"completed\")] | length" || echo 0)
+            if [ "${mais_novas:-0}" -gt 0 ]; then enviar=nao; motivo="existe rodada mais nova da branch $BRANCH"; fi
+          fi
+          echo "enviar=$enviar" >> "$GITHUB_OUTPUT"
+          echo "Enviar e-mail: $enviar ${motivo:-(fim do ciclo)}"
 
       # continue-on-error: os artefatos so existem se o job correspondente
       # rodou (ver "if: always()" acima -- sistema_completo pode nao ter
@@ -223,6 +254,7 @@ jobs:
       # esses dois, o script so pula essa parte e o e-mail sai sem o link
       # -- nao quebra o envio.
       - name: Montar o resumo e enviar o e-mail
+        if: steps.ciclo.outputs.enviar == 'sim'
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESULTADO_SMOKE: ${{ needs.smoke.result }}

@@ -3,7 +3,7 @@ import type { Rental } from "@/types";
 import { diasProporcionalFimContrato } from "@/lib/contractEnd";
 import { calcularProporcionalAluguelEGaragem } from "@/lib/rentalCalculations";
 import { dataLocalISO } from "@/lib/dateLocal";
-import { calcularAjusteDeVencimento } from "@/lib/ajusteVencimento";
+import { calcularAjusteDeVencimento, escolherRecebimentoDoAjuste } from "@/lib/ajusteVencimento";
 
 /**
  * Service para gerenciar atualizações de recebimentos quando uma locação é editada
@@ -414,33 +414,34 @@ export async function syncPaymentDueDay(
     .in("status", ["pending", "overdue"]);
 
   if (fetchError) throw fetchError;
-  if (!payments || payments.length === 0) {
-    console.log("ℹ️ Nenhum pagamento pendente/atrasado para atualizar o dia de vencimento");
-    return;
-  }
 
-  // #146: os dias entre o vencimento antigo e o novo (quando o novo é mais tarde) são cobrados UMA
-  // vez, no primeiro recebimento regular em aberto. Os valores vêm da locação.
   const { data: locacao } = await supabase
     .from("rentals")
-    .select("rent_value, has_garage, garage_value")
+    .select("rent_value, has_garage, garage_value, start_date, end_date")
     .eq("id", rentalId)
     .single();
   const aluguelMensal = Number(locacao?.rent_value || 0);
   const garagemMensal = locacao?.has_garage ? Number(locacao?.garage_value || 0) : 0;
-  const ehRegular = (p: any) => !p.contract_end && p.payment_kind !== "agreement" && p.payment_kind !== "termination";
-  const alvoDoAjuste = [...(payments as any[])]
-    .filter(ehRegular)
-    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))[0];
+
   const hoje = dataLocalISO();
+  const mesDeHoje = hoje.slice(0, 7);
+
+  // Regra do Cadu (3/dez/2026): os dias entre o vencimento antigo e o novo viram COBRANÇA (dia mais
+  // tarde) ou DESCONTO (dia mais cedo) no recebimento do MÊS ATUAL; se ele já foi pago, no mês seguinte.
+  const alvoDoAjuste = escolherRecebimentoDoAjuste((payments || []) as any[], hoje);
 
   let atualizados = 0;
-  for (const payment of payments as any[]) {
+  for (const payment of (payments || []) as any[]) {
     // Fim de contrato (proporcional final e recebimento de Fim de Contrato)
-    // vence na DATA FIM, não no dia de vencimento -- não muda de dia aqui.
+    // vence na DATA FIM, não no dia de vencimento -- não muda de dia aqui
+    // (o fim de contrato é refeito logo abaixo, com o dia novo).
     if (payment.contract_end) continue;
     // Parcela de acordo (#119) vence no dia combinado no acordo.
-    if (payment.payment_kind === "agreement") continue;
+    if (payment.payment_kind === "agreement" || payment.payment_kind === "termination") continue;
+    // Meses PASSADOS (atrasados) não mudam de data: a data deles é a que valia quando venceram, e dela
+    // dependem multa e juros -- mesma regra do reajuste de aluguel (16/set/2026).
+    if (String(payment.due_date).slice(0, 7) < mesDeHoje) continue;
+
     const dataAtual = new Date(payment.due_date + "T00:00:00");
     const diasNoMes = new Date(dataAtual.getFullYear(), dataAtual.getMonth() + 1, 0).getDate();
     // Se o novo dia não existe naquele mês (ex.: dia 31 num mês de 30 dias),
@@ -458,21 +459,18 @@ export async function syncPaymentDueDay(
     // Saiu do atraso: com o vencimento novo (depois de hoje) o recebimento volta a ser pendente.
     if (payment.status === "overdue" && novaDataVencimento >= hoje) atualizacao.status = "pending";
 
-    if (alvoDoAjuste && payment.id === alvoDoAjuste.id && payment.payment_kind !== "termination") {
+    if (alvoDoAjuste && payment.id === alvoDoAjuste.id) {
       const ajuste = calcularAjusteDeVencimento({
         vencimentoAntigo: payment.due_date,
         novoDia: newPaymentDay,
         aluguel: aluguelMensal,
         garagem: garagemMensal,
       });
-      if (ajuste.total > 0) {
+      if (ajuste.linhas.length > 0) {
         const detalhe: any[] = Array.isArray(payment.breakdown) && payment.breakdown.length > 0
           ? [...payment.breakdown]
           : [{ type: "addition", amount: Number(payment.expected_amount || 0), description: "Aluguel" }];
-        detalhe.push({ type: "addition", amount: ajuste.aluguel, description: ajuste.descricaoAluguel });
-        if (ajuste.garagem > 0) {
-          detalhe.push({ type: "addition", amount: ajuste.garagem, description: ajuste.descricaoGaragem });
-        }
+        detalhe.push(...ajuste.linhas);
         atualizacao.breakdown = detalhe;
         atualizacao.expected_amount = Math.round((Number(payment.expected_amount || 0) + ajuste.total) * 100) / 100;
       }
@@ -487,7 +485,85 @@ export async function syncPaymentDueDay(
     atualizados++;
   }
 
+  // O último trecho do contrato depende do dia de vencimento (último vencimento regular, dias do
+  // proporcional final): refaz com o dia novo.
+  if (locacao?.end_date) {
+    await refazerFimDoContrato({
+      rentalId,
+      startDate: locacao.start_date as string,
+      endDate: locacao.end_date as string,
+      monthlyRent: aluguelMensal,
+      paymentDay: newPaymentDay,
+      hasGarage: !!locacao.has_garage,
+      garageValue: garagemMensal,
+    });
+  }
+
   console.log(`✅ [syncPaymentDueDay] ${atualizados} recebimento(s) com o dia de vencimento atualizado`);
+}
+
+/**
+ * Refaz só o ÚLTIMO TRECHO do contrato com o dia de vencimento novo (regra de fim de contrato, #108):
+ *  - o proporcional final e o recebimento de Fim de Contrato PENDENTES são apagados e recriados;
+ *  - parcela regular em aberto que deixou de caber até a data fim é apagada (fica só o proporcional);
+ *  - parcela regular que passou a caber depois da última existente é criada com o valor cheio.
+ * Nada que já foi pago/parcial é tocado, e nada do passado é recriado.
+ */
+export async function refazerFimDoContrato(params: {
+  rentalId: string;
+  startDate: string;
+  endDate: string;
+  monthlyRent: number;
+  paymentDay: number;
+  hasGarage: boolean;
+  garageValue: number;
+}): Promise<void> {
+  const { rentalId, startDate, endDate, monthlyRent, paymentDay, hasGarage, garageValue } = params;
+  const { generateExpectedPayments, chaveDoRecebimento } = await import("./paymentService");
+  const esperados: any[] = generateExpectedPayments({ rentalId, startDate, endDate, monthlyRent, paymentDay, hasGarage, garageValue });
+
+  await apagarFimDeContratoPendente(rentalId);
+
+  const existentes = await buscarRecebimentos(rentalId);
+  const regularesExistentes = existentes.filter((p) => (p.payment_kind || "rent") === "rent" && !p.contract_end);
+  const regularesEsperados = esperados.filter((e) => (e.payment_kind || "rent") === "rent" && !e.contract_end);
+  const chavesEsperadas = new Set(regularesEsperados.map((e) => chaveDoRecebimento(e)));
+  const ultimaChaveEsperada = [...chavesEsperadas].sort().pop() || "";
+  const chavesExistentes = new Set(regularesExistentes.map((p) => chaveDoRecebimento(p)));
+  const ultimaChaveExistente = [...chavesExistentes].sort().pop() || "";
+
+  // Regular em aberto depois do último vencimento regular novo: sai (sobra só o proporcional).
+  const apagar = regularesExistentes
+    .filter((p) => (p.status === "pending" || p.status === "overdue") && chaveDoRecebimento(p) > ultimaChaveEsperada)
+    .map((p) => p.id);
+  if (apagar.length > 0) {
+    const { error } = await supabase.from("payments").delete().in("id", apagar);
+    if (error) throw error;
+    console.log(`🗑️ [refazerFimDoContrato] ${apagar.length} parcela(s) cheia(s) a mais apagada(s)`);
+  }
+
+  const numeros = regularesExistentes.filter((p) => !apagar.includes(p.id)).map((p) => Number(p.installment) || 0);
+  let proximoNumero = numeros.length > 0 ? Math.max(...numeros) + 1 : 1;
+
+  const jaExistemDoFim = new Set(
+    existentes.filter((p) => p.contract_end === true).map((p) => chaveDoRecebimento(p))
+  );
+  const criar = esperados
+    .filter((e) => {
+      const ehFim = !!e.contract_end;
+      if (ehFim) return !jaExistemDoFim.has(chaveDoRecebimento(e));
+      const chave = chaveDoRecebimento(e);
+      return chave > ultimaChaveExistente && !chavesExistentes.has(chave);
+    })
+    .map((e) => ({ ...e, installment: e.payment_kind === "termination" ? null : proximoNumero++ }));
+
+  if (criar.length > 0) {
+    const { error } = await (supabase as any).from("payments").insert(criar);
+    if (error) throw error;
+    console.log(`✅ [refazerFimDoContrato] ${criar.length} recebimento(s) criado(s)`);
+  }
+
+  await atualizarTotalDeParcelas(rentalId);
 }
 
 export const rentalUpdateService = {

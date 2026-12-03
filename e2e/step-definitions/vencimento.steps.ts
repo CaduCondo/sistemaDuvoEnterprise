@@ -3,15 +3,34 @@ import { expect } from '@playwright/test';
 import type { CustomWorld } from '../support/world';
 
 /**
- * Troca do dia de vencimento da locação (#146): o recebimento muda de data e, quando o novo dia é
- * mais tarde, cobra os dias de diferença. Massa própria, mês isolado (janeiro/2030).
+ * Troca do dia de vencimento da locação (#146, regra do Cadu de 3/dez/2026).
+ *
+ * Os cenários dependem do "dia de hoje" (mês atual x meses passados), então o teste FIXA a data que o
+ * navegador enxerga como hoje, num ano passado (2020) para a sessão de login continuar valendo.
+ * Massa própria: locação/imóvel/inquilino criados pelo teste, com o selo [E2E].
  */
+
+Given('que hoje no sistema é {string}', async function (this: CustomWorld, dataISO: string) {
+  // Troca só "agora" (new Date()/Date.now()); o relógio continua andando a partir dessa data.
+  await this.page.addInitScript((fixa: string) => {
+    const Real = Date;
+    const deslocamento = new Real(fixa + 'T12:00:00').getTime() - Real.now();
+    class FakeDate extends Real {
+      constructor(...args: any[]) {
+        if (args.length === 0) super(Real.now() + deslocamento);
+        else super(...(args as [any]));
+      }
+      static now() { return Real.now() + deslocamento; }
+    }
+    (globalThis as any).Date = FakeDate;
+  }, dataISO);
+});
+
 Given(
-  'que existe uma locação com vencimento no dia {string} e um recebimento pendente de {string} em janeiro de 2030',
+  'que existe uma locação com aluguel de {string}, vencimento no dia {string}, de {string} até {string}',
   { timeout: 60 * 1000 },
-  async function (this: CustomWorld, dia: string, valor: string) {
-    const DatabaseHelper = (await import('../helpers/database.helper')).default;
-    const v = parseFloat(valor);
+  async function (this: CustomWorld, aluguel: string, dia: string, inicio: string, fim: string) {
+    const v = parseFloat(aluguel);
     const d = parseInt(dia, 10);
     const sufixo = Date.now();
     const location = await this.createLocation({ name: `Venc E2E ${sufixo}` });
@@ -19,18 +38,61 @@ Given(
     const nome = `Venc E2E ${sufixo}`;
     const tenant = await this.createTenant({ name: nome });
     const rental = await this.createRental({
-      property_id: property.id, tenant_id: tenant.id, start_date: '2030-01-01', end_date: '2030-12-31',
+      property_id: property.id, tenant_id: tenant.id, start_date: inicio, end_date: fim,
       rent_due_day: d, rent_value: v, security_deposit: 0, deposit_installments: 0,
-    });
-    const pagamento = await DatabaseHelper.upsertPayment({
-      rental_id: rental.id, reference_month: '01', reference_year: '2030',
-      due_date: `2030-01-${String(d).padStart(2, '0')}`,
-      expected_amount: v, status: 'pending', paid_amount: 0, installment: 1,
-      breakdown: [{ description: 'Aluguel', amount: v, type: 'addition' }],
     });
     this.rentalId = rental.id;
     // "edito a locação" (rentals.steps.ts) abre a locação pelo nome do inquilino guardado aqui.
-    this.testData = { ...this.testData, rental: { tenantName: nome }, venc: { paymentId: pagamento.id, aluguel: v } };
+    this.testData = { ...this.testData, rental: { tenantName: nome }, venc: { aluguel: v, dia: d, pagamentos: {} as Record<string, string>, installment: 0 } };
+  }
+);
+
+const STATUS: Record<string, string> = { pendente: 'pending', atrasado: 'overdue', pago: 'paid' };
+
+Given(
+  'o recebimento de {string} está {string} e vence em {string}',
+  { timeout: 60 * 1000 },
+  async function (this: CustomWorld, mes: string, status: string, vencimento: string) {
+    const DatabaseHelper = (await import('../helpers/database.helper')).default;
+    const v = this.testData.venc.aluguel as number;
+    const [ano, mm] = mes.split('-');
+    this.testData.venc.installment += 1;
+    const st = STATUS[status];
+    const pagamento = await DatabaseHelper.upsertPayment({
+      rental_id: this.rentalId, reference_month: mm, reference_year: ano,
+      due_date: vencimento, expected_amount: v, status: st,
+      paid_amount: st === 'paid' ? v : 0, ...(st === 'paid' ? { payment_date: vencimento } : {}),
+      installment: this.testData.venc.installment,
+      breakdown: [{ description: 'Aluguel', amount: v, type: 'addition' }],
+    });
+    this.testData.venc.pagamentos[mes] = pagamento.id;
+  }
+);
+
+// Fim de contrato como o sistema cria: proporcional final (contract_end) + Fim de Contrato (termination).
+Given(
+  'o contrato termina em {string} com o proporcional de {string} dias já cobrado',
+  { timeout: 60 * 1000 },
+  async function (this: CustomWorld, fim: string, dias: string) {
+    const { supabaseAdmin } = await import('../helpers/database.helper');
+    const v = this.testData.venc.aluguel as number;
+    const valor = Math.round((v / 30) * parseInt(dias, 10) * 100) / 100;
+    const [ano, mm] = fim.split('-');
+    this.testData.venc.installment += 1;
+    const { error } = await supabaseAdmin.from('payments').insert([
+      {
+        rental_id: this.rentalId, reference_month: mm, reference_year: ano, due_date: fim,
+        expected_amount: valor, status: 'pending', paid_amount: 0, payment_kind: 'rent', contract_end: true,
+        installment: this.testData.venc.installment,
+        breakdown: [{ description: `Aluguel - Proporcional Fim de Contrato (${dias} dias)`, amount: valor, type: 'addition' }],
+      },
+      {
+        rental_id: this.rentalId, reference_month: mm, reference_year: ano, due_date: fim,
+        expected_amount: 0, status: 'pending', paid_amount: 0, payment_kind: 'termination', contract_end: true,
+        breakdown: [{ description: 'Caução Corrigido p/ Devolução', amount: 0, type: 'deduction' }],
+      },
+    ]);
+    if (error) throw new Error(`não consegui criar o fim de contrato do teste: ${error.message}`);
   }
 );
 
@@ -39,32 +101,63 @@ When('altero o dia de vencimento da locação para {string}', async function (th
   await this.page.getByRole('option', { name: dia, exact: true }).click();
 });
 
-async function lerRecebimento(world: CustomWorld) {
+async function ler(world: CustomWorld, mes: string) {
   const { supabaseAdmin } = await import('../helpers/database.helper');
-  const { data } = await supabaseAdmin.from('payments').select('due_date, expected_amount, breakdown, status').eq('id', world.testData.venc.paymentId).single();
+  const id = world.testData.venc.pagamentos[mes];
+  expect(id, `o teste não criou o recebimento de ${mes}`).toBeTruthy();
+  const { data } = await supabaseAdmin.from('payments').select('due_date, expected_amount, breakdown, status').eq('id', id).single();
   return data!;
 }
 
-Then('o recebimento deve passar a vencer em {string}', async function (this: CustomWorld, dataISO: string) {
+Then('o recebimento de {string} deve passar a vencer em {string}', async function (this: CustomWorld, mes: string, dataISO: string) {
   await expect
-    .poll(async () => (await lerRecebimento(this)).due_date, { timeout: 25000, message: 'o vencimento do recebimento não mudou' })
+    .poll(async () => (await ler(this, mes)).due_date, { timeout: 25000, message: `o vencimento do recebimento de ${mes} não mudou` })
     .toBe(dataISO);
 });
 
-Then('o valor esperado do recebimento deve ser {string}', async function (this: CustomWorld, esperado: string) {
-  const r = await lerRecebimento(this);
-  expect(Number(r.expected_amount), 'o valor esperado do recebimento não é o combinado').toBeCloseTo(parseFloat(esperado), 2);
+Then('o recebimento de {string} deve continuar vencendo em {string}', async function (this: CustomWorld, mes: string, dataISO: string) {
+  // Espera o sistema terminar de gravar os outros recebimentos antes de conferir que este NÃO mudou.
+  await this.page.waitForTimeout(2500);
+  expect((await ler(this, mes)).due_date, `o vencimento do recebimento de ${mes} não devia ter mudado`).toBe(dataISO);
 });
 
-Then('o detalhamento do recebimento deve ter o ajuste {string} de {string}', async function (this: CustomWorld, trecho: string, valor: string) {
-  const r = await lerRecebimento(this);
-  const linha = (r.breakdown as any[] || []).find((l) => String(l.description).includes(trecho));
-  expect(linha, `não achei no detalhamento uma linha com "${trecho}"`).toBeTruthy();
-  expect(Number(linha.amount)).toBeCloseTo(parseFloat(valor), 2);
+Then('o recebimento de {string} deve ter valor esperado de {string}', async function (this: CustomWorld, mes: string, esperado: string) {
+  expect(Number((await ler(this, mes)).expected_amount), `valor esperado de ${mes}`).toBeCloseTo(parseFloat(esperado), 2);
 });
 
-Then('o detalhamento do recebimento não deve ter nenhum ajuste de vencimento', async function (this: CustomWorld) {
-  const r = await lerRecebimento(this);
-  const ajustes = (r.breakdown as any[] || []).filter((l) => String(l.description).includes('Ajuste do novo vencimento'));
-  expect(ajustes, 'apareceu um ajuste de vencimento que não devia existir').toHaveLength(0);
+Then('o recebimento de {string} deve ter a linha {string} de {string}', async function (this: CustomWorld, mes: string, descricao: string, valor: string) {
+  const r = await ler(this, mes);
+  const linha = ((r.breakdown as any[]) || []).find((l) => String(l.description) === descricao);
+  expect(linha, `não achei a linha "${descricao}" no detalhamento de ${mes}: ${JSON.stringify(r.breakdown)}`).toBeTruthy();
+  expect(Number(linha.amount), `valor da linha "${descricao}"`).toBeCloseTo(parseFloat(valor), 2);
+});
+
+Then('o recebimento de {string} não deve ter nenhuma linha de mudança de vencimento', async function (this: CustomWorld, mes: string) {
+  const r = await ler(this, mes);
+  const ajustes = ((r.breakdown as any[]) || []).filter((l) => /vencimento mudou/.test(String(l.description)));
+  expect(ajustes, `apareceu linha de mudança de vencimento em ${mes}, que não devia ter`).toHaveLength(0);
+  expect(Number(r.expected_amount), `valor de ${mes} não devia ter mudado`).toBeCloseTo(this.testData.venc.aluguel, 2);
+});
+
+Then('o proporcional de fim de contrato deve passar a ser de {string}', async function (this: CustomWorld, esperado: string) {
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  await expect
+    .poll(async () => {
+      const { data } = await supabaseAdmin.from('payments').select('expected_amount')
+        .eq('rental_id', this.rentalId).eq('contract_end', true).eq('payment_kind', 'rent');
+      return (data || []).map((p) => Number(p.expected_amount).toFixed(2)).join(',');
+    }, { timeout: 25000, message: 'o proporcional de fim de contrato não foi refeito' })
+    .toBe(parseFloat(esperado).toFixed(2));
+});
+
+Then('não deve existir recebimento regular de {string}', async function (this: CustomWorld, mes: string) {
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const [ano, mm] = mes.split('-');
+  await expect
+    .poll(async () => {
+      const { data } = await supabaseAdmin.from('payments').select('id')
+        .eq('rental_id', this.rentalId).eq('reference_year', ano).eq('reference_month', mm).eq('contract_end', false);
+      return (data || []).length;
+    }, { timeout: 25000, message: `o recebimento cheio de ${mes} deveria ter saído` })
+    .toBe(0);
 });

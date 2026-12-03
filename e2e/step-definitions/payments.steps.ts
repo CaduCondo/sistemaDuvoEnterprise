@@ -1721,3 +1721,26 @@ Then('os valores do histórico do recebimento devem ser {string}', async functio
   const valores = (data?.partial_payments || []).map((p: any) => Number(p.amount).toFixed(2)).join(',');
   expect(valores, 'o histórico de pagamentos não bate com o que foi pago pela tela').toBe(lista);
 });
+
+/**
+ * #121: depois de pagar só uma parte, a lista de Recebimentos tem que mostrar o que AINDA FALTA pagar
+ * (valor restante), e não o valor cheio nem o que já foi pago.
+ */
+Then('a lista de Recebimentos deve mostrar o valor restante de {string} desse recebimento', { timeout: 90 * 1000 }, async function (this: import('../support/world').CustomWorld, restante: string) {
+  const nome = this.testData.tenantName;
+  await this.page.goto('/payments');
+  await this.page.waitForLoadState('domcontentloaded');
+  await expect(this.page.locator('#payments-tab-pending'), 'a lista de Recebimentos não carregou').toBeVisible({ timeout: 30000 });
+  await escolherMesesNoSeletor(this.page, ['Janeiro']);
+  await this.page.waitForTimeout(600);
+  await this.page.locator('#period-selector-year').click();
+  await this.page.getByRole('option', { name: '2030', exact: true }).click();
+  await this.page.waitForTimeout(2000);
+  await this.page.locator('#payments-search-input').fill(nome);
+  await this.page.waitForTimeout(1200);
+  const linha = this.page.locator('tbody tr').filter({ hasText: nome }).first();
+  await expect(linha, 'o recebimento parcial não apareceu na lista').toBeVisible({ timeout: 20000 });
+  const [inteiro, centavos] = parseFloat(restante).toFixed(2).split('.');
+  const formatado = `${inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${centavos}`;
+  await expect(linha, `a linha deveria mostrar o valor restante R$ ${formatado}`).toContainText(formatado);
+});
