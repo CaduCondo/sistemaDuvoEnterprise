@@ -1984,28 +1984,39 @@ refletir o novo valor:
   foram corrigidos manualmente via SQL direto no banco (não retroativo por
   código — é uma correção pontual dos dados já existentes).
 
-#### Mudar o DIA DE VENCIMENTO da locação (issue #146, 01/dez/2026)
+#### Mudar o DIA DE VENCIMENTO da locação (issue #146, regra do Cadu de 3/dez/2026)
 
 Passo a passo, como o sistema trata quando você troca o dia de vencimento na
 edição da locação (sem mexer nas datas de início/fim):
 
-1. **Todos os recebimentos em aberto** (pendentes e atrasados) passam a vencer
-   no dia novo, cada um no seu mês. Pagos e parciais não mudam. Fim de contrato
-   e parcelas de acordo também não mudam. Mês que não tem o dia novo (31 em
-   novembro) usa o último dia do mês.
-2. **Se o dia novo é mais TARDE** (ex.: 15 → 30), o inquilino ganhou esses
-   dias. Eles são **cobrados uma vez só**, no **primeiro recebimento em aberto
-   depois do último que já foi pago** (ou parcial). Recebimentos velhos que ficaram
-   esquecidos em aberto, de antes do último pago, não levam a cobrança, só trocam de
-   data. Vale também quando a data nova ainda fica antes de hoje (o recebimento
-   continua atrasado, mas os dias ganhos são cobrados):
-   aluguel ÷ 30 × dias (a garagem entra em linha separada). O detalhamento do
-   recebimento mostra uma linha "Ajuste do novo vencimento (15 dias, de 15/11
-   para 30/11)". Exemplo: aluguel R$ 1.650,00, 15 → 30 = 15 dias = R$ 825,00 a mais.
+1. **A data muda do mês atual em diante.** Os recebimentos em aberto (pendentes
+   e atrasados) do **mês atual** e dos **meses seguintes** passam a vencer no dia
+   novo. Recebimentos de **meses passados** que continuam em aberto **não mudam
+   de data** (é da data deles que contam multa e juros). Pagos e parciais também
+   não mudam. Mês que não tem o dia novo (31 em novembro) usa o último dia do mês.
+2. **Os dias entre o vencimento antigo e o novo são acertados uma vez só**, no
+   **recebimento do mês atual**. Se o do mês atual já foi pago, no **primeiro em
+   aberto dos meses seguintes**. Meses atrasados antigos nunca levam esse acerto.
+   A conta é aluguel ÷ 30 × dias (a garagem entra em linha separada) e a linha
+   aparece no bloco **Formação de Valores**, abaixo do Aluguel:
+   - **Dia mais TARDE** (ex.: 5 → 15, aluguel R$ 3.000,00): o inquilino ganhou 10
+     dias, então é **cobrado**: *"Aluguel - 10 dias a mais (vencimento mudou de
+     05/12 para 15/12)"* = + R$ 1.000,00.
+   - **Dia mais CEDO** (ex.: 15 → 1): 14 desses dias já estavam pagos, então ele
+     recebe **desconto**: *"Desconto do aluguel - 14 dias já pagos (vencimento
+     mudou de 15/12 para 01/12)"* = − R$ 1.400,00 (em vermelho).
+   - Mudar de ida e volta (1 → 15 → 1) se anula: o que se cobra de ida se
+     devolve na volta.
 3. Um recebimento que estava **atrasado** e passa a vencer depois de hoje volta
-   a ficar **pendente** (não é mais atraso).
-4. Se o dia novo é mais **CEDO**, só a data muda: não se cobra nem se devolve
-   nada. *(Regra a confirmar com o Cadu.)*
+   a ficar **pendente**.
+4. **O fim do contrato é refeito com o dia novo.** O último vencimento regular e
+   os dias do proporcional final dependem do dia de vencimento, então o
+   proporcional (e o recebimento de Fim de Contrato) pendentes são recriados. Se o
+   último vencimento deixa de caber até a data fim, **a parcela cheia sai** e fica
+   só o proporcional; se passa a caber, a parcela cheia **entra**.
+5. Mudar o dia **junto com** data de início/fim ou valor, na mesma edição, segue a
+   regra de recalcular tudo do zero (sem esse acerto de dias). Faça em duas
+   edições separadas se quiser o acerto.
 
 ---
 

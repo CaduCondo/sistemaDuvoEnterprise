@@ -511,50 +511,145 @@ Funcionalidade: Regras de Negócio de Locações
     E os pagamentos após "30/06/2026" devem ser cancelados
     E o imóvel deve ficar "Disponível"
 
-  # Issue #146 (Cadu, produção, 30/nov/2026): o vencimento da locação foi trocado do dia 15 para o 30
-  # e o recebimento só mudou de data; os 15 dias entre as duas datas não foram cobrados.
-  @sistemaCompleto
-  Cenário: Mudar o dia de vencimento para mais tarde cobra os dias de diferença (#146)
-    Dado que existe uma locação com vencimento no dia "15" e um recebimento pendente de "1000.00" em janeiro de 2030
-    Quando edito a locação
-    E altero o dia de vencimento da locação para "30"
-    E salvo as alterações
-    Então o recebimento deve passar a vencer em "2030-01-30"
-    E o valor esperado do recebimento deve ser "1500.00"
-    E o detalhamento do recebimento deve ter o ajuste "Ajuste do novo vencimento (15 dias" de "500.00"
+  # Issue #146 -- troca do DIA DE VENCIMENTO (regra do Cadu, 3/dez/2026). Os dias entre o vencimento
+  # antigo e o novo viram COBRANÇA (dia mais tarde) ou DESCONTO (dia mais cedo) no recebimento do MÊS
+  # ATUAL; se ele já foi pago, no mês seguinte. Meses passados em aberto não mudam. O teste fixa o
+  # "hoje" do navegador em 2020 e usa aluguel de 3.000,00 (100,00 por dia).
 
   @sistemaCompleto
-  Cenário: Mudar o dia de vencimento para mais cedo só troca a data (#146)
-    Dado que existe uma locação com vencimento no dia "15" e um recebimento pendente de "1000.00" em janeiro de 2030
+  Cenário: 1 - Dia mais tarde: o recebimento atrasado do mês atual recebe a cobrança dos dias
+    Dado que hoje no sistema é "2020-03-10"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "5", de "2020-01-01" até "2020-12-31"
+    E o recebimento de "2020-03" está "atrasado" e vence em "2020-03-05"
+    E o recebimento de "2020-04" está "pendente" e vence em "2020-04-05"
     Quando edito a locação
-    E altero o dia de vencimento da locação para "10"
+    E altero o dia de vencimento da locação para "15"
     E salvo as alterações
-    Então o recebimento deve passar a vencer em "2030-01-10"
-    E o valor esperado do recebimento deve ser "1000.00"
-    E o detalhamento do recebimento não deve ter nenhum ajuste de vencimento
+    Então o recebimento de "2020-03" deve passar a vencer em "2020-03-15"
+    E o recebimento de "2020-03" deve ter valor esperado de "4000.00"
+    E o recebimento de "2020-03" deve ter a linha "Aluguel - 10 dias a mais (vencimento mudou de 05/03 para 15/03)" de "1000.00"
+    E o recebimento de "2020-04" deve passar a vencer em "2020-04-15"
+    E o recebimento de "2020-04" não deve ter nenhuma linha de mudança de vencimento
 
-  # Caso real do Cadu (DEV, J. Colombo apto 03, dia 1 -> 15): um recebimento antigo continuava em
-  # aberto e levou a cobrança dos dias; o recebimento do mês ficou sem nada.
   @sistemaCompleto
-  Cenário: A cobrança dos dias vai para o primeiro em aberto depois do último pago, não para um antigo esquecido (#146)
-    Dado que existe uma locação com vencimento no dia "15" e um recebimento pendente de "1000.00" em janeiro de 2030
-    E que essa locação tem um recebimento antigo em aberto de "1000.00" em fevereiro de 2025 e um recebimento já pago em dezembro de 2029
+  Cenário: 2 - Dia mais tarde com 3 meses atrasados: a cobrança vai para o mês atual e os atrasados não mudam
+    Dado que hoje no sistema é "2020-03-10"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "5", de "2019-10-01" até "2020-12-31"
+    E o recebimento de "2019-12" está "atrasado" e vence em "2019-12-05"
+    E o recebimento de "2020-01" está "atrasado" e vence em "2020-01-05"
+    E o recebimento de "2020-02" está "atrasado" e vence em "2020-02-05"
+    E o recebimento de "2020-03" está "atrasado" e vence em "2020-03-05"
     Quando edito a locação
-    E altero o dia de vencimento da locação para "30"
+    E altero o dia de vencimento da locação para "15"
     E salvo as alterações
-    Então o recebimento deve passar a vencer em "2030-01-30"
-    E o valor esperado do recebimento deve ser "1500.00"
-    E o detalhamento do recebimento deve ter o ajuste "Ajuste do novo vencimento (15 dias" de "500.00"
-    E o recebimento antigo em aberto deve continuar sem nenhum ajuste, com o valor "1000.00"
+    Então o recebimento de "2020-03" deve passar a vencer em "2020-03-15"
+    E o recebimento de "2020-03" deve ter a linha "Aluguel - 10 dias a mais (vencimento mudou de 05/03 para 15/03)" de "1000.00"
+    E o recebimento de "2019-12" deve continuar vencendo em "2019-12-05"
+    E o recebimento de "2020-01" deve continuar vencendo em "2020-01-05"
+    E o recebimento de "2020-02" deve continuar vencendo em "2020-02-05"
+    E o recebimento de "2020-02" não deve ter nenhuma linha de mudança de vencimento
 
-  # 2º cenário do Cadu: a data NOVA continua antes de hoje (recebimento já vencido). Os dias que o
-  # inquilino ganhou também são cobrados nesse recebimento, e ele continua vencido.
   @sistemaCompleto
-  Cenário: Mudar o dia de vencimento de um recebimento já vencido também cobra os dias e ele continua vencido (#146)
-    Dado que existe uma locação com vencimento no dia "15" e um recebimento já vencido de "1000.00" em janeiro de 2020
+  Cenário: 3 - Dia mais tarde com o mês atual já pago: a cobrança vai para o mês seguinte
+    Dado que hoje no sistema é "2020-03-10"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "5", de "2020-01-01" até "2020-12-31"
+    E o recebimento de "2020-03" está "pago" e vence em "2020-03-05"
+    E o recebimento de "2020-04" está "pendente" e vence em "2020-04-05"
     Quando edito a locação
-    E altero o dia de vencimento da locação para "30"
+    E altero o dia de vencimento da locação para "15"
     E salvo as alterações
-    Então o recebimento deve passar a vencer em "2020-01-30"
-    E o valor esperado do recebimento deve ser "1500.00"
-    E o detalhamento do recebimento deve ter o ajuste "Ajuste do novo vencimento (15 dias" de "500.00"
+    Então o recebimento de "2020-04" deve passar a vencer em "2020-04-15"
+    E o recebimento de "2020-04" deve ter valor esperado de "4000.00"
+    E o recebimento de "2020-04" deve ter a linha "Aluguel - 10 dias a mais (vencimento mudou de 05/04 para 15/04)" de "1000.00"
+    E o recebimento de "2020-03" deve continuar vencendo em "2020-03-05"
+    E o recebimento de "2020-03" não deve ter nenhuma linha de mudança de vencimento
+
+  @sistemaCompleto
+  Cenário: 4 - Dia mais cedo: o recebimento do mês atual recebe o desconto dos dias já pagos
+    Dado que hoje no sistema é "2020-03-05"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "15", de "2020-01-01" até "2020-12-31"
+    E o recebimento de "2020-03" está "pendente" e vence em "2020-03-15"
+    E o recebimento de "2020-04" está "pendente" e vence em "2020-04-15"
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "1"
+    E salvo as alterações
+    Então o recebimento de "2020-03" deve passar a vencer em "2020-03-01"
+    E o recebimento de "2020-03" deve ter valor esperado de "1600.00"
+    E o recebimento de "2020-03" deve ter a linha "Desconto do aluguel - 14 dias já pagos (vencimento mudou de 15/03 para 01/03)" de "-1400.00"
+    E o recebimento de "2020-04" deve passar a vencer em "2020-04-01"
+    E o recebimento de "2020-04" não deve ter nenhuma linha de mudança de vencimento
+
+  @sistemaCompleto
+  Cenário: 5 - Dia mais cedo com 3 meses atrasados: o desconto vai para o mês atual e os atrasados não mudam
+    Dado que hoje no sistema é "2020-03-05"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "15", de "2019-10-01" até "2020-12-31"
+    E o recebimento de "2019-12" está "atrasado" e vence em "2019-12-15"
+    E o recebimento de "2020-01" está "atrasado" e vence em "2020-01-15"
+    E o recebimento de "2020-02" está "atrasado" e vence em "2020-02-15"
+    E o recebimento de "2020-03" está "pendente" e vence em "2020-03-15"
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "1"
+    E salvo as alterações
+    Então o recebimento de "2020-03" deve passar a vencer em "2020-03-01"
+    E o recebimento de "2020-03" deve ter a linha "Desconto do aluguel - 14 dias já pagos (vencimento mudou de 15/03 para 01/03)" de "-1400.00"
+    E o recebimento de "2019-12" deve continuar vencendo em "2019-12-15"
+    E o recebimento de "2020-01" deve continuar vencendo em "2020-01-15"
+    E o recebimento de "2020-02" deve continuar vencendo em "2020-02-15"
+    E o recebimento de "2020-02" não deve ter nenhuma linha de mudança de vencimento
+
+  @sistemaCompleto
+  Cenário: 6 - Dia mais cedo com o mês atual já pago: o desconto vai para o mês seguinte
+    Dado que hoje no sistema é "2020-03-05"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "15", de "2020-01-01" até "2020-12-31"
+    E o recebimento de "2020-03" está "pago" e vence em "2020-03-15"
+    E o recebimento de "2020-04" está "pendente" e vence em "2020-04-15"
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "1"
+    E salvo as alterações
+    Então o recebimento de "2020-04" deve passar a vencer em "2020-04-01"
+    E o recebimento de "2020-04" deve ter valor esperado de "1600.00"
+    E o recebimento de "2020-04" deve ter a linha "Desconto do aluguel - 14 dias já pagos (vencimento mudou de 15/04 para 01/04)" de "-1400.00"
+    E o recebimento de "2020-03" deve continuar vencendo em "2020-03-15"
+    E o recebimento de "2020-03" não deve ter nenhuma linha de mudança de vencimento
+
+  @sistemaCompleto
+  Cenário: 7 - Mês atual e o seguinte já pagos: a cobrança vai para o primeiro mês em aberto
+    Dado que hoje no sistema é "2020-03-10"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "5", de "2020-01-01" até "2020-12-31"
+    E o recebimento de "2020-03" está "pago" e vence em "2020-03-05"
+    E o recebimento de "2020-04" está "pago" e vence em "2020-04-05"
+    E o recebimento de "2020-05" está "pendente" e vence em "2020-05-05"
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "15"
+    E salvo as alterações
+    Então o recebimento de "2020-05" deve passar a vencer em "2020-05-15"
+    E o recebimento de "2020-05" deve ter a linha "Aluguel - 10 dias a mais (vencimento mudou de 05/05 para 15/05)" de "1000.00"
+    E o recebimento de "2020-04" não deve ter nenhuma linha de mudança de vencimento
+
+  # Fim de contrato: o último trecho (último vencimento regular e proporcional final) é refeito com o dia novo.
+
+  @sistemaCompleto
+  Cenário: 8 - O proporcional de fim de contrato é refeito com o dia novo
+    Dado que hoje no sistema é "2020-05-10"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "5", de "2020-01-01" até "2020-06-20"
+    E o recebimento de "2020-05" está "atrasado" e vence em "2020-05-05"
+    E o recebimento de "2020-06" está "pendente" e vence em "2020-06-05"
+    E o contrato termina em "2020-06-20" com o proporcional de "15" dias já cobrado
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "15"
+    E salvo as alterações
+    Então o recebimento de "2020-06" deve passar a vencer em "2020-06-15"
+    E o proporcional de fim de contrato deve passar a ser de "500.00"
+
+  @sistemaCompleto
+  Cenário: 9 - Se o último vencimento deixa de caber no contrato, sai o valor cheio e fica só o proporcional
+    Dado que hoje no sistema é "2020-05-10"
+    E que existe uma locação com aluguel de "3000.00", vencimento no dia "5", de "2020-01-01" até "2020-06-20"
+    E o recebimento de "2020-05" está "atrasado" e vence em "2020-05-05"
+    E o recebimento de "2020-06" está "pendente" e vence em "2020-06-05"
+    E o contrato termina em "2020-06-20" com o proporcional de "15" dias já cobrado
+    Quando edito a locação
+    E altero o dia de vencimento da locação para "25"
+    E salvo as alterações
+    Então não deve existir recebimento regular de "2020-06"
+    E o proporcional de fim de contrato deve passar a ser de "2600.00"
