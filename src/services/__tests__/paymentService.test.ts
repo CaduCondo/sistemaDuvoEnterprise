@@ -406,17 +406,30 @@ describe("generateExpectedPayments", () => {
     // Contrato mais curto que o 1º ciclo: a 1ª parcela vence DEPOIS da data fim.
     // Comportamento atual (cobra os dias até o vencimento, não só até a data fim) --
     // registrado aqui para o caso não mudar sem querer; ver issue aberta sobre isso.
-    test("Contrato curto (fim antes do 1º vencimento): hoje gera 1 parcela vencendo depois do fim", () => {
+    test("Contrato curto (fim antes do 1º vencimento): cobra só os dias do contrato, vencendo na data fim (#133)", () => {
       const result = generateExpectedPayments({
         rentalId: "test-short", startDate: "2026-07-20", endDate: "2026-08-03",
         monthlyRent: 3000, paymentDay: 5, hasGarage: false,
       });
 
       expect(aluguel(result)).toHaveLength(1);
-      expect(result[0].due_date).toBe("2026-08-05");
-      // 20/07 a 31/07 = 12 dias + 01/08 a 04/08 = 4 dias = 16 -> 3000/30 x 16 = 1600
-      expect(result[0].expected_amount).toBeCloseTo(1600, 2);
+      // nenhum aluguel vence depois do fim do contrato
+      expect(aluguel(result).every((p: Linha) => p.due_date <= "2026-08-03")).toBe(true);
+      expect(result[0].due_date).toBe("2026-08-03");
+      // 20/07 a 03/08, os dois dias inclusive = 15 dias -> 3000/30 x 15 = 1500
+      expect(result[0].expected_amount).toBeCloseTo(1500, 2);
       expect(fimDeContrato(result)).toHaveLength(1);
+    });
+
+    test("Contrato curto com garagem: garagem também proporcional aos dias do contrato (#133)", () => {
+      const result = generateExpectedPayments({
+        rentalId: "test-short-g", startDate: "2026-07-20", endDate: "2026-08-03",
+        monthlyRent: 3000, paymentDay: 5, hasGarage: true, garageValue: 300,
+      });
+
+      expect(aluguel(result)).toHaveLength(1);
+      expect(result[0].due_date).toBe("2026-08-03");
+      expect(result[0].expected_amount).toBeCloseTo(1650, 2);
     });
   });
 });
