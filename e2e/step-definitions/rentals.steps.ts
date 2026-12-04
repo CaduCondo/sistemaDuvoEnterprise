@@ -959,15 +959,17 @@ When('preencho:', async function(dataTable: any) {
       inputId = 'depositInstallment3PaymentDate';
     }
 
+    // (#111, 04/dez/2026) Falha alto: campo desconhecido ou que não aparece
+    // na tela não pode mais virar um "preenchi" silencioso.
+    if (!inputId) throw new Error(`"preencho:" não conhece o campo "${field}"`);
     const input = this.page.locator(`#${inputId}`);
-    if (await input.isVisible()) {
-      if (value.includes('/')) {
-        // Data: converter DD/MM/YYYY para YYYY-MM-DD
-        const [day, month, year] = value.split('/');
-        await input.fill(`${year}-${month}-${day}`);
-      } else {
-        await input.fill(value);
-      }
+    await expect(input, `campo "${field}" (#${inputId}) não apareceu na tela`).toBeVisible({ timeout: 5000 });
+    if (value.includes('/')) {
+      // Data: converter DD/MM/YYYY para YYYY-MM-DD
+      const [day, month, year] = value.split('/');
+      await input.fill(`${year}-${month}-${day}`);
+    } else {
+      await input.fill(value);
     }
   }
 });
