@@ -17,6 +17,7 @@
 --   system_users  NADA (desde 09/nov/2026): entram no DEV iguais a producao,
 --                 com o mesmo e-mail, usuario e senha.
 --   audit_logs    apagado inteiro (guarda copias antigas dos dados pessoais e IPs)
+--   credit_checks apagado inteiro (resultado de consulta de credito de pessoas reais, #154)
 --   anexos        apagados das linhas (apontam para contratos/comprovantes
 --                 reais guardados no Storage de PRODUCAO)
 -- Cada valor falso e sempre o mesmo para o mesmo registro (vem do id), entao
@@ -119,6 +120,11 @@ BEGIN
   -- historico de auditoria: guarda copias dos dados pessoais antigos e IPs
   IF to_regclass('public.audit_logs') IS NOT NULL THEN
     TRUNCATE public.audit_logs;
+  END IF;
+  -- Consultas de credito (issue #154): dividas e protestos de pessoas reais.
+  -- Nao vao para o DEV de jeito nenhum.
+  IF to_regclass('public.credit_checks') IS NOT NULL THEN
+    TRUNCATE public.credit_checks;
   END IF;
 END $$;
 
