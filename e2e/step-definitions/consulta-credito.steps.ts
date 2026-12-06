@@ -1,8 +1,43 @@
-import { Given, When, Then } from '@cucumber/cucumber';
+import { Given, When, Then, After } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import { CustomWorld } from '../support/world';
 import DatabaseHelper, { supabaseAdmin } from '../helpers/database.helper';
 import TEST_CONFIG from '../config/test.config';
+import { cpfValido, cnpjValido } from '../../src/lib/documentoFiscal';
+
+/**
+ * Sorteia um CPF/CNPJ VÁLIDO cujo último dígito tem a paridade pedida (o
+ * fornecedor simulado responde "com restrições" para ímpar e "nada consta"
+ * para par). Sorteado a cada cenário porque a regra das 24h vale por
+ * documento: com um número fixo, a 2ª rodada do dia levaria 409.
+ */
+function documentoAleatorio(tipo: 'cpf' | 'cnpj', comRestricao: boolean): string {
+  const tamanho = tipo === 'cpf' ? 11 : 14;
+  const valido = tipo === 'cpf' ? cpfValido : cnpjValido;
+  for (;;) {
+    let d = '';
+    for (let i = 0; i < tamanho; i++) d += Math.floor(Math.random() * 10);
+    const impar = Number(d[tamanho - 1]) % 2 === 1;
+    if (valido(d) && impar === comRestricao) return d;
+  }
+}
+
+function comPontuacao(tipo: 'cpf' | 'cnpj', d: string): string {
+  return tipo === 'cpf'
+    ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+    : d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+}
+
+// Consultas feitas sem inquilino (Novo Inquilino) não somem com a limpeza dos
+// inquilinos de teste: apaga pelo documento sorteado no cenário.
+After(async function (this: CustomWorld) {
+  const docs: string[] = this.testData?.documentosConsultados ?? [];
+  if (docs.length) await supabaseAdmin.from('credit_checks').delete().in('document', docs);
+});
+
+function lembrarDocumento(world: CustomWorld, d: string) {
+  world.testData.documentosConsultados = [...(world.testData.documentosConsultados ?? []), d];
+}
 
 /**
  * Consulta de crédito do inquilino (issue #154) -- feature 20-consulta-credito.
@@ -36,24 +71,58 @@ Given('que o usuário de teste {string} está liberado para consultar crédito',
   if (error) throw new Error(`Não consegui liberar o usuário de teste: ${error.message}`);
 });
 
-Given('existe um inquilino de teste com CPF {string}', async function (this: CustomWorld, cpf: string) {
-  const inquilino = await DatabaseHelper.createTenant({
-    name: `Inquilino Credito ${Date.now()}`,
-    document_type: 'cpf',
-    cpf,
-    document: cpf,
+async function criarInquilino(world: CustomWorld, tipo: 'cpf' | 'cnpj', documento: string) {
+  const formatado = comPontuacao(tipo, documento.replace(/\D/g, ''));
+  world.testData.inquilinoCredito = await DatabaseHelper.createTenant({
+    name: `${tipo === 'cnpj' ? 'Empresa' : 'Inquilino'} Credito ${Date.now()}`,
+    document_type: tipo,
+    cpf: tipo === 'cpf' ? formatado : '',
+    document: formatado,
   });
-  this.testData.inquilinoCredito = inquilino;
+  lembrarDocumento(world, documento.replace(/\D/g, ''));
+}
+
+Given('existe um inquilino de teste com CPF {string}', async function (this: CustomWorld, cpf: string) {
+  await criarInquilino(this, 'cpf', cpf);
 });
 
-Given('existe um inquilino de teste com CNPJ {string}', async function (this: CustomWorld, cnpj: string) {
-  const inquilino = await DatabaseHelper.createTenant({
-    name: `Empresa Credito ${Date.now()}`,
-    document_type: 'cnpj',
-    cpf: '',
-    document: cnpj,
+Given('existe um inquilino de teste com um CPF com restrições', async function (this: CustomWorld) {
+  await criarInquilino(this, 'cpf', documentoAleatorio('cpf', true));
+});
+
+Given('existe um inquilino de teste com um CPF sem restrições', async function (this: CustomWorld) {
+  await criarInquilino(this, 'cpf', documentoAleatorio('cpf', false));
+});
+
+Given('existe um inquilino de teste com um CNPJ com restrições', async function (this: CustomWorld) {
+  await criarInquilino(this, 'cnpj', documentoAleatorio('cnpj', true));
+});
+
+Given('existe um inquilino de teste com esse mesmo CPF', async function (this: CustomWorld) {
+  const cpf = this.testData.cpfSemInquilino;
+  expect(cpf, 'o cenário não sorteou o CPF antes').toBeTruthy();
+  await criarInquilino(this, 'cpf', cpf);
+});
+
+When('eu pedir a consulta de crédito de um CPF com restrições ainda sem inquilino', async function (this: CustomWorld) {
+  const cpf = documentoAleatorio('cpf', true);
+  this.testData.cpfSemInquilino = cpf;
+  lembrarDocumento(this, cpf);
+  const resposta = await fetch(endereco('/api/credit-check'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(this.testData.tokenAtual ? { Authorization: `Bearer ${this.testData.tokenAtual}` } : {}),
+    },
+    body: JSON.stringify({ tipoDocumento: 'cpf', documento: comPontuacao('cpf', cpf), consentimento: true }),
   });
-  this.testData.inquilinoCredito = inquilino;
+  this.testData.respostaCredito = { status: resposta.status, corpo: await resposta.json().catch(() => ({})) };
+});
+
+Then('o histórico deve trazer {int} consulta {string}', async function (this: CustomWorld, n: number, situacao: string) {
+  const consultas = this.testData.respostaCredito?.corpo?.consultas ?? [];
+  expect(consultas).toHaveLength(n);
+  expect(consultas[0].resultado.temRestricao ? 'Com restrições' : 'Nada consta').toBe(situacao);
 });
 
 async function pedirConsulta(world: CustomWorld, metodo: 'GET' | 'POST', consentimento?: boolean) {
@@ -126,6 +195,17 @@ When('abro o cadastro do inquilino de teste', async function (this: CustomWorld)
   await this.page.locator('#tenant-filters-search').fill(nome);
   await this.page.getByText(nome, { exact: false }).first().click();
   await expect(this.page.locator('#credit-check-section')).toBeVisible({ timeout: 15000 });
+});
+
+When('abro o formulário de Novo Inquilino', async function (this: CustomWorld) {
+  await this.page.locator('#tenants-new-button').click();
+  await expect(this.page.locator('#credit-check-section')).toBeVisible({ timeout: 15000 });
+});
+
+When('digito um CPF sem restrições no Novo Inquilino', async function (this: CustomWorld) {
+  const cpf = documentoAleatorio('cpf', false);
+  lembrarDocumento(this, cpf);
+  await this.page.locator('#tenant-document').fill(cpf);
 });
 
 Then('o botão {string} deve estar desabilitado', async function (this: CustomWorld, rotulo: string) {
