@@ -53,6 +53,9 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Consulta de credito (issue #154): nos testes o fornecedor e SEMPRE o
+      # simulado -- teste nunca gasta consulta paga. Ver src/lib/consultaCredito.ts.
+      CREDIT_CHECK_PROVIDER: simulado
 
     steps:
       - name: Baixar o codigo
@@ -140,6 +143,9 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Consulta de credito (issue #154): nos testes o fornecedor e SEMPRE o
+      # simulado -- teste nunca gasta consulta paga. Ver src/lib/consultaCredito.ts.
+      CREDIT_CHECK_PROVIDER: simulado
 
     steps:
       - name: Baixar o codigo
