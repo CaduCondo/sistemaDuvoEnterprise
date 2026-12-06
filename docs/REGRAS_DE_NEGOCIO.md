@@ -1088,18 +1088,21 @@ Serve para ver, antes de alugar, se o candidato (CPF) ou a empresa (CNPJ) tem d�
 
 **Passo a passo:**
 
-1. Cadastre o candidato em **Inquilinos** e salve (com o CPF ou o CNPJ certo).
-2. Abra o cadastro dele. No topo, à direita do nome, aparece **Consulta de Crédito** (o campo Status fica logo abaixo dela, ao lado do CPF/CNPJ).
+1. Em **Inquilinos**, abra o cadastro do candidato ou clique em **Novo Inquilino**. A consulta funciona também no Novo Inquilino, **antes de salvar**: basta digitar o CPF ou o CNPJ.
+2. No topo, à direita do nome, aparece **Consulta de Crédito**.
 3. Peça a autorização do candidato e marque **"Inquilino autoriza consulta de crédito"**. Sem essa marca o botão **Consultar Crédito** fica cinza (desabilitado). É uma exigência da LGPD.
 4. Clique em **Consultar Crédito**. O sistema pergunta se você quer mesmo consultar, porque a consulta é paga. Clique em **Sim, consultar**.
 5. O resultado abre numa janela. Ele não fica aparecendo no cadastro.
-6. Depois da primeira consulta, no lugar de "Consultar Crédito" aparece o botão **Resultado da Consulta de Crédito**. Clique nele para rever o resultado sem pagar de novo.
-7. Dentro da janela do resultado dá para ver as consultas anteriores e fazer uma **nova consulta** (com a mesma marca de autorização e a mesma confirmação).
+6. Depois da consulta, no lugar de "Consultar Crédito" aparece o botão **Resultado da Consulta de Crédito**. Clique nele para rever o resultado sem pagar de novo.
+7. Se a consulta foi feita no Novo Inquilino, ao salvar e abrir o cadastro depois, o botão **Resultado da Consulta de Crédito** já aparece (o sistema liga a consulta ao inquilino pelo CPF/CNPJ).
+8. Dentro da janela do resultado dá para ver as consultas anteriores e fazer uma **nova consulta** (com a mesma marca de autorização e a mesma confirmação).
+
+**Como ficam os campos do cadastro:** em duas colunas. Esquerda: Nome, CPF/CNPJ, RG, Telefone, Profissão, Sexo. Direita: Consulta de Crédito, Status (só em inquilino já salvo), E-mail, Estado Civil, Renda Mensal. Quando é CNPJ o campo RG sai e os campos de baixo sobem, sem deixar espaço vazio.
 
 **Regras:**
 
-- O documento consultado é o que está **salvo** no cadastro. Se o CPF/CNPJ estiver errado (dígito verificador não confere), o sistema avisa e não consulta, então nada é cobrado.
-- O mesmo documento não é consultado duas vezes em menos de 24 horas. O sistema mostra a consulta que já existe.
+- No cadastro de um inquilino já salvo, o documento consultado é o que está **salvo** (salve antes se mudou o CPF/CNPJ). No Novo Inquilino é o que está digitado. Se o CPF/CNPJ estiver errado (dígito verificador não confere), o sistema avisa e não consulta, então nada é cobrado.
+- O mesmo CPF/CNPJ não é consultado (nem cobrado) duas vezes em menos de 24 horas, mesmo que seja em cadastros diferentes. O sistema mostra a consulta que já existe.
 - Cada consulta fica guardada com data, quem consultou e a autorização do inquilino.
 - Os resultados de consulta **nunca** vão para o banco de teste (DEV) na cópia semanal.
 
