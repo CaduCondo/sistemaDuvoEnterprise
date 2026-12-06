@@ -37,8 +37,20 @@ async function chamar(caminho: string, opcoes: RequestInit = {}) {
   return { status: resposta.status, ok: resposta.ok, dados };
 }
 
-export async function buscarSituacaoConsultaCredito(tenantId: string): Promise<SituacaoConsultaCredito> {
-  const { status, ok, dados } = await chamar(`/api/tenants/${tenantId}/credit-check`);
+/**
+ * Onde consultar: inquilino já salvo (pelo id) ou Novo Inquilino (pelo
+ * documento digitado, ainda sem id -- issue #154).
+ */
+export type AlvoConsultaCredito =
+  | { tenantId: string }
+  | { tipoDocumento: "cpf" | "cnpj"; documento: string };
+
+function caminho(alvo: AlvoConsultaCredito): string {
+  return "tenantId" in alvo ? `/api/tenants/${alvo.tenantId}/credit-check` : "/api/credit-check";
+}
+
+export async function buscarSituacaoConsultaCredito(alvo: AlvoConsultaCredito): Promise<SituacaoConsultaCredito> {
+  const { status, ok, dados } = await chamar(caminho(alvo));
   if (status === 403 || status === 401) {
     return { permitido: false, fornecedorConfigurado: false, consultas: [] };
   }
@@ -48,11 +60,15 @@ export async function buscarSituacaoConsultaCredito(tenantId: string): Promise<S
 
 /** Faz a consulta (paga). Se o documento já foi consultado nas últimas 24h, devolve a consulta existente. */
 export async function consultarCredito(
-  tenantId: string
+  alvo: AlvoConsultaCredito
 ): Promise<{ consulta: ConsultaCredito; jaExistia: boolean }> {
-  const { status, ok, dados } = await chamar(`/api/tenants/${tenantId}/credit-check`, {
+  const corpo =
+    "tenantId" in alvo
+      ? { consentimento: true }
+      : { consentimento: true, tipoDocumento: alvo.tipoDocumento, documento: alvo.documento };
+  const { status, ok, dados } = await chamar(caminho(alvo), {
     method: "POST",
-    body: JSON.stringify({ consentimento: true }),
+    body: JSON.stringify(corpo),
   });
   if (status === 409 && dados?.consulta) return { consulta: dados.consulta, jaExistia: true };
   if (!ok) throw new Error(dados?.error || "Não foi possível fazer a consulta de crédito.");
