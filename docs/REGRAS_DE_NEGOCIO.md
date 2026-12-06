@@ -1089,7 +1089,7 @@ Serve para ver, antes de alugar, se o candidato (CPF) ou a empresa (CNPJ) tem d�
 **Passo a passo:**
 
 1. Cadastre o candidato em **Inquilinos** e salve (com o CPF ou o CNPJ certo).
-2. Abra o cadastro dele. Embaixo do endereço aparece **Consulta de Crédito**.
+2. Abra o cadastro dele. No topo, à direita do nome, aparece **Consulta de Crédito** (o campo Status fica logo abaixo dela, ao lado do CPF/CNPJ).
 3. Peça a autorização do candidato e marque **"Inquilino autoriza consulta de crédito"**. Sem essa marca o botão **Consultar Crédito** fica cinza (desabilitado). É uma exigência da LGPD.
 4. Clique em **Consultar Crédito**. O sistema pergunta se você quer mesmo consultar, porque a consulta é paga. Clique em **Sim, consultar**.
 5. O resultado abre numa janela. Ele não fica aparecendo no cadastro.
