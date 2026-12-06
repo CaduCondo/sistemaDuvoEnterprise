@@ -1080,6 +1080,33 @@ Gerenciar cadastro de inquilinos (pessoas físicas ou jurídicas) que podem alug
 
 ---
 
+### Consulta de Crédito (issue #154, desde 06/dez/2026)
+
+Serve para ver, antes de alugar, se o candidato (CPF) ou a empresa (CNPJ) tem dívidas, protestos em cartório, cheques sem fundo ou processos, e qual o score.
+
+**Quem pode usar:** só Carlos D'Uvo, Debora D'Uvo e Cadu. Para qualquer outra pessoa o bloco nem aparece, e o servidor também recusa. Para liberar mais alguém, é preciso incluir a pessoa na lista do banco (tabela `credit_check_authorized_users`), o que o Claude faz a pedido.
+
+**Passo a passo:**
+
+1. Cadastre o candidato em **Inquilinos** e salve (com o CPF ou o CNPJ certo).
+2. Abra o cadastro dele. Embaixo do endereço aparece **Consulta de Crédito**.
+3. Peça a autorização do candidato e marque **"Inquilino autoriza consulta de crédito"**. Sem essa marca o botão **Consultar Crédito** fica cinza (desabilitado). É uma exigência da LGPD.
+4. Clique em **Consultar Crédito**. O sistema pergunta se você quer mesmo consultar, porque a consulta é paga. Clique em **Sim, consultar**.
+5. O resultado abre numa janela. Ele não fica aparecendo no cadastro.
+6. Depois da primeira consulta, no lugar de "Consultar Crédito" aparece o botão **Resultado da Consulta de Crédito**. Clique nele para rever o resultado sem pagar de novo.
+7. Dentro da janela do resultado dá para ver as consultas anteriores e fazer uma **nova consulta** (com a mesma marca de autorização e a mesma confirmação).
+
+**Regras:**
+
+- O documento consultado é o que está **salvo** no cadastro. Se o CPF/CNPJ estiver errado (dígito verificador não confere), o sistema avisa e não consulta, então nada é cobrado.
+- O mesmo documento não é consultado duas vezes em menos de 24 horas. O sistema mostra a consulta que já existe.
+- Cada consulta fica guardada com data, quem consultou e a autorização do inquilino.
+- Os resultados de consulta **nunca** vão para o banco de teste (DEV) na cópia semanal.
+
+**Fornecedor:** a escolha do serviço (Serasa, Boa Vista etc.) ainda está pendente. Enquanto isso:
+- no **DEV online** e nos testes automáticos o resultado é **SIMULADO**, com uma faixa amarela avisando que os dados são fictícios (documento terminado em número ímpar sai "Com restrições"; par sai "Nada consta");
+- em **produção** o botão aparece, mas a consulta responde "o serviço ainda não foi configurado" e nada é cobrado.
+
 ## 🔑 Locações
 
 ### Objetivo
