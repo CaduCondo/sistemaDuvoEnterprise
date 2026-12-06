@@ -1514,13 +1514,15 @@ Then('o recibo deve conter:', async function(this: import('../support/world').Cu
  * (payments.tsx, pendingColumns). Confere isso na linha de teste.
  */
 Then('não deve ser possível gerar recibo', async function(this: import('../support/world').CustomWorld) {
+  // (#111, 04/dez/2026) Sem o inquilino do cenário o passo não tem o que
+  // conferir: falha em vez de passar em branco.
   const nomeInquilino = this.testData?.tenantName;
-  if (!nomeInquilino) return;
+  if (!nomeInquilino) throw new Error('o preparo do cenário não guardou o inquilino (testData.tenantName)');
 
-  const linha = this.page.locator('tbody tr').filter({ hasText: nomeInquilino });
-  if (await linha.first().isVisible().catch(() => false)) {
-    await expect(linha.first().locator('[title^="Recibo"]')).toHaveCount(0);
-  }
+  // Nenhuma linha DESTE inquilino pode oferecer recibo -- sem o "if visível",
+  // que deixava o passo verde sem olhar nada.
+  const linhas = this.page.locator('tbody tr').filter({ hasText: nomeInquilino });
+  await expect(linhas.locator('[title^="Recibo"]')).toHaveCount(0);
 });
 
 /**

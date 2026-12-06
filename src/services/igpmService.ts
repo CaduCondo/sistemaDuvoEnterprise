@@ -73,8 +73,10 @@ const POUPANCA_DATABASE: PoupancaData[] = [
   // Outubro/2026 fechou: valor do dia 01/10/2026 na série 195 (conferido em
   // 25/nov/2026; a convenção do dia 01 bate com jan a set/2026 acima).
   { month: "10", year: "2026", value: 0.6624 },
-  // Novembro/2026 ainda não fechou (em 25/nov) -- só entra depois que o mês
-  // terminar, para não gravar um índice provisório.
+  // Novembro/2026 fechou: valor do dia 01/11/2026 na série 195 (conferido em
+  // 06/dez/2026; o dia 01/10 da mesma consulta voltou 0,6624, igual ao de cima).
+  { month: "11", year: "2026", value: 0.6202 },
+  // Dezembro/2026 só entra depois que o mês terminar.
 
   // Próximos meses: valor do dia 01 do mês em
   // https://api.bcb.gov.br/dados/serie/bcdata.sgs.195/dados/ultimos/5?formato=json
