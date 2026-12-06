@@ -18,6 +18,7 @@ import { formatCurrency } from "@/lib/utils";
 import {
   buscarSituacaoConsultaCredito,
   consultarCredito,
+  type AlvoConsultaCredito,
   type ConsultaCredito,
   type SituacaoConsultaCredito,
 } from "@/services/creditCheckService";
@@ -36,7 +37,13 @@ import {
  */
 
 interface Props {
-  tenantId: string;
+  /** Inquilino já salvo. */
+  tenantId?: string;
+  /**
+   * Novo Inquilino (ainda sem id): consulta pelo CPF/CNPJ digitado no
+   * formulário. Pedido do Cadu (06/dez/2026): "no novo inquilino é essencial".
+   */
+  novoDocumento?: { tipo: "cpf" | "cnpj"; documento: string };
   /** Avisa o cadastro se o bloco aparece, para ele arrumar o espaço ao lado do nome. */
   onPermitidoChange?: (permitido: boolean) => void;
 }
@@ -82,6 +89,7 @@ function BotaoConsultar({
           Inquilino autoriza consulta de crédito
         </Label>
       </div>
+      <div className="flex justify-center">
       <Button
         id={`${idPrefixo}-button`}
         type="button"
@@ -93,6 +101,7 @@ function BotaoConsultar({
         {consultando ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <SearchCheck className="h-4 w-4 mr-2" />}
         {consultando ? "Consultando..." : rotulo}
       </Button>
+      </div>
 
       <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
         <AlertDialogContent>
@@ -190,7 +199,12 @@ function Linha({ esquerda, direita }: { esquerda: string; direita: string }) {
   );
 }
 
-export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
+export function CreditCheckSection({ tenantId, novoDocumento, onPermitidoChange }: Props) {
+  // Consultas feitas neste formulário de Novo Inquilino (ainda não há id
+  // para buscar o histórico no servidor).
+  const [consultasLocais, setConsultasLocais] = useState<ConsultaCredito[]>([]);
+  const documentoDigitado = novoDocumento?.documento.replace(/\D/g, "") ?? "";
+  const tipoDigitado = novoDocumento?.tipo ?? "cpf";
   const [situacao, setSituacao] = useState<SituacaoConsultaCredito | null>(null);
   const [consultando, setConsultando] = useState(false);
   const [erro, setErro] = useState("");
@@ -200,13 +214,20 @@ export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
 
   const carregar = useCallback(async () => {
     try {
-      setSituacao(await buscarSituacaoConsultaCredito(tenantId));
+      const alvo: AlvoConsultaCredito = tenantId ? { tenantId } : { tipoDocumento: "cpf", documento: "" };
+      setSituacao(await buscarSituacaoConsultaCredito(alvo));
     } catch (e: any) {
       // Falha ao carregar não pode atrapalhar o cadastro: só não mostra o bloco.
       console.error("[CreditCheckSection]", e?.message);
       setSituacao(null);
     }
   }, [tenantId]);
+
+  // Trocou o documento digitado no Novo Inquilino: o resultado anterior não vale para ele.
+  useEffect(() => {
+    setConsultasLocais([]);
+    setSelecionada(null);
+  }, [documentoDigitado, tipoDigitado]);
 
   useEffect(() => {
     setSituacao(null);
@@ -220,9 +241,13 @@ export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
     setErro("");
     setAviso("");
     try {
-      const { consulta, jaExistia } = await consultarCredito(tenantId);
+      const alvo: AlvoConsultaCredito = tenantId
+        ? { tenantId }
+        : { tipoDocumento: tipoDigitado, documento: documentoDigitado };
+      const { consulta, jaExistia } = await consultarCredito(alvo);
       if (jaExistia) setAviso("Este documento já foi consultado nas últimas 24 horas. Mostrando aquela consulta.");
-      await carregar();
+      if (tenantId) await carregar();
+      else setConsultasLocais((atuais) => [consulta, ...atuais.filter((c) => c.id !== consulta.id)]);
       setSelecionada(consulta);
       setResultadoAberto(true);
     } catch (e: any) {
@@ -230,7 +255,7 @@ export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
     } finally {
       setConsultando(false);
     }
-  }, [tenantId, carregar]);
+  }, [tenantId, tipoDigitado, documentoDigitado, carregar]);
 
   const permitido = !!situacao?.permitido;
   useEffect(() => {
@@ -239,7 +264,8 @@ export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
 
   if (!situacao?.permitido) return null;
 
-  const ultima = situacao.consultas[0] ?? null;
+  const consultas = tenantId ? situacao.consultas : consultasLocais;
+  const ultima = consultas[0] ?? null;
   const exibida = selecionada ?? ultima;
 
   return (
@@ -247,6 +273,7 @@ export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
       <div className="text-sm font-medium">Consulta de Crédito</div>
 
       {ultima ? (
+        <div className="flex justify-center">
         <Button
           id="credit-check-result-button"
           type="button"
@@ -259,6 +286,7 @@ export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
           <FileSearch className="h-4 w-4 mr-2" />
           Resultado da Consulta de Crédito
         </Button>
+        </div>
       ) : (
         <BotaoConsultar
           rotulo="Consultar Crédito"
@@ -284,10 +312,10 @@ export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
           {aviso && <p className="text-sm text-amber-700">{aviso}</p>}
           {exibida && <DetalheResultado consulta={exibida} />}
 
-          {situacao.consultas.length > 1 && (
+          {consultas.length > 1 && (
             <div className="space-y-1 border-t pt-3">
               <div className="text-sm font-medium">Consultas anteriores</div>
-              {situacao.consultas.map((c) => (
+              {consultas.map((c) => (
                 <button
                   key={c.id}
                   type="button"
