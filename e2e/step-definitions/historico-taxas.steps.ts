@@ -50,7 +50,9 @@ async function abrirHistorico(world: CustomWorld, card: string, ano: string) {
   await page.locator('[data-testid="historico-taxa-ano"]').click();
   await page.getByRole('option', { name: ano, exact: true }).click();
   await expect(page.locator('[data-testid="historico-taxa-ano"]')).toHaveText(ano);
-  await expect(page.locator('[data-testid="historico-taxa-mes-1"]')).toBeEnabled({ timeout: 30000 });
+  // Espera os valores DO ANO ESCOLHIDO chegarem (o ano atual carrega primeiro ao abrir).
+  await expect(page.locator('[data-testid="historico-taxa-tabela"]')).toHaveAttribute('data-ano-carregado', ano, { timeout: 30000 });
+  await expect(page.locator('[data-testid="historico-taxa-mes-1"]')).toBeEnabled();
 }
 
 When(
@@ -98,7 +100,12 @@ When('preencho {string} do histórico com {string}', async function (this: Custo
 When('salvo o histórico', { timeout: 60 * 1000 }, async function (this: CustomWorld) {
   const salvar = this.page.locator('[data-testid="historico-taxa-salvar"]');
   await salvar.click();
-  await expect(salvar).toBeDisabled({ timeout: 30000 });
+  // Ao salvar aparece o aviso "Sucesso!" por cima da janela: fecha no OK.
+  const aviso = this.page.getByRole('alertdialog').filter({ hasText: 'Sucesso' });
+  await expect(aviso).toBeVisible({ timeout: 30000 });
+  await aviso.getByRole('button', { name: 'OK' }).click();
+  await expect(aviso).toBeHidden();
+  await expect(salvar).toBeDisabled();
 });
 
 Then('{string} do histórico deve mostrar {string}', async function (this: CustomWorld, mes: string, esperado: string) {
