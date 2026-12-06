@@ -202,6 +202,10 @@ const PersonalDataSection = memo(function PersonalDataSection({
           />
         </div>
 
+        {/* Com o Status ao lado do CPF/CNPJ, o RG fica sozinho na linha dele
+            e Telefone/E-mail continuam lado a lado (layout do Cadu). */}
+        {showStatus && <div className="hidden sm:block" aria-hidden="true" />}
+
         <div className="space-y-2">
           <Label htmlFor="tenant-phone" className="text-sm font-medium">Telefone *</Label>
           <Input
