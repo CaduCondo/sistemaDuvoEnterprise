@@ -8,6 +8,7 @@ import { Tenant } from "@/types";
 import { applyCpfMask, applyCnpjMask, applyPhoneMask, applyRgMask, applyCepMask, fetchAddressByCEP, applyMoneyMask, formatMoneyForDisplay, parseMoneyMaskToNumber } from "@/lib/masks";
 import { Pencil, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { CreditCheckSection } from "./CreditCheckSection";
 
 interface TenantFormDialogProps {
   open: boolean;
@@ -745,6 +746,10 @@ export const TenantFormDialog = memo(function TenantFormDialog({
             onFieldChange={handleFieldChange}
             onCepChange={handleCepChange}
           />
+
+          {/* Consulta de crédito (issue #154): só para inquilino já salvo e
+              só aparece para quem o servidor liberar. */}
+          {tenant?.id && <CreditCheckSection tenantId={tenant.id} />}
 
           <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-3 border-t">
             {isViewMode && !isEditing ? (
