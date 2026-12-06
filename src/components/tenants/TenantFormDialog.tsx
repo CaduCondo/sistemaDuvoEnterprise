@@ -79,6 +79,8 @@ const PersonalDataSection = memo(function PersonalDataSection({
   monthlyIncome,
   emailError,
   checkingEmail,
+  creditCheckSlot,
+  showCreditCheck,
 }: {
   formData: FormState;
   documentType: "cpf" | "cnpj";
@@ -96,11 +98,17 @@ const PersonalDataSection = memo(function PersonalDataSection({
   monthlyIncome?: string;
   emailError?: string;
   checkingEmail?: boolean;
+  /** Bloco "Consulta de Crédito" (issue #154), no topo, à direita do nome. */
+  creditCheckSlot?: React.ReactNode;
+  /** true quando o servidor liberou a consulta para este usuário. */
+  showCreditCheck?: boolean;
 }) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-        <div className="space-y-2 sm:col-span-2">
+        {/* Nome ocupa a linha inteira, a não ser que a Consulta de Crédito
+            apareça ao lado (pedido do Cadu, 06/dez/2026 -- issue #154). */}
+        <div className={`space-y-2 ${showCreditCheck ? "" : "sm:col-span-2"}`}>
           <Label htmlFor="tenant-name" className="text-sm font-medium">
             {documentType === "cnpj" ? "Nome Fantasia *" : "Nome Completo *"}
           </Label>
@@ -114,6 +122,10 @@ const PersonalDataSection = memo(function PersonalDataSection({
             className="h-11 sm:h-10 text-sm mobile-input"
           />
         </div>
+
+        {/* Fica sempre montado (é ele quem pergunta ao servidor se pode
+            aparecer), mas só ocupa espaço quando liberado. */}
+        {creditCheckSlot && <div className={showCreditCheck ? "" : "hidden"}>{creditCheckSlot}</div>}
 
         <div className="space-y-2">
           <Label htmlFor="tenant-document" className="text-sm font-medium">CPF/CNPJ *</Label>
@@ -152,6 +164,27 @@ const PersonalDataSection = memo(function PersonalDataSection({
             className="h-11 sm:h-10 text-sm mobile-input"
           />
         </div>
+
+        {/* Status ao lado do CPF/CNPJ (layout do Cadu, 06/dez/2026). */}
+        {showStatus && (
+          <div className="space-y-2">
+            <Label htmlFor="tenant-status" className="text-sm font-medium">Status *</Label>
+            <Select
+              value={formData.status}
+              onValueChange={(value) => onStatusChange(value)}
+              disabled={!isEditing}
+            >
+              <SelectTrigger id="tenant-status" className="h-11 sm:h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">Disponível</SelectItem>
+                <SelectItem value="rented">Locatário</SelectItem>
+                <SelectItem value="inactive">Inativo</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         <div className="space-y-2">
           <Label htmlFor="tenant-rg" className="text-sm font-medium" style={{ visibility: documentType === "cnpj" ? "hidden" : "visible" }}>
@@ -269,25 +302,6 @@ const PersonalDataSection = memo(function PersonalDataSection({
           />
         </div>
 
-        {showStatus && (
-          <div className="space-y-2">
-            <Label htmlFor="tenant-status" className="text-sm font-medium">Status *</Label>
-            <Select
-              value={formData.status}
-              onValueChange={(value) => onStatusChange(value)}
-              disabled={!isEditing}
-            >
-              <SelectTrigger id="tenant-status" className="h-11 sm:h-10">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active">Disponível</SelectItem>
-                <SelectItem value="rented">Locatário</SelectItem>
-                <SelectItem value="inactive">Inativo</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -417,6 +431,7 @@ export const TenantFormDialog = memo(function TenantFormDialog({
   const [formData, setFormData] = useState<FormState>(INITIAL_FORM_STATE);
   const [emailError, setEmailError] = useState<string>("");
   const [checkingEmail, setCheckingEmail] = useState(false);
+  const [creditCheckVisible, setCreditCheckVisible] = useState(false);
   // ⚠️ 06/out/2026 (#107): a checagem de e-mail repetido dizia ter "atraso de
   // 500ms", mas o cancelamento do timer era devolvido por um handler (onde
   // não faz nada) -- cada letra digitada disparava uma consulta. A primeira
@@ -737,6 +752,12 @@ export const TenantFormDialog = memo(function TenantFormDialog({
             monthlyIncome={formData.monthlyIncome}
             emailError={emailError}
             checkingEmail={checkingEmail}
+            showCreditCheck={!!tenant?.id && creditCheckVisible}
+            creditCheckSlot={
+              tenant?.id ? (
+                <CreditCheckSection tenantId={tenant.id} onPermitidoChange={setCreditCheckVisible} />
+              ) : null
+            }
           />
 
           <AddressSection
@@ -746,10 +767,6 @@ export const TenantFormDialog = memo(function TenantFormDialog({
             onFieldChange={handleFieldChange}
             onCepChange={handleCepChange}
           />
-
-          {/* Consulta de crédito (issue #154): só para inquilino já salvo e
-              só aparece para quem o servidor liberar. */}
-          {tenant?.id && <CreditCheckSection tenantId={tenant.id} />}
 
           <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-3 border-t">
             {isViewMode && !isEditing ? (

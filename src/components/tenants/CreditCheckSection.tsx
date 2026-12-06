@@ -37,6 +37,8 @@ import {
 
 interface Props {
   tenantId: string;
+  /** Avisa o cadastro se o bloco aparece, para ele arrumar o espaço ao lado do nome. */
+  onPermitidoChange?: (permitido: boolean) => void;
 }
 
 function formatarData(iso: string): string {
@@ -188,7 +190,7 @@ function Linha({ esquerda, direita }: { esquerda: string; direita: string }) {
   );
 }
 
-export function CreditCheckSection({ tenantId }: Props) {
+export function CreditCheckSection({ tenantId, onPermitidoChange }: Props) {
   const [situacao, setSituacao] = useState<SituacaoConsultaCredito | null>(null);
   const [consultando, setConsultando] = useState(false);
   const [erro, setErro] = useState("");
@@ -230,14 +232,19 @@ export function CreditCheckSection({ tenantId }: Props) {
     }
   }, [tenantId, carregar]);
 
+  const permitido = !!situacao?.permitido;
+  useEffect(() => {
+    onPermitidoChange?.(permitido);
+  }, [permitido, onPermitidoChange]);
+
   if (!situacao?.permitido) return null;
 
   const ultima = situacao.consultas[0] ?? null;
   const exibida = selecionada ?? ultima;
 
   return (
-    <div className="space-y-3 border-t pt-4" id="credit-check-section">
-      <h3 className="text-sm font-semibold">Consulta de Crédito</h3>
+    <div className="space-y-2" id="credit-check-section">
+      <div className="text-sm font-medium">Consulta de Crédito</div>
 
       {ultima ? (
         <Button
