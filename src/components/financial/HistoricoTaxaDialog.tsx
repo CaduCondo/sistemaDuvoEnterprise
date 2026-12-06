@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -48,6 +48,11 @@ export function HistoricoTaxaDialog({ tipo, onClose }: Props) {
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
+  // Ano cujos valores estão na tela (só muda quando a resposta daquele ano chega).
+  const [anoCarregado, setAnoCarregado] = useState<number | null>(null);
+  // Troca rápida de ano: a resposta de um pedido antigo pode chegar DEPOIS da
+  // do novo e sobrescrever a tela com o ano errado. Só vale a do último pedido.
+  const pedidoAtual = useRef(0);
   const { showAlert } = useAlert();
 
   // Toda vez que abre, volta para o ano atual (pedido do Cadu: "de padrão já
@@ -58,16 +63,21 @@ export function HistoricoTaxaDialog({ tipo, onClose }: Props) {
 
   const carregar = useCallback(async () => {
     if (!tipo) return;
+    const meuPedido = ++pedidoAtual.current;
     setCarregando(true);
+    setAnoCarregado(null);
     try {
       const dados = await buscarHistoricoTaxa(tipo, ano);
+      if (meuPedido !== pedidoAtual.current) return;
       setCampos(dados.pagos.map(paraCampo));
       setSistemaHoje(dados.sistemaHoje);
       setAlterado(false);
+      setAnoCarregado(ano);
     } catch (erro: any) {
+      if (meuPedido !== pedidoAtual.current) return;
       showAlert({ title: "Erro", description: erro?.message || "Não foi possível carregar o histórico.", type: "error" });
     } finally {
-      setCarregando(false);
+      if (meuPedido === pedidoAtual.current) setCarregando(false);
     }
   }, [tipo, ano, showAlert]);
 
@@ -154,7 +164,7 @@ export function HistoricoTaxaDialog({ tipo, onClose }: Props) {
           {carregando && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
         </div>
 
-        <table className="w-full text-sm" data-testid="historico-taxa-tabela">
+        <table className="w-full text-sm" data-testid="historico-taxa-tabela" data-ano-carregado={anoCarregado ?? ""}>
           <tbody>
             {MESES_DO_ANO.map((mes, i) => (
               <tr key={mes} className="border-b last:border-b-0">
