@@ -30,7 +30,9 @@ interface Props {
 
 function anosDisponiveis(anoAtual: number): number[] {
   const anos: number[] = [];
-  for (let a = anoAtual + 1; a >= 2020; a--) anos.push(a);
+  // Até 5 anos à frente: permite registrar com antecedência e dá aos testes
+  // automáticos um ano isolado (2030), sem tocar em dado real.
+  for (let a = anoAtual + 5; a >= 2020; a--) anos.push(a);
   return anos;
 }
 

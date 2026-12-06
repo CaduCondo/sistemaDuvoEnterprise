@@ -1,0 +1,129 @@
+import { After, When, Then } from '@cucumber/cucumber';
+import { expect } from '@playwright/test';
+import { CustomWorld } from '../support/world';
+import { supabaseAdmin } from '../helpers/database.helper';
+import { lerPeriodo } from './financial.steps';
+
+/**
+ * Histórico anual de pagamento das Taxas Adm e Ger (issue #156).
+ *
+ * Os cenários usam SÓ o ano de 2030 (ano isolado dos testes, sem dado real):
+ * antes e depois de cada cenário as linhas de 2030 do histórico são apagadas,
+ * então o teste cria e limpa a própria massa.
+ */
+
+const ANO_DE_TESTE = 2030;
+const CARD: Record<string, string> = { 'taxa adm': 'card-taxa-adm', 'taxa ger': 'card-taxa-ger' };
+
+async function limparAnoDeTeste() {
+  const { error } = await supabaseAdmin.from('fee_payment_history').delete().eq('year', ANO_DE_TESTE);
+  if (error) throw new Error(`Não consegui limpar o histórico de ${ANO_DE_TESTE}: ${error.message}`);
+}
+
+After({ tags: '@historicoTaxas' }, async function () {
+  await limparAnoDeTeste();
+});
+
+function numeroDoMes(nome: string): number {
+  return lerPeriodo(`${nome}/${ANO_DE_TESTE}`).mes;
+}
+
+/** "R$ 1.234,56" / "-R$ 886,65" -> número */
+function lerDinheiro(texto: string): number {
+  const negativo = /-\s*R?\$?\s*\d/.test(texto.trim());
+  const valor = parseFloat(texto.replace(/[^\d,]/g, '').replace(',', '.') || '0');
+  return negativo ? -valor : valor;
+}
+
+async function abrirHistorico(world: CustomWorld, card: string, ano: string) {
+  const testId = CARD[card.trim().toLowerCase()];
+  if (!testId) throw new Error(`Card "${card}" desconhecido. Conhecidos: ${Object.keys(CARD).join(', ')}.`);
+  if (Number(ano) !== ANO_DE_TESTE) throw new Error(`Os cenários do histórico só podem usar ${ANO_DE_TESTE}.`);
+
+  const page = world.page;
+  if (!page.url().includes('/financial')) {
+    await page.goto('/financial');
+  }
+  await page.locator(`[data-testid="${testId}"]`).click();
+  const dialogo = page.locator('[data-testid="historico-taxa-dialog"]');
+  await expect(dialogo).toBeVisible();
+  await page.locator('[data-testid="historico-taxa-ano"]').click();
+  await page.getByRole('option', { name: ano, exact: true }).click();
+  await expect(page.locator('[data-testid="historico-taxa-ano"]')).toHaveText(ano);
+  await expect(page.locator('[data-testid="historico-taxa-mes-1"]')).toBeEnabled({ timeout: 30000 });
+}
+
+When(
+  'abro o histórico da {string} no ano {string}',
+  { timeout: 90 * 1000 },
+  async function (this: CustomWorld, card: string, ano: string) {
+    await limparAnoDeTeste();
+    await abrirHistorico(this, card, ano);
+  }
+);
+
+When(
+  'fecho e abro de novo o histórico da {string} no ano {string}',
+  { timeout: 90 * 1000 },
+  async function (this: CustomWorld, card: string, ano: string) {
+    await this.page.keyboard.press('Escape');
+    await expect(this.page.locator('[data-testid="historico-taxa-dialog"]')).toBeHidden();
+    await abrirHistorico(this, card, ano);
+  }
+);
+
+Then('a janela do histórico mostra o ano atual e os 12 meses', async function (this: CustomWorld) {
+  await expect(this.page.locator('[data-testid="historico-taxa-ano"]')).toHaveText(String(new Date().getFullYear()));
+  for (let mes = 1; mes <= 12; mes++) {
+    await expect(this.page.locator(`[data-testid="historico-taxa-mes-${mes}"]`)).toBeVisible();
+  }
+  await expect(this.page.locator('[data-testid="historico-taxa-total"]')).toBeVisible();
+});
+
+When('clico no card {string} do Financeiro', { timeout: 60 * 1000 }, async function (this: CustomWorld, card: string) {
+  const testId = CARD[card.trim().toLowerCase()];
+  await this.page.locator(`[data-testid="${testId}"]`).click();
+  await expect(this.page.locator('[data-testid="historico-taxa-dialog"]')).toBeVisible();
+});
+
+Then('o título do histórico deve ser {string}', async function (this: CustomWorld, titulo: string) {
+  await expect(this.page.locator('[data-testid="historico-taxa-dialog"]').getByRole('heading')).toHaveText(titulo);
+});
+
+When('preencho {string} do histórico com {string}', async function (this: CustomWorld, mes: string, valor: string) {
+  // O campo formata enquanto digita (só números -> "R$ 7.000,00").
+  await this.page.locator(`[data-testid="historico-taxa-mes-${numeroDoMes(mes)}"]`).fill(valor.replace(/\D/g, ''));
+});
+
+When('salvo o histórico', { timeout: 60 * 1000 }, async function (this: CustomWorld) {
+  const salvar = this.page.locator('[data-testid="historico-taxa-salvar"]');
+  await salvar.click();
+  await expect(salvar).toBeDisabled({ timeout: 30000 });
+});
+
+Then('{string} do histórico deve mostrar {string}', async function (this: CustomWorld, mes: string, esperado: string) {
+  await expect(this.page.locator(`[data-testid="historico-taxa-mes-${numeroDoMes(mes)}"]`)).toHaveValue(esperado);
+});
+
+Then('o total do histórico deve mostrar {string}', async function (this: CustomWorld, esperado: string) {
+  await expect(this.page.locator('[data-testid="historico-taxa-total"]')).toHaveText(esperado);
+});
+
+Then(
+  'embaixo de {string} a diferença deve ser o "Sistema hoje" menos o valor pago',
+  async function (this: CustomWorld, mes: string) {
+    const campo = this.page.locator(`[data-testid="historico-taxa-mes-${numeroDoMes(mes)}"]`);
+    const pago = lerDinheiro(await campo.inputValue());
+    const texto = (await campo.locator('xpath=following-sibling::div[1]').textContent()) || '';
+    const sistema = texto.match(/Sistema hoje:\s*(-?R\$\s*[\d.,]+)/);
+    expect(sistema, `não achei "Sistema hoje" em: ${texto}`).not.toBeNull();
+    const esperado = Math.round((lerDinheiro(sistema![1]) - pago) * 100) / 100;
+    if (Math.abs(esperado) < 0.01) {
+      expect(texto).toContain('sem diferença');
+    } else {
+      const dif = texto.match(/diferença\s*\+?(-?R\$\s*[\d.,]+)/);
+      expect(dif, `não achei a diferença em: ${texto}`).not.toBeNull();
+      expect(lerDinheiro(dif![1])).toBeCloseTo(esperado, 2);
+    }
+  }
+);
