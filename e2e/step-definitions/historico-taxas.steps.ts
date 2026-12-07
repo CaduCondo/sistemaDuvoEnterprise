@@ -68,8 +68,11 @@ When(
   'fecho e abro de novo o histórico da {string} no ano {string}',
   { timeout: 90 * 1000 },
   async function (this: CustomWorld, card: string, ano: string) {
-    await this.page.keyboard.press('Escape');
-    await expect(this.page.locator('[data-testid="historico-taxa-dialog"]')).toBeHidden();
+    // Fecha pelo botão "Fechar" (o Esc logo depois do aviso de sucesso pode
+    // cair no aviso que está terminando de fechar, e não na janela).
+    const dialogo = this.page.locator('[data-testid="historico-taxa-dialog"]');
+    await dialogo.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(dialogo).toBeHidden({ timeout: 10000 });
     await abrirHistorico(this, card, ano);
   }
 );
