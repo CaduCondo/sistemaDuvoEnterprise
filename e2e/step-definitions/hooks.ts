@@ -1,10 +1,11 @@
-import { Before, After, BeforeAll, AfterAll, setDefaultTimeout } from '@cucumber/cucumber';
+import { Before, After, AfterStep, BeforeAll, AfterAll, Status, setDefaultTimeout } from '@cucumber/cucumber';
 import { chromium } from '@playwright/test';
 import { CustomWorld } from '../support/world';
 import { LoginPage } from '../pages/LoginPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import DatabaseHelper from '../helpers/database.helper';
 import TEST_CONFIG from '../config/test.config';
+import { evidenciarValidacao, ultimoPassoDeValidacao, LEGENDA_EVIDENCIA } from '../helpers/evidencia';
 
 /**
  * Tempo máximo de CADA passo (não do cenário inteiro).
@@ -48,16 +49,21 @@ BeforeAll({ timeout: 180 * 1000 }, async function () {
 });
 
 /**
- * Onde ficam as evidências de cada cenário (pedido do Cadu, 29/set/2026):
+ * Onde ficam as evidências de cada cenário (pedido do Cadu, 29/set/2026;
+ * refeito em 07/dez/2026, issue #159):
  *
- * - Cenário que PASSA  -> uma FOTO da tela no fim, anexada ao relatório logo
- *   depois do último passo. É a prova de que o último passo foi validado.
- * - Cenário que FALHA  -> a foto E o VÍDEO da execução inteira, anexados do
- *   mesmo jeito, para dar pra ver o que a tela fez até quebrar.
+ * - Cenário que PASSA  -> a evidência é tirada LOGO DEPOIS DO ÚLTIMO PASSO DE
+ *   VALIDAÇÃO (o "Então/E" do fim), que é o momento que prova o que o título
+ *   do cenário promete. Validação na tela = foto da tela; validação no banco
+ *   = ficha de conferência com os dados lidos (ver e2e/helpers/evidencia.ts).
+ *   Antes a foto era tirada no fim, sempre da tela, e em 77 cenários mostrava
+ *   só o painel inicial.
+ * - Cenário que FALHA  -> foto da tela no passo que falhou E o VÍDEO da
+ *   execução inteira, para dar pra ver o que a tela fez até quebrar.
  *
  * O vídeo é gravado SEMPRE (o Playwright não sabe adivinhar quem vai falhar),
  * mas é apagado assim que o cenário passa -- senão a rodada inteira guardaria
- * 140 vídeos que ninguém vai abrir.
+ * 250 vídeos que ninguém vai abrir.
  */
 const PASTA_DE_VIDEOS = 'e2e/reports/videos';
 const PASTA_DE_FOTOS = 'e2e/reports/screenshots';
@@ -124,36 +130,46 @@ After({ tags: '@mexeComSenhaDeUsuario' }, async function () {
   await DatabaseHelper.ensureDefaultTestUsers();
 });
 
+AfterStep(async function (this: CustomWorld, { pickle, pickleStep, result }) {
+  if (!this.page || this.page.isClosed()) return;
+  try {
+    if (result?.status === Status.FAILED) {
+      // Foto da tela NO passo que falhou (PNG, nítida para investigar).
+      const fs = await import('fs');
+      const foto = await this.page.screenshot({ fullPage: true });
+      fs.mkdirSync(PASTA_DE_FOTOS, { recursive: true });
+      fs.writeFileSync(`${PASTA_DE_FOTOS}/FALHOU-${nomeDeArquivo(pickle.name)}.png`, foto);
+      this.attach(foto, 'image/png');
+      this.attach(`${LEGENDA_EVIDENCIA}${pickleStep.text} — tela no momento da falha.`, 'text/plain');
+      this.testData.__fotoDaFalha = true;
+      return;
+    }
+    if (result?.status !== Status.PASSED) return;
+    if (pickleStep.id !== ultimoPassoDeValidacao(pickle)?.id) return;
+    await evidenciarValidacao(this, pickle, pickleStep);
+  } catch {
+    // Uma evidência que não saiu nunca pode derrubar um cenário que passou.
+    this.attach('⚠️ Não consegui gerar a evidência deste passo.', 'text/plain');
+  }
+});
+
 After(async function (this: CustomWorld, { result, pickle }) {
   const fs = await import('fs');
   const falhou = result?.status === 'FAILED';
   const nome = nomeDeArquivo(pickle?.name || this.testData?.scenarioName || 'cenario');
 
-  // ── 1. A FOTO do último passo ────────────────────────────────────────────
-  // Tirada ANTES de fechar a página, com a tela exatamente como ficou no fim
-  // do cenário. Vai anexada ao relatório: em cenário que passou, é a prova de
-  // que o último passo foi validado; em cenário que falhou, mostra a tela no
-  // momento da quebra.
-  if (this.page && !this.page.isClosed()) {
+  // ── 1. A FOTO ────────────────────────────────────────────────────────────
+  // A evidência de quem passou e a foto do passo que falhou já saíram no
+  // AfterStep (acima). Aqui só sobra o caso de a falha acontecer fora de um
+  // passo (ex.: num gancho Before), em que nenhuma foto foi tirada ainda.
+  if (falhou && !this.testData?.__fotoDaFalha && this.page && !this.page.isClosed()) {
     try {
-      // Quem passou vira JPEG (qualidade 45), quem falhou continua PNG
-      // (nitidez para investigar). Motivo (issue #157): agora a foto de TODO
-      // cenário é publicada no relatório do e-mail, e em PNG a rodada
-      // completa passava de 400 MB.
-      const foto = falhou
-        ? await this.page.screenshot({ fullPage: true })
-        : await this.page.screenshot({ fullPage: true, type: 'jpeg', quality: 45 });
+      const foto = await this.page.screenshot({ fullPage: true });
       fs.mkdirSync(PASTA_DE_FOTOS, { recursive: true });
-      fs.writeFileSync(`${PASTA_DE_FOTOS}/${falhou ? 'FALHOU-' : ''}${nome}.${falhou ? 'png' : 'jpg'}`, foto);
-      this.attach(foto, falhou ? 'image/png' : 'image/jpeg');
-      this.attach(
-        falhou
-          ? `📷 Tela no momento da falha do cenário "${pickle?.name}".`
-          : `📷 Prova do último passo do cenário "${pickle?.name}" — validado com sucesso.`,
-        'text/plain'
-      );
+      fs.writeFileSync(`${PASTA_DE_FOTOS}/FALHOU-${nome}.png`, foto);
+      this.attach(foto, 'image/png');
+      this.attach(`📷 Tela no momento da falha do cenário "${pickle?.name}".`, 'text/plain');
     } catch {
-      // Uma foto que não saiu nunca pode derrubar um cenário que passou.
       this.attach('⚠️ Não consegui tirar a foto final desta tela.', 'text/plain');
     }
   }
