@@ -14,6 +14,11 @@
  *    o resto vai junto numa issue só ("N cenários falharam na rodada X") --
  *    quase sempre é uma causa única (ex.: login quebrado derruba tudo).
  *
+ *  - Nunca atribui a issue a ninguém nem menciona pessoa ou outra issue
+ *    (@alguém / #número): cada uma dessas coisas faz o GitHub mandar e-mail.
+ *    O Cadu já recebe o link de cada issue no e-mail do relatório (pedido
+ *    dele, 07/dez/2026).
+ *
  * Grava relatorios/issues.json com a lista (o e-mail usa para os links).
  * Não derruba o CI se a API do GitHub falhar.
  */
@@ -55,7 +60,7 @@ const ICONE = { passed: "✅", failed: "❌", skipped: "⏭️", undefined: "❔
 function trechoUltimaFalha(c) {
   return [
     MARCA_INICIO,
-    `**Última falha:** rodada [#${RUN_NUMBER}](${RUN_URL}) · ${AMBIENTE} · branch \`${BRANCH}\` · commit \`${SHA.slice(0, 7)}\` · ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`,
+    `**Última falha:** [rodada ${RUN_NUMBER}](${RUN_URL}) · ${AMBIENTE} · branch \`${BRANCH}\` · commit \`${SHA.slice(0, 7)}\` · ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`,
     MARCA_FIM,
   ].join("\n");
 }
@@ -77,7 +82,7 @@ function corpoDaIssue(c) {
   const imagens = (c.evidenciaUrls || []).filter((e) => e.tipo === "imagem").map((e) => `![Tela no momento da falha](${e.url})`);
   const videos = (c.evidenciaUrls || []).filter((e) => e.tipo === "video").map((e) => `- 🎥 [Vídeo do passo a passo até a falha](${e.url})`);
   return [
-    `> Issue aberta automaticamente pelo CI (issue #157). Um teste automático falhou — pode ser **bug do sistema** ou **bug do teste**: a primeira tarefa é descobrir qual.`,
+    `> Issue aberta automaticamente pelo CI. Um teste automático falhou — pode ser **bug do sistema** ou **bug do teste**: a primeira tarefa é descobrir qual.`,
     "",
     trechoUltimaFalha(c),
     "",
@@ -111,7 +116,7 @@ function corpoDaIssue(c) {
     "## Evidências",
     ...(imagens.length ? imagens : ["_(sem foto publicada)_"]),
     ...videos,
-    `- Relatório completo e demais anexos: [rodada #${RUN_NUMBER} no GitHub Actions](${RUN_URL}) → Artifacts`,
+    `- Relatório completo e demais anexos: [rodada ${RUN_NUMBER} no GitHub Actions](${RUN_URL}) → Artifacts`,
     "",
     "## Tarefas",
     "- [ ] Rodar só este cenário e ver o vídeo: descobrir se é bug do sistema ou do teste",
@@ -141,7 +146,7 @@ async function garantirRotulo() {
     try {
       await gh(`/repos/${REPO}/labels`, {
         method: "POST",
-        body: JSON.stringify({ name: ROTULO, color: "d73a4a", description: "Aberta automaticamente pelo CI quando um teste falha (#157)" }),
+        body: JSON.stringify({ name: ROTULO, color: "d73a4a", description: "Aberta automaticamente pelo CI quando um teste falha" }),
       });
     } catch (e) {
       console.warn(`[issues] não consegui criar o rótulo ${ROTULO}: ${e.message}`);
@@ -239,11 +244,11 @@ async function principal() {
   }
 
   if (agrupadas.length) {
-    const titulo = `[CI] ${agrupadas.length} outros cenários falharam na rodada #${RUN_NUMBER} (${AMBIENTE})`;
+    const titulo = `[CI] ${agrupadas.length} outros cenários falharam na rodada ${RUN_NUMBER} (${AMBIENTE})`;
     const corpo = [
-      `> Aberta automaticamente pelo CI (issue #157). Passou do limite de ${MAX_NOVAS} issues por rodada: quando muitos cenários quebram juntos, quase sempre é UMA causa (login, banco fora do ar, tela que não abre). Investigue por aqui primeiro.`,
+      `> Aberta automaticamente pelo CI. Passou do limite de ${MAX_NOVAS} issues por rodada: quando muitos cenários quebram juntos, quase sempre é UMA causa (login, banco fora do ar, tela que não abre). Investigue por aqui primeiro.`,
       "",
-      `Rodada: [#${RUN_NUMBER}](${RUN_URL}) · branch \`${BRANCH}\` · commit \`${SHA.slice(0, 7)}\``,
+      `Rodada: [${RUN_NUMBER}](${RUN_URL}) · branch \`${BRANCH}\` · commit \`${SHA.slice(0, 7)}\``,
       "",
       "| # | Cenário | Arquivo | Erro (início) | Evidência |",
       "|---|---|---|---|---|",
