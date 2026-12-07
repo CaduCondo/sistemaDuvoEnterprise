@@ -29,7 +29,14 @@ function lerCenario(feature, el, rodada) {
   const passos = [];
   let massa = null;
   let erro = null;
-  const evidencias = []; // { tipo: "imagem"|"video", mime, data(base64) }
+  // { tipo: "imagem"|"video", mime, data(base64), passo }
+  // `passo` = posição (em `passos`) do passo a que a imagem pertence (issue
+  // #159): a evidência é tirada num gancho AfterStep, que no JSON do Cucumber
+  // aparece como um passo escondido LOGO DEPOIS do passo que ele evidencia.
+  // Por isso a imagem vai para o último passo visível que já rodou. Vídeo é
+  // do cenário inteiro (passo = null).
+  const evidencias = [];
+  let ultimoPassoQueRodou = null;
 
   for (const s of el.steps || []) {
     const r = s.result || {};
@@ -42,8 +49,8 @@ function lerCenario(feature, el, rodada) {
 
     for (const emb of s.embeddings || []) {
       const mime = emb.mime_type || "";
-      if (mime.startsWith("image/")) evidencias.push({ tipo: "imagem", mime, data: emb.data });
-      else if (mime.startsWith("video/")) evidencias.push({ tipo: "video", mime, data: emb.data });
+      if (mime.startsWith("image/")) evidencias.push({ tipo: "imagem", mime, data: emb.data, passo: ultimoPassoQueRodou });
+      else if (mime.startsWith("video/")) evidencias.push({ tipo: "video", mime, data: emb.data, passo: null });
       else if (mime.startsWith("text/")) {
         const texto = decodificarTexto(emb);
         if (texto.startsWith("🧪 Massa")) massa = texto.replace(/^🧪 Massa usada no cenário:\s*/, "");
@@ -59,6 +66,7 @@ function lerCenario(feature, el, rodada) {
         // também é massa -- vai junto para a issue.
         tabela: (s.rows || []).map((row) => (row.cells || []).join(" | ")),
       });
+      if (r.status === "passed" || r.status === "failed") ultimoPassoQueRodou = passos.length - 1;
     }
   }
 

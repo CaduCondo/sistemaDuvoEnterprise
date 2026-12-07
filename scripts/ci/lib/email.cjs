@@ -209,7 +209,7 @@ ${tabelaComparacao(melhorou, "⏬ Os que mais ficaram rápidos", "Maior ganho de
 ${blocoCommits(d.commits, d.repoUrl)}
 ${caixa(
   "📎 Evidências",
-  `<p style="margin:0 0 6px 0;font-size:13px;">Cada cenário tem a foto da tela no último passo (prova de que validou). Quem falhou tem também o vídeo e a massa usada.</p>
+  `<p style="margin:0 0 6px 0;font-size:13px;">Cada cenário tem a evidência no passo de validação: a foto da tela ou, quando a validação é no banco de dados, a ficha com os dados conferidos. Quem falhou tem também o vídeo e a massa usada.</p>
 ${d.linkPagina ? `<p style="margin:0 0 6px 0;"><a href="${esc(d.linkPagina)}" style="color:#2563eb;font-weight:700;">📊 Abrir o relatório com TODOS os cenários e suas evidências</a></p>` : ""}
 <p style="margin:0;font-size:12px;"><a href="${esc(d.runUrl)}" style="color:#2563eb;">Ver a rodada no GitHub Actions</a> · <a href="${KANBAN_URL}" style="color:#2563eb;">Kanban</a></p>`
 )}
@@ -217,27 +217,65 @@ ${d.linkPagina ? `<p style="margin:0 0 6px 0;"><a href="${esc(d.linkPagina)}" st
 </div>`;
 }
 
-/** Página publicada: o e-mail + a tabela de todos os cenários com evidências. */
+/**
+ * Página publicada: o resumo do e-mail + a LISTA de cenários.
+ *
+ * Pedido do Cadu (07/dez/2026, issue #159): com todas as fotos abertas a
+ * página ficava longa e cansativa. Agora é uma lista só com os títulos:
+ *   clicar no título  -> abre os passos do BDD (Dado/Quando/Então);
+ *   clicar no passo de validação (marcado com 📷) -> mostra a evidência.
+ * Só HTML (<details>), sem JavaScript; as imagens só carregam quando abertas.
+ */
+function htmlEvidencia(e) {
+  if (e.tipo === "video") return `<p style="margin:6px 0;"><a href="${esc(e.url)}" target="_blank">🎥 Ver o vídeo do passo a passo até a falha</a></p>`;
+  return `<a href="${esc(e.url)}" target="_blank" title="Abrir em tamanho real"><img src="${esc(e.url)}" loading="lazy" alt="evidência" style="max-width:100%;border:1px solid #cbd5e1;border-radius:6px;margin:6px 0;"></a>`;
+}
+
+function htmlCenario(c, d) {
+  const comp = d.comparacao.find((x) => x.chave === c.chave);
+  const issue = d.issues.find((i) => i.chave === c.chave);
+  const icone = c.status === "falhou" ? "❌" : c.status === "pulado" ? "⏭️" : c.instavel ? "⚠️" : "✅";
+  const evs = c.evidenciaUrls || [];
+  const iconePasso = { passed: "✅", failed: "❌", skipped: "⏭️", undefined: "❔", pending: "⏸️" };
+
+  const passos = (c.passos || [])
+    .map((p, i) => {
+      const daqui = evs.filter((e) => e.passo === i && e.tipo === "imagem");
+      const tabela = (p.tabela || []).length
+        ? `<div style="font-family:monospace;font-size:11px;color:#475569;margin:2px 0 0 22px;">${p.tabela.map((l) => `| ${esc(l)} |`).join("<br>")}</div>`
+        : "";
+      const linha = `${iconePasso[p.status] || "•"} <b>${esc(p.palavra)}</b> ${esc(p.texto)}`;
+      if (!daqui.length) return `<li style="list-style:none;margin:3px 0;font-size:13px;">${linha}${tabela}</li>`;
+      return `<li style="list-style:none;margin:3px 0;font-size:13px;"><details><summary style="cursor:pointer;">${linha} <span style="color:#2563eb;font-weight:600;">📷 ver evidência</span></summary>${tabela}${daqui.map(htmlEvidencia).join("")}</details></li>`;
+    })
+    .join("");
+
+  // Evidência sem passo conhecido (ex.: falha num gancho antes do 1o passo) e vídeo.
+  const soltas = evs.filter((e) => e.passo === null || e.passo === undefined || e.tipo === "video");
+  const extras = [
+    c.erro ? `<pre style="white-space:pre-wrap;font-size:11px;color:${VERMELHO};background:#fef2f2;padding:6px;border-radius:4px;margin:6px 0;">${esc(c.erro.slice(0, 1200))}</pre>` : "",
+    soltas.map(htmlEvidencia).join(""),
+    issue ? `<p style="margin:4px 0;font-size:12px;">🐞 <a href="${esc(issue.url)}">Issue #${issue.numero}</a></p>` : "",
+  ].join("");
+
+  return `<details style="border-top:1px solid #e2e8f0;padding:6px 8px;"${c.status === "falhou" ? " open" : ""}>
+<summary style="cursor:pointer;font-size:14px;">${icone} ${esc(c.nome)} <span style="color:${CINZA};font-size:11px;">· ${esc(c.feature)} · ${esc(c.rodada)} · ${tempo(c.duracaoS)}${comp ? " " + delta(comp.diferenca, comp.anterior) : ""}</span></summary>
+<ul style="margin:6px 0 4px 0;padding-left:8px;">${passos || `<li style="list-style:none;font-size:12px;color:${CINZA};">(passos não disponíveis)</li>`}</ul>${extras}
+</details>`;
+}
+
 function montarPagina(d) {
   const ordem = { falhou: 0, pulado: 1, passou: 2 };
-  const linhas = [...d.cenarios]
-    .sort((a, b) => ordem[a.status] - ordem[b.status] || a.rodada.localeCompare(b.rodada))
-    .map((c) => {
-      const comp = d.comparacao.find((x) => x.chave === c.chave);
-      const ev = (c.evidenciaUrls || [])
-        .map((e) => (e.tipo === "imagem" ? `<a href="${esc(e.url)}" target="_blank"><img src="${esc(e.url)}" alt="evidência" style="width:140px;border:1px solid #e2e8f0;border-radius:4px;"></a>` : `<a href="${esc(e.url)}" target="_blank">🎥 vídeo</a>`))
-        .join(" ");
-      const issue = d.issues.find((i) => i.chave === c.chave);
-      const icone = c.status === "falhou" ? "❌" : c.status === "pulado" ? "⏭️" : c.instavel ? "⚠️" : "✅";
-      return `<tr style="border-top:1px solid #e2e8f0;"><td style="padding:6px;font-size:13px;">${icone} ${esc(c.nome)}<br><span style="color:${CINZA};font-size:11px;">${esc(c.feature)} · ${esc(c.rodada)}${issue ? ` · <a href="${esc(issue.url)}">issue #${issue.numero}</a>` : ""}</span>${c.erro ? `<pre style="white-space:pre-wrap;font-size:11px;color:${VERMELHO};margin:4px 0 0 0;">${esc(c.erro.slice(0, 600))}</pre>` : ""}</td>
-<td style="padding:6px;font-size:12px;white-space:nowrap;">${tempo(c.duracaoS)}<br>${comp ? delta(comp.diferenca, comp.anterior) : ""}</td><td style="padding:6px;">${ev || "-"}</td></tr>`;
-    })
+  const lista = [...d.cenarios]
+    .sort((a, b) => ordem[a.status] - ordem[b.status] || a.rodada.localeCompare(b.rodada) || a.feature.localeCompare(b.feature))
+    .map((c) => htmlCenario(c, d))
     .join("");
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(assunto(d.ambiente, d.passou))}</title></head>
 <body style="margin:0;background:#f8fafc;">${montarEmail({ ...d, linkPagina: null })}
 <div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:1000px;margin:0 auto;padding:0 16px 32px 16px;">
-<h2 style="font-size:17px;">Todos os cenários (${d.cenarios.length}) e suas evidências</h2>
-<table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;"><tr style="background:#f1f5f9;"><th align="left" style="padding:6px;font-size:12px;">Cenário</th><th align="left" style="padding:6px;font-size:12px;">Tempo</th><th align="left" style="padding:6px;font-size:12px;">Evidência</th></tr>${linhas}</table>
+<h2 style="font-size:17px;margin-bottom:4px;">Todos os cenários (${d.cenarios.length})</h2>
+<p style="margin:0 0 10px 0;font-size:12px;color:${CINZA};">Clique no título para ver os passos do teste. Clique no passo marcado com 📷 para ver a evidência.</p>
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;">${lista}</div>
 </div></body></html>`;
 }
 
