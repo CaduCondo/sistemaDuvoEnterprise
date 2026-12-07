@@ -257,9 +257,10 @@ export function CreditCheckSection({ tenantId, novoDocumento, onPermitidoChange 
     }
   }, [tenantId, tipoDigitado, documentoDigitado, carregar]);
 
-  const permitido = !!situacao?.permitido;
+  // Só avisa depois de o servidor responder (enquanto carrega, não sabemos).
+  const permitido = situacao === null ? null : !!situacao.permitido;
   useEffect(() => {
-    onPermitidoChange?.(permitido);
+    if (permitido !== null) onPermitidoChange?.(permitido);
   }, [permitido, onPermitidoChange]);
 
   if (!situacao?.permitido) return null;

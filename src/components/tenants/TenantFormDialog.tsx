@@ -324,7 +324,6 @@ const PersonalDataSection = memo(function PersonalDataSection({
     { chave: "profissao", campo: campoProfissao },
   ];
   const direita: { chave: string; campo: React.ReactNode }[] = [
-    ...(showCreditCheck && creditCheckSlot ? [{ chave: "credito", campo: creditCheckSlot }] : []),
     ...(showStatus ? [{ chave: "status", campo: campoStatus }] : []),
     { chave: "email", campo: campoEmail },
     { chave: "estadoCivil", campo: campoEstadoCivil },
@@ -332,9 +331,21 @@ const PersonalDataSection = memo(function PersonalDataSection({
     { chave: "sexo", campo: campoSexo },
   ];
 
+  // A Consulta de Crédito é a 1ª linha da direita quando aparece; os outros
+  // campos da direita começam logo abaixo dela.
+  const comCredito = !!(showCreditCheck && creditCheckSlot);
+  const inicioDireita = comCredito ? 1 : 0;
+
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-x-4 sm:gap-y-4">
+        {/* Sempre o MESMO elemento (só some com "hidden"): é ele quem pergunta
+            ao servidor se pode aparecer, e recriá-lo apagaria o resultado. */}
+        {creditCheckSlot && (
+          <div key="credito" className={comCredito ? `sm:col-start-2 ${LINHA_DA_GRADE[0]}` : "hidden"}>
+            {creditCheckSlot}
+          </div>
+        )}
         {esquerda.map((item, i) => (
           <div key={item.chave} className={`sm:col-start-1 ${LINHA_DA_GRADE[i]}`}>
             {item.campo}
@@ -343,13 +354,10 @@ const PersonalDataSection = memo(function PersonalDataSection({
         {direita.map((item, i) => (
           // Alinhado por baixo: o campo da direita fica na altura da caixa de
           // digitação da esquerda (ex.: E-mail ao lado do número do CPF).
-          <div key={item.chave} className={`sm:col-start-2 sm:self-end ${LINHA_DA_GRADE[i]}`}>
+          <div key={item.chave} className={`sm:col-start-2 sm:self-end ${LINHA_DA_GRADE[i + inicioDireita]}`}>
             {item.campo}
           </div>
         ))}
-        {/* A Consulta de Crédito fica sempre montada (é ela quem pergunta ao
-            servidor se pode aparecer); escondida, não ocupa linha. */}
-        {creditCheckSlot && !showCreditCheck && <div className="hidden">{creditCheckSlot}</div>}
       </div>
     </div>
   );
