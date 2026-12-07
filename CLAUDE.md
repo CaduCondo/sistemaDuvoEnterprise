@@ -113,10 +113,13 @@ sistema por e-mails falsos, e o Cadu ficou dias sem conseguir entrar no DEV.
 - **Meta: 100% verde nas duas.** Todo vermelho tem causa medida (log, print,
   vídeo, banco) — nunca "corrigir por dedução".
 - **Evidência obrigatória** (já implementada em `e2e/step-definitions/hooks.ts`):
-  - cenário que PASSA → **print da tela no último passo**, o que prova que
-    a validação final deu certo (anexo no relatório + `e2e/reports/screenshots/`);
-  - cenário que FALHA → **vídeo** do passo a passo até o erro (anexo no
-    relatório + `e2e/reports/videos/FALHOU-*.webm`) além do print.
+  - cenário que PASSA → evidência **logo depois do último passo de validação**
+    (o momento que prova o título do cenário — regra do Cadu, 07/dez/2026,
+    issue #159): validação na tela = print da tela; validação no banco =
+    "ficha de conferência" com os dados lidos (`e2e/helpers/evidencia.ts`).
+    Nunca o painel inicial sem relação com o cenário;
+  - cenário que FALHA → print no passo que falhou + **vídeo** do passo a passo
+    até o erro (anexo no relatório + `e2e/reports/screenshots|videos/FALHOU-*`).
   Se algum cenário ficar sem essa evidência, corrigir o hook — não é opcional.
 - **Bug do SISTEMA achado por teste** → abrir issue no GitHub na hora
   (contexto, causa, tarefas, BDD, link do vídeo/run do Actions), adicionar

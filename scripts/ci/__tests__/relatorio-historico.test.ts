@@ -117,3 +117,61 @@ describe("e-mail do CI (#157)", () => {
     expect(html).toContain("fix: x");
   });
 });
+
+describe("evidência no passo de validação e relatório em lista (#159)", () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { montarPagina } = require("../lib/email.cjs");
+
+  it("a imagem anexada pelo AfterStep (vem no próprio passo) fica nesse passo, não no anterior", () => {
+    const img = { mime_type: "image/jpeg", data: b64("ficha") };
+    const [c] = lerRelatorio(
+      [{ name: "F", uri: "f", elements: [cenario("X", 1, [passo("passed", "crio a locação"), passo("passed", "vencimento"), passo("passed", "status pending", { embeddings: [img] })])] }],
+      "completo"
+    );
+    expect(c.evidencias[0].passo).toBe(2);
+  });
+
+  it("a imagem de um gancho escondido fica no passo visível anterior", () => {
+    const img = { mime_type: "image/jpeg", data: b64("foto") };
+    const legenda = { mime_type: "text/plain", data: b64("📷 Evidência do passo: a parcela 1 tem valor 1200.00") };
+    const before = { keyword: "Before", hidden: true, result: { status: "passed", duration: 1 } };
+    const afterStep = { keyword: "After", hidden: true, result: { status: "passed", duration: 1 }, embeddings: [img, legenda] };
+    const after = { keyword: "After", hidden: true, result: { status: "passed", duration: 1 } };
+    const [c] = lerRelatorio(
+      [{ name: "F", uri: "f", elements: [cenario("X", 1, [before, passo("passed", "crio a locação"), passo("passed", "a parcela 1 tem valor 1200.00"), afterStep, after])] }],
+      "completo"
+    );
+    expect(c.passos).toHaveLength(2);
+    expect(c.evidencias).toHaveLength(1);
+    expect(c.evidencias[0].passo).toBe(1);
+  });
+
+
+  it("vídeo é do cenário inteiro, não de um passo", () => {
+    const after = { keyword: "After", hidden: true, result: { status: "passed", duration: 1 }, embeddings: [{ mime_type: "video/webm", data: b64("v") }] };
+    const [c] = lerRelatorio([{ name: "F", uri: "f", elements: [cenario("X", 1, [passo("failed"), after])] }], "smoke");
+    expect(c.evidencias[0].passo).toBeNull();
+  });
+
+  it("a página é uma lista: título > passos > evidência só no passo de validação", () => {
+    const html = montarPagina({
+      ambiente: "DEV", passou: true, branch: "develop", sha: "abcdef1234", runNumber: 9, runUrl: "u", repoUrl: "r", dataHora: "hoje",
+      rodadas: [], historico: [], historicoAnterior: [], comparacao: [], commits: [], issues: [], duracaoCiS: 100,
+      cenarios: [{
+        chave: "f:1", nome: "Criar locação com caução à vista", feature: "Cauções", status: "passou", rodada: "completo", duracaoS: 4,
+        passos: [
+          { palavra: "Quando", texto: "crio uma locação", status: "passed", tabela: [] },
+          { palavra: "Então", texto: "a parcela 1 tem valor 1200.00", status: "passed", tabela: [] },
+        ],
+        evidenciaUrls: [{ tipo: "imagem", url: "https://x/ok-001-0.jpg", passo: 1 }],
+      }],
+    });
+    // o cenário vem fechado (só o título) e a imagem só carrega quando aberta
+    expect(html).toMatch(/<details[^>]*>\s*<summary[^>]*>✅ Criar locação com caução à vista/);
+    expect(html).toContain('loading="lazy"');
+    const iPasso = html.indexOf("a parcela 1 tem valor 1200.00");
+    const iFoto = html.indexOf("https://x/ok-001-0.jpg");
+    expect(iFoto).toBeGreaterThan(iPasso);
+    expect(html.slice(html.indexOf("crio uma locação") - 200, html.indexOf("crio uma locação"))).not.toContain("📷");
+  });
+});

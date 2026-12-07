@@ -524,10 +524,17 @@ export class DatabaseHelper {
    * suíte), a locação criada por último no banco É a que acabou de ser
    * salva pela tela.
    */
-  static async getMostRecentRental() {
-    const { data, error } = await supabaseAdmin
-      .from('rentals')
-      .select('*')
+  /**
+   * `filtro` (07/dez/2026, issue #160): o cenário que cria a locação PELA TELA
+   * pode pedir "a mais recente DESTE inquilino, criada depois de X". Sem isso,
+   * se o salvamento ainda não tinha terminado, vinha a locação de um cenário
+   * anterior (sem caução) e o passo seguinte acusava "achei 0 parcelas".
+   */
+  static async getMostRecentRental(filtro: { tenantId?: string; desde?: string } = {}) {
+    let consulta = supabaseAdmin.from('rentals').select('*');
+    if (filtro.tenantId) consulta = consulta.eq('tenant_id', filtro.tenantId);
+    if (filtro.desde) consulta = consulta.gte('created_at', filtro.desde);
+    const { data, error } = await consulta
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();

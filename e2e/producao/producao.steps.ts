@@ -81,8 +81,12 @@ Then('o site de produção responde que está no ar', async function (this: Mund
 });
 
 Given('que abro a página inicial de produção', async function (this: MundoProducao) {
-  await this.page.goto('/');
-  await this.page.waitForLoadState('networkidle');
+  // Sem esperar "networkidle" de forma obrigatória: produção mantém conexões
+  // abertas (tempo real/analytics) e a rede nunca fica parada -- na 1ª rodada
+  // da main (07/dez/2026) os 3 cenários estouraram os 30s só por isso. Espera
+  // a página carregar e dá até 8s para a rede acalmar, sem falhar se não acalmar.
+  await this.page.goto('/', { waitUntil: 'load' });
+  await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
 });
 
 Then('vejo o botão {string}', async function (this: MundoProducao, nome: string) {
@@ -114,8 +118,10 @@ Then('sou mandado de volta para a página inicial', async function (this: MundoP
   await this.page.waitForURL((url) => !url.pathname.startsWith('/dashboard'), { timeout: 20000 });
 });
 
-When('peço a lista de usuários para a API de produção sem estar logado', async function (this: MundoProducao) {
-  const r = await this.page.request.get(`${BASE}/api/users`);
+// /api/users só aceita POST (responde 405 a GET, visto na 1ª rodada da main em
+// 07/dez/2026). O histórico das taxas é leitura (GET) e exige sessão.
+When('peço o histórico das taxas para a API de produção sem estar logado', async function (this: MundoProducao) {
+  const r = await this.page.request.get(`${BASE}/api/fee-history?verificar=1`);
   this.resposta = { status: r.status(), corpo: await r.text() };
 });
 

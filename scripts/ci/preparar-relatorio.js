@@ -71,7 +71,7 @@ async function principal() {
       const caminho = `ci-reports/${RUN_ID}/evidencias/${prefixo}-${String(i).padStart(3, "0")}-${j}.${extensao(ev.mime)}`;
       const url = await storage.subir(caminho, Buffer.from(ev.data, "base64"), ev.mime);
       if (url) {
-        c.evidenciaUrls.push({ tipo: ev.tipo, url });
+        c.evidenciaUrls.push({ tipo: ev.tipo, url, passo: ev.passo ?? null });
         subidas++;
       }
     }
