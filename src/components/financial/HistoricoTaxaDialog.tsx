@@ -109,35 +109,30 @@ export function HistoricoTaxaDialog({ tipo, onClose }: Props) {
     }
   };
 
-  const linhaDiferenca = (sistema: number, dif: number | null) => {
-    return (
-      <div className="text-[11px] leading-tight text-muted-foreground">
-        Sistema hoje: {formatCurrency(sistema)}
-        {dif !== null && (
-          <>
-            {" · "}
-            {Math.abs(dif) < 0.01 ? (
-              <span className="text-green-600">sem diferença</span>
-            ) : (
-              <span className={dif < 0 ? "text-red-600" : "text-blue-600"}>
-                diferença {dif > 0 ? "+" : ""}
-                {formatCurrency(dif)}
-              </span>
-            )}
-          </>
-        )}
-      </div>
-    );
-  };
+  // Coluna da direita (pedido do Cadu, 07/dez/2026: ao lado do campo, não embaixo).
+  const infoDoMes = (sistema: number, dif: number | null, testId?: string) => (
+    <div className="text-[11px] leading-tight text-muted-foreground whitespace-nowrap" data-testid={testId}>
+      <div>Sistema hoje: {formatCurrency(sistema)}</div>
+      {dif !== null &&
+        (Math.abs(dif) < 0.01 ? (
+          <div className="text-green-600">sem diferença</div>
+        ) : (
+          <div className={dif < 0 ? "text-red-600" : "text-blue-600"}>
+            diferença {dif > 0 ? "+" : ""}
+            {formatCurrency(dif)}
+          </div>
+        ))}
+    </div>
+  );
 
   return (
     <Dialog open={!!tipo} onOpenChange={(aberto) => !aberto && onClose()}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" data-testid="historico-taxa-dialog">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto gap-3" data-testid="historico-taxa-dialog">
         <DialogHeader>
           <DialogTitle>Histórico de pagamento — {tipo ? TITULOS[tipo] : ""}</DialogTitle>
           <DialogDescription>
-            Valor pago em cada mês. Embaixo, em letra menor, quanto o sistema calcula hoje para o mês (todos os locais) e a
-            diferença — ela muda quando entram pagamentos atrasados ou correções.
+            O sistema compara o valor pago em cada mês com o valor atual do card naquele mês e mostra a diferença. Ela se
+            atualiza sozinha com pagamentos atrasados ou correções.
           </DialogDescription>
         </DialogHeader>
 
@@ -168,15 +163,15 @@ export function HistoricoTaxaDialog({ tipo, onClose }: Props) {
           <tbody>
             {MESES_DO_ANO.map((mes, i) => (
               <tr key={mes} className="border-b last:border-b-0">
-                <td className="py-1.5 pr-3 align-top font-medium w-28">{mes}</td>
-                <td className="py-1.5">
+                <td className="py-1 pr-2 font-medium w-24">{mes}</td>
+                <td className="py-1 pr-3 w-36">
                   <Input
                     value={campos[i]}
                     inputMode="numeric"
                     placeholder="R$ 0,00"
                     disabled={carregando}
                     data-testid={`historico-taxa-mes-${i + 1}`}
-                    className="h-8 text-right"
+                    className="h-8 w-36 text-right"
                     onChange={(e) => {
                       const novo = [...campos];
                       novo[i] = e.target.value.trim() === "" ? "" : formatCurrencyInput(e.target.value);
@@ -184,18 +179,22 @@ export function HistoricoTaxaDialog({ tipo, onClose }: Props) {
                       setAlterado(true);
                     }}
                   />
-                  {linhaDiferenca(sistemaHoje[i] ?? 0, diferencaParaOSistema(pagos[i], sistemaHoje[i] ?? 0))}
+                </td>
+                <td className="py-1">
+                  {infoDoMes(
+                    sistemaHoje[i] ?? 0,
+                    diferencaParaOSistema(pagos[i], sistemaHoje[i] ?? 0),
+                    `historico-taxa-info-${i + 1}`
+                  )}
                 </td>
               </tr>
             ))}
             <tr className="border-t-2">
-              <td className="pt-2 pr-3 align-top font-bold">TOTAL</td>
-              <td className="pt-2 text-right">
-                <div className="font-bold" data-testid="historico-taxa-total">
-                  {formatCurrency(totalPago)}
-                </div>
-                <div className="text-left">{linhaDiferenca(totalSistema, algumPago ? difTotal : null)}</div>
+              <td className="pt-2 pr-2 font-bold">TOTAL</td>
+              <td className="pt-2 pr-3 text-right font-bold" data-testid="historico-taxa-total">
+                {formatCurrency(totalPago)}
               </td>
+              <td className="pt-2">{infoDoMes(totalSistema, algumPago ? difTotal : null)}</td>
             </tr>
           </tbody>
         </table>

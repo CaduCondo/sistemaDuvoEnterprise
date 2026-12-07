@@ -8,18 +8,20 @@ import { arredondarCentavos, taxasDoSistemaPorMes, type TipoTaxa } from "@/lib/h
  *
  *   GET /api/fee-history?tipo=admin|management&ano=2026
  *       -> { ano, tipo, pagos: (number|null)[12], sistemaHoje: number[12] }
+ *   GET /api/fee-history?verificar=1
+ *       -> { permitido: boolean }  (a tela usa para deixar o card clicável ou não)
  *   PUT /api/fee-history  { tipo, ano, pagos: (number|null)[12] }
  *       -> grava os 12 meses (null = apaga o valor daquele mês)
  *
- * Só admin e corretor (os mesmos que veem os cards separados de Taxa Adm e
- * Taxa Ger). A tabela fee_payment_history não tem política de RLS: só esta
- * rota, com a chave secreta, lê e grava nela.
+ * Só as pessoas da tabela fee_history_authorized_users (pedido do Cadu,
+ * 07/dez/2026: Débora e Cadu -- por pessoa, não por perfil). Nenhuma das
+ * duas tabelas tem política de RLS: só esta rota, com a chave secreta, lê e
+ * grava nelas.
  *
  * "Sistema hoje" é calculado aqui, na hora, com a mesma regra dos cards
  * (src/lib/historicoTaxas.ts), considerando TODOS os locais.
  */
 
-const PERFIS_PERMITIDOS = ["admin", "broker"];
 const TAMANHO_PAGINA = 1000;
 
 function lerTipo(valor: unknown): TipoTaxa | null {
@@ -84,7 +86,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const sessao = await exigirSessao(req, res);
   if (!sessao) return;
-  if (!PERFIS_PERMITIDOS.includes(sessao.role)) {
+  const supabase = criarClienteSupabaseAdmin();
+
+  const { data: autorizado, error: erroAutorizacao } = await supabase
+    .from("fee_history_authorized_users")
+    .select("user_id")
+    .eq("user_id", sessao.userId)
+    .maybeSingle();
+  if (erroAutorizacao) {
+    console.error("[fee-history] Erro ao conferir permissão:", erroAutorizacao.message);
+    return res.status(503).json({ error: "Não foi possível confirmar o seu acesso agora. Tente de novo." });
+  }
+  if (req.method === "GET" && req.query.verificar) {
+    return res.status(200).json({ permitido: !!autorizado });
+  }
+  if (!autorizado) {
     return res.status(403).json({ error: "Você não tem permissão para ver o histórico das taxas." });
   }
 
@@ -94,8 +110,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!tipo || !ano) {
     return res.status(400).json({ error: "Informe o tipo da taxa (admin ou management) e um ano válido." });
   }
-
-  const supabase = criarClienteSupabaseAdmin();
 
   try {
     if (req.method === "PUT") {
