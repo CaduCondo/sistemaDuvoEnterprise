@@ -122,7 +122,16 @@ describe("evidência no passo de validação e relatório em lista (#159)", () =
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { montarPagina } = require("../lib/email.cjs");
 
-  it("a imagem do gancho AfterStep fica no passo que ele evidencia", () => {
+  it("a imagem anexada pelo AfterStep (vem no próprio passo) fica nesse passo, não no anterior", () => {
+    const img = { mime_type: "image/jpeg", data: b64("ficha") };
+    const [c] = lerRelatorio(
+      [{ name: "F", uri: "f", elements: [cenario("X", 1, [passo("passed", "crio a locação"), passo("passed", "vencimento"), passo("passed", "status pending", { embeddings: [img] })])] }],
+      "completo"
+    );
+    expect(c.evidencias[0].passo).toBe(2);
+  });
+
+  it("a imagem de um gancho escondido fica no passo visível anterior", () => {
     const img = { mime_type: "image/jpeg", data: b64("foto") };
     const legenda = { mime_type: "text/plain", data: b64("📷 Evidência do passo: a parcela 1 tem valor 1200.00") };
     const before = { keyword: "Before", hidden: true, result: { status: "passed", duration: 1 } };
@@ -136,6 +145,7 @@ describe("evidência no passo de validação e relatório em lista (#159)", () =
     expect(c.evidencias).toHaveLength(1);
     expect(c.evidencias[0].passo).toBe(1);
   });
+
 
   it("vídeo é do cenário inteiro, não de um passo", () => {
     const after = { keyword: "After", hidden: true, result: { status: "passed", duration: 1 }, embeddings: [{ mime_type: "video/webm", data: b64("v") }] };

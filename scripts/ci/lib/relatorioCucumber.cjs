@@ -31,10 +31,12 @@ function lerCenario(feature, el, rodada) {
   let erro = null;
   // { tipo: "imagem"|"video", mime, data(base64), passo }
   // `passo` = posição (em `passos`) do passo a que a imagem pertence (issue
-  // #159): a evidência é tirada num gancho AfterStep, que no JSON do Cucumber
-  // aparece como um passo escondido LOGO DEPOIS do passo que ele evidencia.
-  // Por isso a imagem vai para o último passo visível que já rodou. Vídeo é
-  // do cenário inteiro (passo = null).
+  // #159): a evidência é tirada num gancho AfterStep, e o Cucumber anexa o
+  // que o AfterStep anexa NO PRÓPRIO passo. Imagem de gancho escondido
+  // (Before/After) vai para o último passo visível que já rodou. Vídeo é do
+  // cenário inteiro (passo = null). A ordem importa: o passo entra na lista
+  // ANTES de ler os anexos dele (a 1a versão lia antes e jogava a evidência
+  // um passo acima, visto na rodada 47904183830).
   const evidencias = [];
   let ultimoPassoQueRodou = null;
 
@@ -47,16 +49,6 @@ function lerCenario(feature, el, rodada) {
     }
     if (r.status === "skipped" || r.status === "undefined" || r.status === "pending") pulado = true;
 
-    for (const emb of s.embeddings || []) {
-      const mime = emb.mime_type || "";
-      if (mime.startsWith("image/")) evidencias.push({ tipo: "imagem", mime, data: emb.data, passo: ultimoPassoQueRodou });
-      else if (mime.startsWith("video/")) evidencias.push({ tipo: "video", mime, data: emb.data, passo: null });
-      else if (mime.startsWith("text/")) {
-        const texto = decodificarTexto(emb);
-        if (texto.startsWith("🧪 Massa")) massa = texto.replace(/^🧪 Massa usada no cenário:\s*/, "");
-      }
-    }
-
     if (!s.hidden) {
       passos.push({
         palavra: (s.keyword || "").trim(),
@@ -68,6 +60,16 @@ function lerCenario(feature, el, rodada) {
       });
       if (r.status === "passed" || r.status === "failed") ultimoPassoQueRodou = passos.length - 1;
     }
+    for (const emb of s.embeddings || []) {
+      const mime = emb.mime_type || "";
+      if (mime.startsWith("image/")) evidencias.push({ tipo: "imagem", mime, data: emb.data, passo: ultimoPassoQueRodou });
+      else if (mime.startsWith("video/")) evidencias.push({ tipo: "video", mime, data: emb.data, passo: null });
+      else if (mime.startsWith("text/")) {
+        const texto = decodificarTexto(emb);
+        if (texto.startsWith("🧪 Massa")) massa = texto.replace(/^🧪 Massa usada no cenário:\s*/, "");
+      }
+    }
+
   }
 
   return {
