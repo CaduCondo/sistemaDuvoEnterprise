@@ -1097,7 +1097,7 @@ Serve para ver, antes de alugar, se o candidato (CPF) ou a empresa (CNPJ) tem d�
 7. Se a consulta foi feita no Novo Inquilino, ao salvar e abrir o cadastro depois, o botão **Resultado da Consulta de Crédito** já aparece (o sistema liga a consulta ao inquilino pelo CPF/CNPJ).
 8. Dentro da janela do resultado dá para ver as consultas anteriores e fazer uma **nova consulta** (com a mesma marca de autorização e a mesma confirmação).
 
-**Como ficam os campos do cadastro:** em duas colunas. Esquerda: Nome, CPF/CNPJ, RG, Telefone, Profissão, Sexo. Direita: Consulta de Crédito, Status (só em inquilino já salvo), E-mail, Estado Civil, Renda Mensal. Quando é CNPJ o campo RG sai e os campos de baixo sobem, sem deixar espaço vazio.
+**Como ficam os campos do cadastro:** em duas colunas alinhadas. Esquerda: Nome, CPF/CNPJ, RG, Telefone, Profissão. Direita: Consulta de Crédito, Status (só em inquilino já salvo), E-mail, Estado Civil, Renda Mensal, Sexo. Quando é CNPJ o campo RG sai e Telefone e Profissão sobem.
 
 **Regras:**
 
