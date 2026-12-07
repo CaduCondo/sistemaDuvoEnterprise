@@ -2810,10 +2810,10 @@ Passo a passo:
 1. Abra **Financeiro**, aba de recebimentos (Detalhamento de Locações).
 2. Clique no card **Taxa Adm** (laranja) ou **Taxa Ger** (roxo). Abre a janela "Histórico de pagamento".
 3. No combo **Ano** já vem o ano atual. Troque se quiser ver outro ano (de 2020 até 5 anos à frente).
-4. Em cada mês, digite o valor pago (só os números: `700000` vira `R$ 7.000,00`). Deixe em branco o mês sem pagamento.
+4. Em cada mês, digite o valor pago no campo (só os números: `700000` vira `R$ 7.000,00`). Deixe em branco o mês sem pagamento.
 5. A linha **TOTAL** soma os meses na hora. Clique em **Salvar**.
 
-Embaixo de cada mês, em letra menor:
+Ao lado de cada mês, em letra menor:
 - **Sistema hoje:** quanto o sistema calcula de taxa para aquele mês **agora**, somando **todos os locais** (a mesma conta do card, sem filtro de local).
 - **diferença:** "Sistema hoje" menos o valor pago. Em vermelho quando o sistema mostra menos do que foi pago; em azul quando mostra mais; "sem diferença" quando bate.
 - Esse número é **vivo**: se um aluguel daquele mês for pago atrasado, ou um recebimento for corrigido, o "Sistema hoje" muda sozinho na próxima vez que a janela abrir. O valor pago que você digitou **não muda**.
@@ -2821,7 +2821,7 @@ Embaixo de cada mês, em letra menor:
 
 Exemplo real: Janeiro/2026 foi pago R$ 7.000,00; o sistema hoje calcula R$ 6.113,35 → diferença **-R$ 886,65**.
 
-Quem pode: **Admin e Corretor** (os mesmos que veem os cards separados). O perfil Financeiro vê só o card "Taxas" somado e não tem o histórico.
+Quem pode: **só a Débora e o Cadu** (pedido do Cadu, 07/dez/2026). É por pessoa, não por perfil: para os outros usuários, inclusive outros administradores, o card continua mostrando o valor, mas não é clicável. A lista fica na tabela `fee_history_authorized_users`; para liberar outra pessoa é preciso incluí-la lá.
 Onde fica guardado: tabela `fee_payment_history` (uma linha por taxa/ano/mês). A tela não fala direto com essa tabela; tudo passa pela rota `/api/fee-history`, que confere o perfil no servidor. A conta do "Sistema hoje" e a dos cards moram no mesmo arquivo (`src/lib/historicoTaxas.ts`), para nunca discordarem.
 
 #### 3. Tabela de Detalhamento de Locações
