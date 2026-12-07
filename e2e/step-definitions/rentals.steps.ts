@@ -1020,7 +1020,7 @@ When('preencho a {string} com {string}', async function(fieldName: string, value
  * paralelo nesta suíte), a locação mais recente do banco, logo após
  * salvar, é sempre a que acabou de ser criada aqui.
  */
-When('salvo a locação', async function (this: import('../support/world').CustomWorld) {
+When('salvo a locação', { timeout: 60 * 1000 }, async function (this: import('../support/world').CustomWorld) {
   // O botão do formulário de Locação diz "Criar" (nova) ou "Atualizar"
   // (edição), nunca "Salvar" -- por isso pelo id.
   await garantirLocadorEscolhido(this.page);
@@ -1044,6 +1044,17 @@ When('salvo a locação', async function (this: import('../support/world').Custo
   }
   if (rental) {
     this.rentalId = rental.id;
+    // A tela grava a locação e LOGO DEPOIS as parcelas de caução. Antes, os
+    // 2s fixos davam esse tempo por acaso; agora espera a contagem de parcelas
+    // ficar estável (2 leituras iguais, até 10s) -- na rodada de 07/dez a aba
+    // "Cauções" abriu antes das parcelas existirem.
+    let anterior = -1;
+    for (let i = 0; i < 10; i++) {
+      const qtd = (await DatabaseHelper.getDepositInstallments(rental.id)).length;
+      if (qtd > 0 && qtd === anterior) break;
+      anterior = qtd;
+      await this.page.waitForTimeout(1000);
+    }
   }
 });
 
