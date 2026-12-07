@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { CustomWorld } from '../support/world';
 import { supabaseAdmin } from '../helpers/database.helper';
 import { lerPeriodo } from './financial.steps';
-import { TEST_CONFIG } from '../config/test.config';
+import TEST_CONFIG from '../config/test.config';
 
 /**
  * Histórico anual de pagamento das Taxas Adm e Ger (issue #156).
