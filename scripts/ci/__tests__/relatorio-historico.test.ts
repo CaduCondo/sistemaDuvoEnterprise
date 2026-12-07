@@ -87,3 +87,33 @@ describe("histórico das últimas 5 rodadas (#157)", () => {
     expect(variacaoPercentual(30, null)).toBeNull();
   });
 });
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { assunto, ambienteDaBranch, montarEmail } = require("../lib/email.cjs");
+
+describe("e-mail do CI (#157)", () => {
+  it("assunto no formato pedido pelo Cadu, por ambiente", () => {
+    expect(assunto("DEV", true)).toBe("✅ Projeto D'Uvo Enterprise - DEV - PASSOU");
+    expect(assunto("DEV", false)).toBe("❌ Projeto D'Uvo Enterprise - DEV - FALHOU");
+    expect(assunto("PROD", true)).toBe("✅ Projeto D'Uvo Enterprise - PROD - PASSOU");
+    expect(assunto("PROD", false)).toBe("❌ Projeto D'Uvo Enterprise - PROD - FALHOU");
+  });
+
+  it("main é PROD; develop (e qualquer outra) é DEV", () => {
+    expect(ambienteDaBranch("main")).toBe("PROD");
+    expect(ambienteDaBranch("develop")).toBe("DEV");
+  });
+
+  it("o corpo traz o link da issue de cada falha e o link do kanban", () => {
+    const html = montarEmail({
+      ambiente: "DEV", passou: false, branch: "develop", sha: "abcdef1234", runNumber: 9, runUrl: "u", repoUrl: "r", dataHora: "hoje",
+      rodadas: [], historico: [], historicoAnterior: [], comparacao: [], commits: [{ sha: "abcdef1234", mensagem: "fix: x" }],
+      cenarios: [{ chave: "f:1", nome: "Recebe aluguel", status: "falhou", rodada: "smoke", arquivo: "f", linha: 1, duracaoS: 3 }],
+      issues: [{ chave: "f:1", numero: 200, url: "https://github.com/x/issues/200", nova: true }],
+      duracaoCiS: 100, linkPagina: null,
+    });
+    expect(html).toContain("https://github.com/x/issues/200");
+    expect(html).toContain("projects/4");
+    expect(html).toContain("fix: x");
+  });
+});
