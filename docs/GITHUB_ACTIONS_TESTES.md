@@ -140,10 +140,17 @@ sempre está no log do passo que ficou vermelho**, em texto claro.
 O job `relatorio` roda no fim de cada ciclo e faz três coisas
 (scripts em `scripts/ci/` e `scripts/enviar-relatorio-email.js`):
 
-1. **Evidências** (`preparar-relatorio.js`): a foto do último passo de TODO
-   cenário (JPEG para quem passou, PNG para quem falhou) e o vídeo de quem
-   falhou são publicados no Storage do Supabase de DEV, em
-   `ci-reports/<run_id>/evidencias/`.
+1. **Evidências** (`preparar-relatorio.js`): a evidência de TODO cenário e o
+   vídeo de quem falhou são publicados no Storage do Supabase de DEV, em
+   `ci-reports/<run_id>/evidencias/`. Desde 07/dez/2026 (issue #159) a
+   evidência é tirada **no último passo de validação** ("Então/E"), não no fim
+   do cenário: se a validação é na tela, vai a foto da tela; se é no banco de
+   dados ou na resposta do servidor, vai uma **ficha de conferência** (o que foi
+   conferido + dados lidos do banco naquele instante). Quem falha tem a foto no
+   passo que falhou. Quem decide "tela ou dados" é
+   `e2e/helpers/classificarPassos.ts`, lendo o código do step definition.
+   A página do relatório é uma **lista**: clicar no título abre os passos do
+   BDD; clicar no passo marcado com 📷 mostra a evidência.
 2. **Issue por falha** (`abrir-issues-de-falha.js`): cada cenário que falhou
    vira uma issue com o rótulo `ci-falha`, com passo a passo (✅/❌ por
    passo), erro, **massa usada** (o que o cenário criou, anexado pelo
