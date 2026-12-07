@@ -1080,6 +1080,36 @@ Gerenciar cadastro de inquilinos (pessoas físicas ou jurídicas) que podem alug
 
 ---
 
+### Consulta de Crédito (issue #154, desde 06/dez/2026)
+
+Serve para ver, antes de alugar, se o candidato (CPF) ou a empresa (CNPJ) tem dívidas, protestos em cartório, cheques sem fundo ou processos, e qual o score.
+
+**Quem pode usar:** só Carlos D'Uvo, Debora D'Uvo e Cadu. Para qualquer outra pessoa o bloco nem aparece, e o servidor também recusa. Para liberar mais alguém, é preciso incluir a pessoa na lista do banco (tabela `credit_check_authorized_users`), o que o Claude faz a pedido.
+
+**Passo a passo:**
+
+1. Em **Inquilinos**, abra o cadastro do candidato ou clique em **Novo Inquilino**. A consulta funciona também no Novo Inquilino, **antes de salvar**: basta digitar o CPF ou o CNPJ.
+2. No topo, à direita do nome, aparece **Consulta de Crédito**.
+3. Peça a autorização do candidato e marque **"Inquilino autoriza consulta de crédito"**. Sem essa marca o botão **Consultar Crédito** fica cinza (desabilitado). É uma exigência da LGPD.
+4. Clique em **Consultar Crédito**. O sistema pergunta se você quer mesmo consultar, porque a consulta é paga. Clique em **Sim, consultar**.
+5. O resultado abre numa janela. Ele não fica aparecendo no cadastro.
+6. Depois da consulta, no lugar de "Consultar Crédito" aparece o botão **Resultado da Consulta de Crédito**. Clique nele para rever o resultado sem pagar de novo.
+7. Se a consulta foi feita no Novo Inquilino, ao salvar e abrir o cadastro depois, o botão **Resultado da Consulta de Crédito** já aparece (o sistema liga a consulta ao inquilino pelo CPF/CNPJ).
+8. Dentro da janela do resultado dá para ver as consultas anteriores e fazer uma **nova consulta** (com a mesma marca de autorização e a mesma confirmação).
+
+**Como ficam os campos do cadastro:** em duas colunas alinhadas. Esquerda: Nome, CPF/CNPJ, RG, Telefone, Profissão. Direita: Consulta de Crédito, Status (só em inquilino já salvo), E-mail, Estado Civil, Renda Mensal, Sexo. Quando é CNPJ o campo RG sai e Telefone e Profissão sobem.
+
+**Regras:**
+
+- No cadastro de um inquilino já salvo, o documento consultado é o que está **salvo** (salve antes se mudou o CPF/CNPJ). No Novo Inquilino é o que está digitado. Se o CPF/CNPJ estiver errado (dígito verificador não confere), o sistema avisa e não consulta, então nada é cobrado.
+- O mesmo CPF/CNPJ não é consultado (nem cobrado) duas vezes em menos de 24 horas, mesmo que seja em cadastros diferentes. O sistema mostra a consulta que já existe.
+- Cada consulta fica guardada com data, quem consultou e a autorização do inquilino.
+- Os resultados de consulta **nunca** vão para o banco de teste (DEV) na cópia semanal.
+
+**Fornecedor:** a escolha do serviço (Serasa, Boa Vista etc.) ainda está pendente. Enquanto isso:
+- no **DEV online** e nos testes automáticos o resultado é **SIMULADO**, com uma faixa amarela avisando que os dados são fictícios (documento terminado em número ímpar sai "Com restrições"; par sai "Nada consta");
+- em **produção** o botão aparece, mas a consulta responde "o serviço ainda não foi configurado" e nada é cobrado.
+
 ## 🔑 Locações
 
 ### Objetivo
@@ -2771,6 +2801,28 @@ WHERE reference_month = X
 - **Descrição**: Valor final disponível para repasse ao proprietário
 - **Cor**: Verde escuro
 - **Formato**: R$ 1.234,56
+
+**2.x Histórico anual de pagamento das taxas** — pedido do Cadu, 06/dez/2026 (issue #156)
+
+Serve para anotar **quanto de Taxa Adm e de Taxa Ger foi de fato pago (retirado) em cada mês** e comparar com o que o sistema calcula hoje.
+
+Passo a passo:
+1. Abra **Financeiro**, aba de recebimentos (Detalhamento de Locações).
+2. Clique no card **Taxa Adm** (laranja) ou **Taxa Ger** (roxo). Abre a janela "Histórico de pagamento".
+3. No combo **Ano** já vem o ano atual. Troque se quiser ver outro ano (de 2020 até 5 anos à frente).
+4. Em cada mês, digite o valor pago no campo (só os números: `700000` vira `R$ 7.000,00`). Deixe em branco o mês sem pagamento.
+5. A linha **TOTAL** soma os meses na hora. Clique em **Salvar**.
+
+Ao lado de cada mês, em letra menor:
+- **Sistema hoje:** quanto o sistema calcula de taxa para aquele mês **agora**, somando **todos os locais** (a mesma conta do card, sem filtro de local).
+- **diferença:** "Sistema hoje" menos o valor pago. Em vermelho quando o sistema mostra menos do que foi pago; em azul quando mostra mais; "sem diferença" quando bate.
+- Esse número é **vivo**: se um aluguel daquele mês for pago atrasado, ou um recebimento for corrigido, o "Sistema hoje" muda sozinho na próxima vez que a janela abrir. O valor pago que você digitou **não muda**.
+- Na linha TOTAL, a diferença soma só os meses que têm valor pago preenchido.
+
+Exemplo real: Janeiro/2026 foi pago R$ 7.000,00; o sistema hoje calcula R$ 6.113,35 → diferença **-R$ 886,65**.
+
+Quem pode: **só a Débora e o Cadu** (pedido do Cadu, 07/dez/2026). É por pessoa, não por perfil: para os outros usuários, inclusive outros administradores, o card continua mostrando o valor, mas não é clicável. A lista fica na tabela `fee_history_authorized_users`; para liberar outra pessoa é preciso incluí-la lá.
+Onde fica guardado: tabela `fee_payment_history` (uma linha por taxa/ano/mês). A tela não fala direto com essa tabela; tudo passa pela rota `/api/fee-history`, que confere o perfil no servidor. A conta do "Sistema hoje" e a dos cards moram no mesmo arquivo (`src/lib/historicoTaxas.ts`), para nunca discordarem.
 
 #### 3. Tabela de Detalhamento de Locações
 

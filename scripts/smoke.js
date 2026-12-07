@@ -88,8 +88,10 @@ const SUITES = {
   sistemaCompleto: {
     config: "e2e/cucumber.sistemaCompleto.config.cjs",
     label: "cenários marcados com @sistemaCompleto (tudo que não é @smoke)",
-    reportJson: "e2e/reports/sistema-completo-report.json",
-    reportMessages: "e2e/reports/sistema-completo-messages.ndjson",
+    // RELATORIO_NOME: o CI divide a 2a rodada em "sanity" + "restante"
+    // (issue #157) -- ver e2e/cucumber.sistemaCompleto.config.cjs.
+    reportJson: `e2e/reports/${process.env.RELATORIO_NOME || "sistema-completo"}-report.json`,
+    reportMessages: `e2e/reports/${process.env.RELATORIO_NOME || "sistema-completo"}-messages.ndjson`,
   },
 };
 const NOME_SUITE = (argSuite && argSuite.split("=")[1]) || "smoke";

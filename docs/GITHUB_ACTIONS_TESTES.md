@@ -9,7 +9,7 @@
 
 | Workflow | Arquivo | O que faz | Quando roda | Duração |
 |---|---|---|---|---|
-| **Smoke Test** | `smoke.yml` | **Job 1 (`smoke`)**: roda os cenários BDD marcados com `@smoke`. É o portão rápido — se ficar vermelho, alguma coisa importante quebrou de verdade. **Job 2 (`sistema_completo`)**: só começa depois que o job 1 passar; roda TODOS os cenários marcados `@sistemaCompleto` (todas as regras de negócio que o smoke não cobre). | Todo push e PR em `main`/`develop`, ou manual | smoke: ~2-5 min · sistema completo: ~15-25 min |
+| **Smoke Test** | `smoke.yml` | **Job `smoke`** (portão, máx. 5 min de teste): cenários `@smoke`, o caminho que não pode quebrar. **Job `sistema_completo`**: **só roda se o smoke passar**; começa pelo *sanity* (cenários das telas mexidas no pacote) e, se ele passar, roda o resto do `@sistemaCompleto`. **Job `producao`**: só no push da `main`, confere o site de produção depois que a Vercel publica (só leitura). **Job `relatorio`**: abre issue para cada falha e manda UM e-mail. | Todo push e PR em `main`/`develop`, ou manual | smoke: ~4 min · completo: ~40 min · produção: ~3 min |
 | **Trava de ambiente** | `trava-ambiente.yml` | Confere que a trava que impede produção de subir apontando para o banco de DEV continua funcionando. Não usa banco, nem navegador, nem segredo. | Todo push e PR | ~12 s |
 | **E2E Tests (suíte completa - manual)** | `e2e-tests.yml` | A suíte Playwright completa (permissões, segurança, performance, stress — fora do BDD). Fica manual porque cobre um tipo de teste diferente do BDD e ainda não foi toda revisada. | **Só manual** (Actions → Run workflow) | 10-60 min |
 | **Reset do banco de DEV** | `reset-dev.yml` | Substitui o banco de DEV por uma cópia de produção com os dados pessoais mascarados (issue #36). Precisa dos secrets `PROD_DB_URL` e `DEV_DB_URL` — passo a passo em [RESET_DEV.md](./RESET_DEV.md). | Domingo às 3h (Brasília) ou manual | poucos min |
@@ -20,29 +20,36 @@ reset do DEV rodar junto com os testes, os testes daquele push podem falhar —
 de `smoke.yml`: o `sistema_completo` só começa quando o `smoke` termina e
 passa (`needs: smoke`).
 
-## As duas rodadas do BDD, e por que existem duas
+## As rodadas, e o que acontece quando uma falha (issue #157, 07/dez/2026)
 
-**Rodada 1 — `@smoke`.** Um punhado de cenários (hoje 12): login, abrir o
-anúncio público, criar imóvel, criar inquilino, criar locação, receber
-caução, e os dois cenários essenciais da rescisão (gerar dois recebimentos,
-não contaminar as taxas). Termina em minutos. É o "pode seguir" ou "parou de
-pé" — o sinal que se olha primeiro depois de um push.
+**1ª rodada — Smoke (`@smoke`), no máximo 5 minutos.** O caminho que não
+pode dar errado de jeito nenhum: o sistema no ar, entrar, cadastrar imóvel e
+inquilino, criar locação, **receber aluguel**, receber caução e rescindir
+(lista completa em [e2e/SMOKE.md](../e2e/SMOKE.md)). Se passar de 5 minutos,
+o próprio passo falha — smoke lento também é problema.
 
-**Rodada 2 — `@sistemaCompleto`.** Todo o resto: cada regra de negócio
-detalhada, arquivo por arquivo. Mais lenta, mas não atrasa o sinal rápido da
-rodada 1 porque só começa depois dela. Cobre por definição tudo que o smoke
-não cobre — todo cenário do repositório tem uma marca ou outra, nunca as
-duas (ver [e2e/SMOKE.md](../e2e/SMOKE.md) para a explicação completa, e as
-exceções: cenários `@quebrado` — defeito conhecido do teste — e cenários sem
-marca nenhuma, que esperam uma funcionalidade que ainda não existe).
+**Se o smoke falhar, o pacote é barrado e a 2ª rodada NÃO roda.** É a prática
+consagrada para o smoke ("teste de verificação do pacote", *Build Verification
+Test*): se o básico quebrou, o pacote é rejeitado ali. Rodar mais 40 minutos
+num pacote que já se sabe quebrado só gasta tempo e gera dezenas de falhas em
+cascata (todas pela mesma causa), escondendo o problema real. Isso substitui a
+decisão de 07/set/2026, quando a 2ª rodada rodava sempre.
 
-Por que não voltar a rodar tudo junto, como era antes: a suíte antiga (hoje
-`e2e-tests.yml`) rodava tudo de uma vez a cada push, levava ~60 minutos e
-falhava sempre — um teste que falha sempre não avisa nada, vira ruído, e todo
-mundo aprende a ignorar o vermelho. Dividir em duas rodadas sequenciais dá o
-melhor dos dois mundos: resposta rápida e confiável logo no primeiro sinal, e
-cobertura completa das regras de negócio na sequência, sem re-testar o que a
-rodada 1 já validou.
+**2ª rodada — Sanity + Sistema completo (`@sistemaCompleto`).**
+1. **Sanity:** primeiro rodam só os cenários das **telas mexidas no pacote**
+   (o script `scripts/ci/telas-afetadas.js` olha os arquivos alterados e
+   escolhe as tags de página: mexeu em `payments.tsx` → `@pagamentos`). Se o
+   sanity falhar, o resto não roda (mesma regra do smoke). Se o pacote só
+   mexeu em documentação/CI, ou em algo geral (Layout, componentes de tela),
+   não há sanity e roda tudo.
+2. **Restante:** todas as outras regras de negócio, sem repetir o que o
+   sanity e o smoke já rodaram.
+
+**Produção (só push na `main`).** Depois que a Vercel publica, o job
+`producao` abre https://duvoenterprise.com.br e confere: site no ar, página
+pública sem erro, não é o ambiente de teste, login abre, área restrita e API
+recusam quem não está logado. **Só leitura**: o job nem recebe a chave do
+banco. Criar e apagar massa própria em produção é a fase 2 (issue #15).
 
 ## Como mover um cenário entre as rodadas
 
@@ -128,76 +135,64 @@ qualquer navegador.
 Uma observação que vale mais que qualquer relatório: **a mensagem quase
 sempre está no log do passo que ficou vermelho**, em texto claro.
 
-## E-mail com o resumo (issues #69, #70 e #75)
+## Relatório: issues automáticas e UM e-mail (issue #157)
 
-Depois que a rodada completa termina (Smoke + Sistema completo, passando ou
-falhando), o job `notificar_por_email` manda um e-mail para
-`stefcadu@gmail.com` com o resumo completo de cada rodada — quantos cenários
-passaram/falharam, quanto tempo levou e, se algum cenário falhou, uma
-barrinha verde/vermelha e o nome de cada cenário que quebrou, tudo já **no
-corpo do e-mail**, sem precisar clicar em nada. Usa o
-[Resend](https://resend.com) (mesmo serviço já usado para recuperação de
-senha, ver `src/pages/api/send-password-recovery.ts`), lendo a chave do
-secret `RESEND_API_KEY` do GitHub — sem esse secret configurado, o job só
-avisa no log e não quebra o CI por causa disso (e-mail é notificação, não
-teste). Script: `scripts/enviar-relatorio-email.js`.
+O job `relatorio` roda no fim de cada ciclo e faz três coisas
+(scripts em `scripts/ci/` e `scripts/enviar-relatorio-email.js`):
 
-Desde 03/set/2026 (issue #70), o mesmo script também monta uma **página de
-resumo própria** (o mesmo conteúdo do e-mail, só que como página — HTML e
-CSS puro, sem o bundle do Cucumber, então abre sempre) e sobe ela pro bucket
-`uploads` do Supabase Storage (o mesmo já usado pelos anexos do sistema), em
-`ci-reports/<run_id>/resumo.html`.
+1. **Evidências** (`preparar-relatorio.js`): a foto do último passo de TODO
+   cenário (JPEG para quem passou, PNG para quem falhou) e o vídeo de quem
+   falhou são publicados no Storage do Supabase de DEV, em
+   `ci-reports/<run_id>/evidencias/`.
+2. **Issue por falha** (`abrir-issues-de-falha.js`): cada cenário que falhou
+   vira uma issue com o rótulo `ci-falha`, com passo a passo (✅/❌ por
+   passo), erro, **massa usada** (o que o cenário criou, anexado pelo
+   `hooks.ts`; senhas e tokens mascarados), pré-requisitos de massa (os
+   passos "Dado"), foto, vídeo e o comando para rodar só aquele cenário.
+   - Se já existe issue **aberta** do mesmo cenário, não abre outra e não
+     comenta (comentário gera e-mail do GitHub): só atualiza a linha
+     "Última falha" da issue.
+   - No máximo 5 issues novas por rodada; o resto vai junto numa issue só
+     (muita falha junta quase sempre é uma causa única).
+   - Para a issue já entrar no kanban, é preciso um secret `PROJECT_TOKEN`
+     (token pessoal do GitHub com permissão de Project). Sem ele, a issue é
+     aberta mesmo assim e só falta pôr no quadro.
+3. **E-mail** (via Resend, secret `RESEND_API_KEY`), assunto no formato:
+   `✅ Projeto D'Uvo Enterprise - DEV - PASSOU` /
+   `❌ Projeto D'Uvo Enterprise - PROD - FALHOU` (`main` = PROD, resto = DEV).
+   O corpo traz: números da rodada (cenários, passaram, falharam, instáveis,
+   % de sucesso, tempo do CI), cada rodada com barra colorida, as falhas com
+   o link da issue e do kanban, gráfico do tempo e da taxa de sucesso das
+   **últimas 5 rodadas**, os 10 cenários mais lentos e os que mais
+   pioraram/melhoraram em relação à rodada anterior, a lista de commits do
+   pacote e o link da página com **todos os cenários e suas evidências**
+   (`https://duvoenterprise.com.br/api/ci-reports/<run_id>`).
 
-⚠️ Corrigido em 03/set/2026, ainda no mesmo dia (issue #75): o Supabase
-Storage **sempre** serve arquivo `.html` como `Content-Type: text/plain`
-(decisão deles, proteção contra phishing hospedado no domínio do Storage) —
-o navegador mostrava o código-fonte em vez de abrir a página, não importa o
-Content-Type mandado no upload. E o link direto do Supabase, por vir de um
-secret do GitHub, aparecia mascarado como `***` no resumo do Actions.
-Correção: o e-mail e o resumo do Actions (`$GITHUB_STEP_SUMMARY`) agora
-linkam pra `https://duvoenterprise.com.br/api/ci-reports/<run_id>` — uma
-rota do próprio site (`src/pages/api/ci-reports/[runId].ts`) que busca o
-HTML no Storage e devolve de novo com o `Content-Type` certo. Link fixo,
-fácil de repassar, e não depende de nenhum secret aparecer em texto.
+**Histórico das 5 últimas rodadas:** um arquivo por ambiente no Storage
+(`ci-reports/historico/dev.json` e `prod.json`). Ao guardar a 6ª rodada, a
+mais antiga sai — e as evidências dela são apagadas junto. Além disso, a
+foto de quem **passou** só fica guardada na rodada mais recente (a cada rodada
+nova, as fotos de "passou" das anteriores são apagadas; as de **falha** ficam
+enquanto a rodada estiver entre as 5). Motivo: o Storage do DEV é de 1 GB e
+uma rodada completa tem ~250 fotos. Por isso, na página de uma rodada antiga,
+as fotos de quem passou aparecem quebradas — é esperado.
 
-Pra esse upload funcionar, o step precisa dos mesmos secrets
-`NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` da tabela acima
-(apontando pro projeto de DEV, igual aos outros dois jobs). Se faltar algum
-dos dois, o script só avisa no log e o e-mail sai sem o link — não quebra o
-envio (mas o resumo completo continua no corpo do e-mail de qualquer jeito).
+**Sem bombardeio de e-mail (07/dez/2026):**
+- só a última rodada de uma sequência de pushes manda e-mail e abre issue;
+  pull request e rodada cancelada não mandam;
+- **DEV só manda e-mail quando FALHA ou quando VOLTA a passar** depois de uma
+  falha. "Passou" depois de "passou" fica só no histórico. **PROD manda sempre.**
+  Rodada manual (Run workflow) também manda sempre;
+- a Vercel não comenta mais nos PRs/commits (`"github": {"silent": true}` no
+  `vercel.json`) — cada comentário dela virava e-mail do GitHub;
+- o que depende da conta do Cadu, não do projeto: o e-mail "Run failed" /
+  "PR run failed" do próprio GitHub (github.com/settings/notifications →
+  *System* → *Actions* → desmarcar *Email*) e os e-mails das issues abertas
+  pelo CI (no repositório, botão *Watch* → *Participating and @mentions*).
 
-Essas páginas de resumo não são apagadas automaticamente (diferente do
-artefato do GitHub Actions, que expira em 14 dias) — combinado com o Cadu
-que isso não é problema por enquanto; se o bucket crescer demais no futuro,
-dá pra revisitar.
-
-⚠️ **Corrigido em 04/set/2026 (issue #75, parte 2):** o link `/api/ci-reports/
-<run_id>` abria uma tela preta em produção ("Não consegui buscar o relatório
-agora"). Causa: o GitHub Actions sempe sobe o `resumo.html` pro Supabase de
-**desenvolvimento** (`secrets.NEXT_PUBLIC_SUPABASE_URL` no workflow), mas em
-produção (Vercel) a variável `NEXT_PUBLIC_SUPABASE_URL` aponta pro Supabase
-de **produção** — são dois projetos diferentes, então a rota procurava o
-arquivo no banco errado. Correção: a rota agora usa uma variável própria,
-`CI_REPORTS_SUPABASE_URL`, que precisa apontar sempre pro Supabase de
-desenvolvimento.
-
-**Passo pendente do Cadu:** adicionar na Vercel (Project Settings → Environment
-Variables) a variável `CI_REPORTS_SUPABASE_URL` com o valor
-`https://yrknfweilbuwrhzzwnrr.supabase.co` (o mesmo projeto de DEV, é só o
-endereço do projeto — não é segredo, não precisa de chave nenhuma), marcada
-para todos os ambientes (Production/Preview/Development). Sem isso, a rota
-continua caindo no `NEXT_PUBLIC_SUPABASE_URL` de produção (o mesmo bug de
-antes).
-
-⚠️ **Ainda em aberto (issue #75, parte 1):** o corpo do e-mail às vezes vem
-sem os números de cada rodada ("Sem relatório JSON disponível"), mesmo com a
-rodada tendo passado. O log confirma que `smoke-report.json`/
-`sistema-completo-report.json` existem no caminho certo, mas o conteúdo não
-é um JSON válido (`Unexpected end of JSON input`) — indício de arquivo vazio
-ou cortado no meio. Causa raiz ainda não encontrada; `contarCenarios()` em
-`scripts/enviar-relatorio-email.js` agora loga o tamanho (e o conteúdo, se
-for pequeno) do arquivo antes de tentar ler, para a próxima execução real do
-CI revelar o que está acontecendo.
+Histórico deste e-mail: #69 (primeiro e-mail), #70 e #75 (página servida
+pelo próprio site, porque o Storage entrega `.html` como texto; a rota usa a
+variável `CI_REPORTS_SUPABASE_URL` da Vercel, que aponta para o Supabase de DEV).
 
 ## Problemas comuns
 

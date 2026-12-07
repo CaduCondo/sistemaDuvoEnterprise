@@ -1,30 +1,31 @@
 name: Smoke Test
 
-# Duas rodadas, uma atras da outra:
+# O CI do projeto -- reorganizado em 07/dez/2026 (issue #157). Ver
+# e2e/SMOKE.md e docs/GITHUB_ACTIONS_TESTES.md para a explicação completa.
 #
-#   1. "smoke" — a rapida (poucos minutos). Roda SEMPRE, primeiro. E ela que
-#      diz "pode seguir" ou "parou de pe". So os cenarios marcados @smoke:
-#      os poucos caminhos que, se quebrarem, param o sistema.
+#   1. "smoke" (1a rodada, máx. 5 min de teste) -- o caminho que NÃO pode
+#      quebrar: entrar, cadastrar imóvel/inquilino, criar locação, receber
+#      aluguel e caução, rescindir. É o "portão" do pacote.
 #
-#   2. "sistema_completo" — roda DEPOIS da "smoke", mas roda SEMPRE, mesmo
-#      que a smoke tenha ficado vermelha (`needs: smoke` + `if: always()`,
-#      decisao do Cadu em 07/set/2026). Roda todo o resto: todos os cenarios
-#      marcados @sistemaCompleto, ou seja, TODAS as regras de negocio que a
-#      rodada 1 nao cobriu, sem repetir nenhum cenario da rodada 1.
+#   2. "sistema_completo" (2a rodada) -- SÓ roda se o smoke passar.
+#      Começa pelo SANITY: os cenários das telas mexidas neste pacote
+#      (scripts/ci/telas-afetadas.js). Se o sanity passar, roda o restante
+#      das regras de negócio (@sistemaCompleto), sem repetir cenário.
 #
-#      Por que roda sempre: antes, uma smoke vermelha impedia a rodada
-#      completa de comecar -- justamente no push que quebrou algo, ficavamos
-#      cegos sobre o resto do sistema. O objetivo e sempre terminar com UM
-#      relatorio com TODOS os bugs encontrados, nao parar no primeiro erro.
+#      Por que a 2a rodada NÃO roda quando o smoke falha (muda a decisão de
+#      07/set/2026, a pedido do Cadu de "fazer como os melhores QAs"): o smoke
+#      é o "teste de verificação do pacote" (Build Verification Test). Se ele
+#      falha, o pacote é REJEITADO ali -- não evolui, não sobe. Rodar mais
+#      40 min de testes num pacote que já se sabe quebrado só gasta tempo e
+#      gera dezenas de falhas em cascata (todas pela mesma causa), que
+#      escondem o problema real. A falha do smoke já vira issue e e-mail.
 #
-# Por que existe a divisao:
-#   O workflow "E2E Tests" (suite antiga) rodava tudo junto a cada push,
-#   levava ~60 minutos e falhava sempre. Um teste que falha sempre nao avisa
-#   nada — vira ruido, e todo mundo aprende a ignorar. Dividir em duas
-#   rodadas da o melhor dos dois mundos: resposta rapida e confiavel logo no
-#   primeiro sinal, e cobertura completa das regras de negocio na sequencia.
+#   3. "producao" -- só no push da main: espera a Vercel publicar e confere o
+#      site de PRODUÇÃO (só leitura, sem acesso ao banco). Ver e2e/producao/.
 #
-# Ver e2e/SMOKE.md para a explicacao completa das duas tags.
+#   4. "relatorio" -- UM e-mail por sequência de pushes, com KPIs, histórico
+#      das 5 últimas rodadas, commits do pacote e issues abertas. Cada cenário
+#      que falhou vira issue (sem duplicar).
 
 on:
   push:
@@ -33,12 +34,9 @@ on:
     branches: [ main, develop ]
   workflow_dispatch:
 
-# UMA rodada por vez no banco de DEV (27/nov/2026). Antes cada branch/PR tinha o seu
-# grupo e duas rodadas (o PR e o push da main, abertos com 11 s de diferenca) usaram o
-# MESMO banco ao mesmo tempo: os cenarios de periodo isolado (ex.: dezembro/2030) viram
-# os recebimentos um do outro e 'Taxa Adm' mostrou R$ 500 em vez de R$ 125 -- falha que
-# nao era do sistema. Agora as rodadas entram numa fila unica; sem cancelar a que esta
-# rodando (o GitHub guarda so a mais nova que estiver esperando).
+# UMA rodada por vez no banco de DEV (27/nov/2026): duas rodadas ao mesmo tempo
+# viam os dados uma da outra e falhavam por isso. Sem cancelar a que está
+# rodando (o GitHub guarda só a mais nova que estiver esperando).
 concurrency:
   group: smoke-banco-dev
   cancel-in-progress: false
@@ -53,17 +51,14 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Consulta de crédito (#154): nos testes o fornecedor é SEMPRE o simulado.
+      CREDIT_CHECK_PROVIDER: simulado
 
     steps:
       - name: Baixar o codigo
         uses: actions/checkout@v4
 
-      # Node 22, e nao 20: o Cucumber 13 (o programa que roda os cenarios
-      # BDD) so funciona em Node 22, 24 ou 26+. Com Node 20 ele nem comeca:
-      # "Cucumber can only run on Node.js versions 22 || 24 || >=26".
-      # Foi assim que a primeira execucao deste workflow falhou — em 1m49s,
-      # com a mensagem exata na tela. Antes, o mesmo erro ficava escondido
-      # atras de 60 minutos de testes.
+      # Node 22: o Cucumber 13 não roda em Node 20.
       - name: Preparar o Node
         uses: actions/setup-node@v4
         with:
@@ -73,40 +68,28 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      # Testes unitarios (contas puras, sem navegador nem banco): rodam em
-      # segundos e vao ANTES de tudo, para uma conta quebrada parar a rodada
-      # logo no comeco (issue #129).
+      # Contas puras, em segundos -- uma conta quebrada para tudo logo no começo (#129).
       - name: Rodar os testes unitarios
         run: npm test
 
       - name: Instalar o navegador de teste
         run: npx playwright install --with-deps chromium
 
-      # Compila a aplicacao de verdade, como em producao. Os testes rodam
-      # em cima deste build, e nao em modo de desenvolvimento — ver o
-      # comentario em scripts/smoke.js.
-      # ⚠️ 29/set/2026: o `tsc` do projeto exclui a pasta e2e, ou seja NUNCA
-      # conferiu os arquivos de teste. Foi assim que um import faltando em
-      # locations.steps.ts derrubou a rodada #77 inteira em 2 minutos, com
-      # zero cenarios executados. Esta checagem custa segundos e impede que
-      # uma rodada inteira seja desperdicada por erro de digitacao no teste.
+      # O tsc do projeto exclui a pasta e2e; sem esta conferência, um import
+      # errado num arquivo de teste derruba a rodada inteira com zero cenários.
       - name: Conferir os arquivos de teste
         run: npm run check:e2e
 
       - name: Compilar a aplicacao
         run: npm run build
 
-      # `npm run test:smoke` (scripts/smoke.js) sobe a aplicacao compilada,
-      # espera ela responder, roda os cenarios marcados com @smoke em
-      # paralelo e derruba a aplicacao no fim.
+      # Limite de 5 minutos (pedido do Cadu, #157): o smoke é a resposta rápida.
+      # Se passar disso, é sinal de que algo ficou lento demais -- falha e avisa.
       - name: Rodar o smoke test (BDD)
+        timeout-minutes: 5
         run: npm run test:smoke
 
-      # Guarda sempre (passando ou falhando) -- ate 02/set/2026 so guardava
-      # quando falhava, e ninguem conseguia ver o relatorio completo de um
-      # push que passou (issue #68). Os arquivos HTML/JSON ja sao gerados
-      # sempre pelo Cucumber (ver e2e/cucumber.smoke.config.cjs); so faltava
-      # nao descartar no upload.
+      # Relatório completo (com fotos e vídeos) para quem quiser o detalhe.
       - name: Guardar o relatorio
         uses: actions/upload-artifact@v4
         if: always()
@@ -119,27 +102,118 @@ jobs:
             e2e/reports/videos/
           retention-days: 14
 
+      # Só o JSON (leve) para o job de relatório -- não precisa baixar fotos e vídeos de novo.
+      - name: Guardar o JSON para o relatorio
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: json-smoke
+          path: e2e/reports/smoke-report.json
+          if-no-files-found: ignore
+          retention-days: 3
+
   sistema_completo:
-    name: Sistema completo (2a rodada)
+    name: Sanity + Sistema completo (2a rodada)
     needs: smoke
-    # Roda mesmo com a smoke vermelha -- ver explicacao no topo do arquivo.
-    # "needs" aqui so serve para a ORDEM (nao rodar as duas ao mesmo tempo,
-    # que brigariam pelos mesmos dados de teste), nao para condicionar.
-    if: always()
+    # Só roda se o smoke passou -- ver explicação no topo do arquivo.
+    if: needs.smoke.result == 'success'
     runs-on: ubuntu-latest
-    # ⚠️ Subido de 30 para 45 em 07/set/2026 (issue #66). Nas rodadas de
-    # 06 e 07/set o job foi cancelado no limite de 30min TRES vezes seguidas,
-    # sempre sem relatório nenhum -- ficávamos cegos sobre o que falhou.
-    # A rodada roda mesmo assim (o artefato traz ~70 screenshots de falha),
-    # só não CABIA no tempo. Com o passo caindo de 60s para 20s (ver
-    # e2e/step-definitions/hooks.ts) ela deve terminar bem antes disso; os
-    # 45min são a folga para o relatório finalmente ser gerado.
-    timeout-minutes: 60
+    timeout-minutes: 75
 
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CREDIT_CHECK_PROVIDER: simulado
+
+    steps:
+      # fetch-depth 0: precisa do histórico para saber quais arquivos o pacote mexeu.
+      - name: Baixar o codigo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Preparar o Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Sanity: quais telas este pacote mexeu? (push: desde o último push da
+      # branch; pull request: desde a base do PR). Sem como saber, não há sanity
+      # e a rodada inteira roda normalmente.
+      - name: Descobrir as telas mexidas (sanity)
+        id: telas
+        env:
+          ANTES: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$ANTES" ] && [ "$ANTES" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$ANTES" 2>/dev/null; then
+            git diff --name-only "$ANTES" HEAD | node scripts/ci/telas-afetadas.js
+          else
+            echo "Sem commit de referência -- sem sanity." 
+            echo "" | node scripts/ci/telas-afetadas.js
+          fi
+
+      - name: Instalar o navegador de teste
+        run: npx playwright install --with-deps chromium
+
+      - name: Compilar a aplicacao
+        run: npm run build
+
+      # Se o sanity falhar, o restante NÃO roda (mesma regra do smoke: o
+      # caminho do que mudou quebrou, o pacote já está barrado).
+      - name: Rodar o sanity (telas mexidas)
+        if: steps.telas.outputs.sanity != ''
+        env:
+          CUCUMBER_TAGS: ${{ steps.telas.outputs.sanity }}
+          RELATORIO_NOME: sanity
+        run: npm run test:completo
+
+      - name: Rodar o restante do sistema completo (BDD)
+        env:
+          CUCUMBER_TAGS: ${{ steps.telas.outputs.restante }}
+          RELATORIO_NOME: sistema-completo
+        run: npm run test:completo
+
+      - name: Guardar o relatorio
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sistema-completo-report
+          path: |
+            e2e/reports/sanity-report.html
+            e2e/reports/sanity-report.json
+            e2e/reports/sistema-completo-report.html
+            e2e/reports/sistema-completo-report.json
+            e2e/reports/screenshots/
+            e2e/reports/videos/
+          retention-days: 14
+
+      - name: Guardar o JSON para o relatorio
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: json-completo
+          path: |
+            e2e/reports/sanity-report.json
+            e2e/reports/sistema-completo-report.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # Verificação de PRODUÇÃO -- só quando a main recebe push (o que a Vercel
+  # publica em duvoenterprise.com.br). SÓ LEITURA: este job não recebe chave
+  # nenhuma do banco. Ver e2e/producao/producao.feature.
+  producao:
+    name: Producao (pos-deploy)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      deployments: read
 
     steps:
       - name: Baixar o codigo
@@ -157,54 +231,70 @@ jobs:
       - name: Instalar o navegador de teste
         run: npx playwright install --with-deps chromium
 
-      - name: Compilar a aplicacao
-        run: npm run build
+      # A Vercel avisa o GitHub quando termina de publicar (deployment
+      # "Production" com status "success" para este commit). Espera até 15 min;
+      # se não vier, testa o que estiver no ar e avisa no log.
+      - name: Esperar a Vercel publicar este commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 30); do
+            estado=$(gh api "repos/$REPO/deployments?sha=$SHA&per_page=20" --jq '.[] | select((.environment|ascii_downcase)=="production") | .statuses_url' 2>/dev/null \
+              | head -1 | xargs -r -I{} gh api {} --jq '.[0].state' 2>/dev/null || true)
+            echo "Tentativa $i: publicação em produção = ${estado:-ainda não começou}"
+            if [ "$estado" = "success" ]; then exit 0; fi
+            if [ "$estado" = "failure" ] || [ "$estado" = "error" ]; then echo "::error::A Vercel falhou ao publicar este commit."; exit 1; fi
+            sleep 30
+          done
+          echo "::warning::Não vi a publicação terminar em 15 min -- testando o que está no ar."
 
-      # `npm run test:completo` e o mesmo scripts/smoke.js do smoke, so que
-      # aponta para e2e/cucumber.sistemaCompleto.config.cjs (--suite=
-      # sistemaCompleto): sobe a aplicacao compilada, roda todos os
-      # cenarios marcados com @sistemaCompleto e derruba a aplicacao no fim.
-      - name: Rodar o sistema completo (BDD)
-        run: npm run test:completo
+      - name: Verificar producao (so leitura)
+        env:
+          PROD_BASE_URL: https://duvoenterprise.com.br
+        run: npx cucumber-js --config e2e/cucumber.producao.config.cjs
 
-      # Mesma logica do job "smoke" acima: guarda sempre, nao so quando falha
-      # (issue #68).
       - name: Guardar o relatorio
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sistema-completo-report
+          name: producao-report
           path: |
-            e2e/reports/sistema-completo-report.html
-            e2e/reports/sistema-completo-report.json
+            e2e/reports/producao-report.html
+            e2e/reports/producao-report.json
             e2e/reports/screenshots/
-            e2e/reports/videos/
           retention-days: 14
 
-  # Manda um e-mail com o resumo assim que a rodada completa termina --
-  # passando ou falhando, e mesmo se o smoke falhar e o sistema_completo
-  # nem chegar a rodar (por isso "needs" nos dois mas "if: always()").
-  # Pedido do Cadu em 02/set/2026, issue #69.
-  notificar_por_email:
-    name: Enviar relatorio por e-mail
-    needs: [smoke, sistema_completo]
+      - name: Guardar o JSON para o relatorio
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: json-producao
+          path: e2e/reports/producao-report.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # Relatório: issues das falhas + UM e-mail. Roda sempre que o ciclo termina.
+  relatorio:
+    name: Relatorio (issues + e-mail)
+    needs: [smoke, sistema_completo, producao]
     if: always()
     runs-on: ubuntu-latest
-    # Para consultar, na decisao abaixo, se existe rodada mais nova esperando.
     permissions:
       actions: read
       contents: read
+      issues: write
 
     steps:
       - name: Baixar o codigo
         uses: actions/checkout@v4
 
-      # UM e-mail por ciclo (pedido do Cadu, 3/dez/2026): varios pushes seguidos geravam um
-      # e-mail para cada rodada. Agora so a ULTIMA rodada do ciclo avisa:
-      #  - rodada de pull request nao avisa (o push do mesmo codigo ja avisa);
-      #  - rodada cancelada nao avisa;
-      #  - se existe rodada MAIS NOVA da mesma branch esperando ou rodando, esta nao avisa --
-      #    quem avisa e a mais nova, que ja testa tudo o que esta aqui.
+      # UM e-mail por ciclo (pedidos do Cadu de 3/dez e 7/dez/2026):
+      #  - pull request não avisa (o push do mesmo código já avisa);
+      #  - rodada cancelada não avisa;
+      #  - se existe rodada MAIS NOVA da mesma branch esperando ou rodando, esta
+      #    não avisa nem abre issue -- a mais nova já testa tudo o que está aqui.
       - name: Decidir se este e o fim do ciclo
         id: ciclo
         env:
@@ -224,41 +314,63 @@ jobs:
             if [ "${mais_novas:-0}" -gt 0 ]; then enviar=nao; motivo="existe rodada mais nova da branch $BRANCH"; fi
           fi
           echo "enviar=$enviar" >> "$GITHUB_OUTPUT"
-          echo "Enviar e-mail: $enviar ${motivo:-(fim do ciclo)}"
+          echo "Relatório/e-mail: $enviar ${motivo:-(fim do ciclo)}"
 
-      # continue-on-error: os artefatos so existem se o job correspondente
-      # rodou (ver "if: always()" acima -- sistema_completo pode nao ter
-      # rodado se o smoke falhou).
-      - name: Baixar o relatorio do smoke
+      - name: Baixar os resultados
+        if: steps.ciclo.outputs.enviar == 'sim'
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: smoke-report
-          path: relatorios/smoke
+          pattern: json-*
+          path: relatorios-brutos
 
-      - name: Baixar o relatorio do sistema completo
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: sistema-completo-report
-          path: relatorios/completo
+      # Põe cada JSON onde o scripts/ci/preparar-relatorio.js procura.
+      - name: Organizar os resultados
+        if: steps.ciclo.outputs.enviar == 'sim'
+        run: |
+          mkdir -p relatorios/smoke relatorios/completo relatorios/producao
+          cp relatorios-brutos/json-smoke/*.json relatorios/smoke/ 2>/dev/null || true
+          cp relatorios-brutos/json-completo/*.json relatorios/completo/ 2>/dev/null || true
+          cp relatorios-brutos/json-producao/*.json relatorios/producao/ 2>/dev/null || true
+          ls -la relatorios/*
 
       - name: Preparar o Node
+        if: steps.ciclo.outputs.enviar == 'sim'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      # NEXT_PUBLIC_SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY: pra subir a
-      # pagina de resumo pro bucket "uploads" e o e-mail trazer um link
-      # direto que abre no navegador, sem baixar .zip (issue #70). Sem
-      # esses dois, o script so pula essa parte e o e-mail sai sem o link
-      # -- nao quebra o envio.
-      - name: Montar o resumo e enviar o e-mail
+      - name: Publicar as evidencias
+        if: steps.ciclo.outputs.enviar == 'sim'
+        env:
+          RESULTADO_SMOKE: ${{ needs.smoke.result }}
+          RESULTADO_COMPLETO: ${{ needs.sistema_completo.result }}
+          RESULTADO_PRODUCAO: ${{ needs.producao.result }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/ci/preparar-relatorio.js
+
+      # PROJECT_TOKEN (opcional): token pessoal com acesso ao Project, para a
+      # issue já entrar no kanban. Sem ele, a issue é aberta mesmo assim.
+      - name: Abrir issues das falhas
+        if: steps.ciclo.outputs.enviar == 'sim'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          AMBIENTE: ${{ (github.head_ref || github.ref_name) == 'main' && 'PROD' || 'DEV' }}
+        run: node scripts/ci/abrir-issues-de-falha.js
+
+      - name: Montar o relatorio e enviar o e-mail
         if: steps.ciclo.outputs.enviar == 'sim'
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
           RESULTADO_SMOKE: ${{ needs.smoke.result }}
           RESULTADO_COMPLETO: ${{ needs.sistema_completo.result }}
+          RESULTADO_PRODUCAO: ${{ needs.producao.result }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
           RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

@@ -136,10 +136,16 @@ After(async function (this: CustomWorld, { result, pickle }) {
   // momento da quebra.
   if (this.page && !this.page.isClosed()) {
     try {
-      const foto = await this.page.screenshot({ fullPage: true });
+      // Quem passou vira JPEG (qualidade 45), quem falhou continua PNG
+      // (nitidez para investigar). Motivo (issue #157): agora a foto de TODO
+      // cenário é publicada no relatório do e-mail, e em PNG a rodada
+      // completa passava de 400 MB.
+      const foto = falhou
+        ? await this.page.screenshot({ fullPage: true })
+        : await this.page.screenshot({ fullPage: true, type: 'jpeg', quality: 45 });
       fs.mkdirSync(PASTA_DE_FOTOS, { recursive: true });
-      fs.writeFileSync(`${PASTA_DE_FOTOS}/${falhou ? 'FALHOU-' : ''}${nome}.png`, foto);
-      this.attach(foto, 'image/png');
+      fs.writeFileSync(`${PASTA_DE_FOTOS}/${falhou ? 'FALHOU-' : ''}${nome}.${falhou ? 'png' : 'jpg'}`, foto);
+      this.attach(foto, falhou ? 'image/png' : 'image/jpeg');
       this.attach(
         falhou
           ? `📷 Tela no momento da falha do cenário "${pickle?.name}".`
@@ -149,6 +155,27 @@ After(async function (this: CustomWorld, { result, pickle }) {
     } catch {
       // Uma foto que não saiu nunca pode derrubar um cenário que passou.
       this.attach('⚠️ Não consegui tirar a foto final desta tela.', 'text/plain');
+    }
+  }
+
+  // ── 1b. A MASSA usada (issue #157) ──────────────────────────────────────
+  // Só em cenário que falhou: os dados que o próprio cenário criou/usou
+  // (this.testData -- inquilino, imóvel, locação, perfil do usuário...). O
+  // script que abre a issue automática (scripts/ci/abrir-issues-de-falha.js)
+  // procura este texto pelo prefixo "🧪 Massa" e copia para a issue, para
+  // quem for corrigir conseguir reproduzir. Campos com cara de segredo
+  // (token, senha, chave) saem mascarados -- a issue é pública.
+  if (falhou) {
+    try {
+      const segredo = /token|senha|password|secret|chave|key|jwt|cookie/i;
+      const massa = JSON.stringify(
+        { ...this.testData, cenario: pickle?.name },
+        (k, v) => (k && segredo.test(k) ? '***' : v),
+        2
+      );
+      this.attach(`🧪 Massa usada no cenário:\n${(massa || '{}').slice(0, 6000)}`, 'text/plain');
+    } catch {
+      this.attach('🧪 Massa usada no cenário: (não consegui ler os dados do cenário)', 'text/plain');
     }
   }
 

@@ -18,6 +18,15 @@ const path = require('path');
 process.env.TS_NODE_PROJECT = path.join(__dirname, 'tsconfig.json');
 process.env.TS_NODE_TRANSPILE_ONLY = 'true';
 
+// Sanity (issue #157): o CI roda a 2a rodada em DOIS pedacos -- primeiro so os
+// cenarios das telas mexidas no pacote (o "sanity"), depois o resto. Quem
+// escolhe o pedaco e o workflow, por estas duas variaveis:
+//   CUCUMBER_TAGS  -> filtro de tags (padrao: '@sistemaCompleto', tudo)
+//   RELATORIO_NOME -> nome dos arquivos do relatorio (padrao: 'sistema-completo')
+// Rodando na mao (npm run test:completo) nada muda: sem as variaveis, roda tudo.
+const TAGS = process.env.CUCUMBER_TAGS || '@sistemaCompleto';
+const RELATORIO = process.env.RELATORIO_NOME || 'sistema-completo';
+
 module.exports = {
   default: {
     requireModule: ['ts-node/register'],
@@ -26,7 +35,7 @@ module.exports = {
 
     // Todos os cenários marcados com @sistemaCompleto — por construção,
     // "tudo que o @smoke não cobriu" (ver e2e/SMOKE.md).
-    tags: '@sistemaCompleto',
+    tags: TAGS,
 
     // ⚠️ NOVO (09/out/2026) -- mesma auditoria de confiabilidade do
     // cucumber.smoke.config.cjs (ver comentário completo lá): runs de CI
@@ -43,11 +52,11 @@ module.exports = {
 
     format: [
       'progress-bar',
-      'html:e2e/reports/sistema-completo-report.html',
-      'json:e2e/reports/sistema-completo-report.json',
+      `html:e2e/reports/${RELATORIO}-report.html`,
+      `json:e2e/reports/${RELATORIO}-report.json`,
       // Diagnóstico novo -- ver comentário completo em
       // cucumber.smoke.config.cjs.
-      'message:e2e/reports/sistema-completo-messages.ndjson',
+      `message:e2e/reports/${RELATORIO}-messages.ndjson`,
     ],
     formatOptions: {
       snippetInterface: 'async-await',

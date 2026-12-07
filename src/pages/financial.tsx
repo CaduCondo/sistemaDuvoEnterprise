@@ -83,6 +83,9 @@ import { formatCurrency } from "@/lib/masks";
 import { locaisVisiveis, podeVerLocal } from "@/lib/permissoesLocal";
 import { CelulaPixEmEdicao, aplicarPixNaLinha, chaveDaLinha, deveSalvarPix, linhaEstaEmEdicao, pixDaEntrada } from "@/lib/edicaoPix";
 import { tituloDoPeriodo } from "@/lib/mesesFinanceiro";
+import { calcularTaxas } from "@/lib/historicoTaxas";
+import { HistoricoTaxaDialog } from "@/components/financial/HistoricoTaxaDialog";
+import { podeVerHistoricoTaxas } from "@/services/feeHistoryService";
 import { HelpDialog } from "@/components/HelpDialog";
 
 type SortField = "parc" | "local" | "complement" | "tenant" | "period" | "status" | "dueDate" | "paymentDate" | "expectedAmount" | "paidAmount";
@@ -497,6 +500,19 @@ export default function Financial() {
   const [mounted, setMounted] = useState(false);
   const [locationsMap, setLocationsMap] = useState<Map<string, string>>(new Map());
   const [helpOpen, setHelpOpen] = useState(false);
+  // Histórico anual de pagamento das taxas (#156): qual card foi clicado.
+  const [historicoTaxa, setHistoricoTaxa] = useState<"admin" | "management" | null>(null);
+  // Só pessoas liberadas (Débora e Cadu -- pedido de 07/dez/2026) abrem o
+  // histórico; para os outros o card não é clicável. Quem decide é o servidor.
+  const [podeVerHistorico, setPodeVerHistorico] = useState(false);
+  useEffect(() => {
+    if (!user?.id) return;
+    let ativo = true;
+    podeVerHistoricoTaxas().then((ok) => ativo && setPodeVerHistorico(ok));
+    return () => {
+      ativo = false;
+    };
+  }, [user?.id]);
   
   // Novo estado para armazenar as despesas com location_id
   const [locationExpensesData, setLocationExpensesData] = useState<Array<{amount: number, location_id: string}>>([]);
@@ -1813,31 +1829,22 @@ export default function Financial() {
       .filter((p) => p.status === "paid" || p.status === "partial" || p.status === "renegotiated")
       .reduce((sum, p) => sum + (p.paidAmount || 0), 0);
     
-    const feePercentage = config?.admin_fee_percentage ?? 5;
-    const feeRate = feePercentage / 100;
-    
-    // ✅ CORREÇÃO: Excluir valores negativos do cálculo de Taxa Adm
-    const adminFee = paymentsToCalculate
-      .filter((p) => (p.status === "paid" || p.status === "partial" || p.status === "renegotiated") && (p.paidAmount || 0) > 0)
-      .reduce((sum, p) => {
-        const property = p.property;
-        const isExempt = property && exemptLocationIds.includes(property.locationId);
-        const fee = isExempt ? 0 : ((p.paidAmount || 0) * feeRate);
-        return sum + fee;
-      }, 0);
-
-    const mgmtPercentage = config?.management_fee_percentage ?? 3;
-    const mgmtRate = mgmtPercentage / 100;
-    
-    // ✅ CORREÇÃO: Excluir valores negativos do cálculo de Taxa Ger
-    const managementFee = paymentsToCalculate
-      .filter((p) => (p.status === "paid" || p.status === "partial" || p.status === "renegotiated") && (p.paidAmount || 0) > 0)
-      .reduce((sum, p) => {
-        const property = p.property;
-        const isManagementFeeExempt = property && managementFeeExemptLocationIds.includes(property.locationId);
-        const fee = isManagementFeeExempt ? 0 : ((p.paidAmount || 0) * mgmtRate);
-        return sum + fee;
-      }, 0);
+    // Taxas Adm e Ger: a regra mora em src/lib/historicoTaxas.ts (#156), a
+    // mesma usada pelo histórico anual das taxas -- os dois nunca discordam.
+    const { taxaAdm: adminFee, taxaGer: managementFee } = calcularTaxas(
+      paymentsToCalculate.map((p: any) => ({
+        paidAmount: p.paidAmount || 0,
+        status: p.status,
+        paymentKind: p.paymentKind,
+        locationId: p.property?.locationId ?? null,
+      })),
+      {
+        percentualAdm: config?.admin_fee_percentage ?? 5,
+        percentualGer: config?.management_fee_percentage ?? 3,
+        locaisIsentosAdm: exemptLocationIds,
+        locaisIsentosGer: managementFeeExemptLocationIds,
+      }
+    );
 
     const netRevenue = totalReceived - adminFee - managementFee - totalLocationExpenses;
     
@@ -2021,8 +2028,14 @@ export default function Financial() {
                 </Card>
               ) : (
                 <>
-                  {/* Card 2: LARANJA - Taxa Adm (Admin e Broker) */}
-                  <Card className="border-l-4 border-l-orange-500 card">
+                  {/* Card 2: LARANJA - Taxa Adm (Admin e Broker) -- clique abre o histórico anual (#156) */}
+                  <Card
+                    data-testid="card-taxa-adm"
+                    data-historico-liberado={podeVerHistorico ? "sim" : "nao"}
+                    title={podeVerHistorico ? "Clique para ver o histórico anual de pagamento da taxa" : undefined}
+                    className={`border-l-4 border-l-orange-500 card ${podeVerHistorico ? "cursor-pointer hover:shadow-lg transition-shadow" : ""}`}
+                    onClick={podeVerHistorico ? () => setHistoricoTaxa("admin") : undefined}
+                  >
                     <CardContent className="pt-6">
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2 mb-2">
@@ -2041,8 +2054,14 @@ export default function Financial() {
                     </CardContent>
                   </Card>
 
-                  {/* Card 3: ROXA - Taxa Ger (Admin e Broker) */}
-                  <Card className="border-l-4 border-l-purple-500 card">
+                  {/* Card 3: ROXA - Taxa Ger (Admin e Broker) -- clique abre o histórico anual (#156) */}
+                  <Card
+                    data-testid="card-taxa-ger"
+                    data-historico-liberado={podeVerHistorico ? "sim" : "nao"}
+                    title={podeVerHistorico ? "Clique para ver o histórico anual de pagamento da taxa" : undefined}
+                    className={`border-l-4 border-l-purple-500 card ${podeVerHistorico ? "cursor-pointer hover:shadow-lg transition-shadow" : ""}`}
+                    onClick={podeVerHistorico ? () => setHistoricoTaxa("management") : undefined}
+                  >
                     <CardContent className="pt-6">
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2 mb-2">
@@ -2636,6 +2655,7 @@ export default function Financial() {
         </Tabs>
 
         <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} page="financial" />
+        <HistoricoTaxaDialog tipo={podeVerHistorico ? historicoTaxa : null} onClose={() => setHistoricoTaxa(null)} />
       </div>
     </Layout>
   );

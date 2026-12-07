@@ -8,6 +8,7 @@ import { Tenant } from "@/types";
 import { applyCpfMask, applyCnpjMask, applyPhoneMask, applyRgMask, applyCepMask, fetchAddressByCEP, applyMoneyMask, formatMoneyForDisplay, parseMoneyMaskToNumber } from "@/lib/masks";
 import { Pencil, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { CreditCheckSection } from "./CreditCheckSection";
 
 interface TenantFormDialogProps {
   open: boolean;
@@ -61,6 +62,17 @@ const INITIAL_FORM_STATE: FormState = {
   status: "active",
 };
 
+/** Classes fixas (o Tailwind precisa delas escritas por extenso). */
+const LINHA_DA_GRADE = [
+  "sm:row-start-1",
+  "sm:row-start-2",
+  "sm:row-start-3",
+  "sm:row-start-4",
+  "sm:row-start-5",
+  "sm:row-start-6",
+  "sm:row-start-7",
+];
+
 const PersonalDataSection = memo(function PersonalDataSection({
   formData,
   documentType,
@@ -78,6 +90,8 @@ const PersonalDataSection = memo(function PersonalDataSection({
   monthlyIncome,
   emailError,
   checkingEmail,
+  creditCheckSlot,
+  showCreditCheck,
 }: {
   formData: FormState;
   documentType: "cpf" | "cnpj";
@@ -95,198 +109,255 @@ const PersonalDataSection = memo(function PersonalDataSection({
   monthlyIncome?: string;
   emailError?: string;
   checkingEmail?: boolean;
+  /** Bloco "Consulta de Crédito" (issue #154), no topo, à direita do nome. */
+  creditCheckSlot?: React.ReactNode;
+  /** true quando o servidor liberou a consulta para este usuário. */
+  showCreditCheck?: boolean;
 }) {
+  const campoNome = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-name" className="text-sm font-medium">
+        {documentType === "cnpj" ? "Nome Fantasia *" : "Nome Completo *"}
+      </Label>
+      <Input
+        id="tenant-name"
+        value={formData.name}
+        onChange={(e) => onFieldChange("name", e.target.value)}
+        placeholder={documentType === "cnpj" ? "Nome Fantasia" : "Nome completo"}
+        required
+        disabled={!isEditing}
+        className="h-11 sm:h-10 text-sm mobile-input"
+      />
+    </div>
+  );
+  const campoDocumento = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-document" className="text-sm font-medium">CPF/CNPJ *</Label>
+      <div className="flex gap-2 mb-2">
+        <Button
+          id="tenant-doc-type-cpf"
+          type="button"
+          variant={documentType === "cpf" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setDocumentType("cpf")}
+          disabled={!isEditing}
+          className="flex-1"
+        >
+          CPF
+        </Button>
+        <Button
+          id="tenant-doc-type-cnpj"
+          type="button"
+          variant={documentType === "cnpj" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setDocumentType("cnpj")}
+          disabled={!isEditing}
+          className="flex-1"
+        >
+          CNPJ
+        </Button>
+      </div>
+      <Input
+        id="tenant-document"
+        value={documentType === "cpf" ? formData.cpf : formData.cnpj}
+        onChange={documentType === "cpf" ? handleCpfChange : handleCnpjChange}
+        placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"}
+        required
+        disabled={!isEditing}
+        maxLength={documentType === "cpf" ? 14 : 18}
+        className="h-11 sm:h-10 text-sm mobile-input"
+      />
+    </div>
+  );
+  const campoRg = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-rg" className="text-sm font-medium">
+        RG
+      </Label>
+      <Input
+        id="tenant-rg"
+        value={formData.rg}
+        onChange={handleRgChange}
+        placeholder="00.000.000-0"
+        disabled={!isEditing}
+        maxLength={12}
+        className="h-11 sm:h-10 text-sm mobile-input"
+      />
+    </div>
+  );
+  const campoTelefone = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-phone" className="text-sm font-medium">Telefone *</Label>
+      <Input
+        id="tenant-phone"
+        value={formData.phone}
+        onChange={onPhoneChange}
+        placeholder="(00) 00000-0000"
+        required
+        disabled={!isEditing}
+        className="h-11 sm:h-10 text-sm mobile-input"
+      />
+    </div>
+  );
+  const campoProfissao = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-occupation" className="text-sm font-medium">Profissão</Label>
+      <Input
+        id="tenant-occupation"
+        value={formData.occupation}
+        onChange={(e) => onFieldChange("occupation", e.target.value)}
+        placeholder="Ex: Engenheiro, Médico, etc."
+        disabled={!isEditing}
+        className="h-11 sm:h-10 text-sm mobile-input"
+      />
+    </div>
+  );
+  const campoStatus = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-status" className="text-sm font-medium">Status *</Label>
+      <Select
+        value={formData.status}
+        onValueChange={(value) => onStatusChange(value)}
+        disabled={!isEditing}
+      >
+        <SelectTrigger id="tenant-status" className="h-11 sm:h-10">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="active">Disponível</SelectItem>
+          <SelectItem value="rented">Locatário</SelectItem>
+          <SelectItem value="inactive">Inativo</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  const campoEmail = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-email" className="text-sm font-medium">E-mail *</Label>
+      <div className="relative">
+        <Input
+          id="tenant-email"
+          type="email"
+          value={formData.email}
+          onChange={(e) => onFieldChange("email", e.target.value)}
+          placeholder="email@exemplo.com"
+          required
+          disabled={!isEditing}
+          className={`h-11 sm:h-10 text-sm mobile-input ${emailError ? "border-red-500" : ""}`}
+        />
+        {checkingEmail && (
+          <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+        )}
+      </div>
+      {emailError && (
+        <p className="text-sm text-red-600 font-medium">{emailError}</p>
+      )}
+    </div>
+  );
+  const campoEstadoCivil = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-marital-status" className="text-sm font-medium">Estado Civil</Label>
+      <Select
+        value={formData.maritalStatus}
+        onValueChange={(value) => onFieldChange("maritalStatus", value)}
+        disabled={!isEditing}
+      >
+        <SelectTrigger id="tenant-marital-status" className="h-11 sm:h-10">
+          <SelectValue placeholder="Selecione..." />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="solteiro">Solteiro(a)</SelectItem>
+          <SelectItem value="casado">Casado(a)</SelectItem>
+          <SelectItem value="divorciado">Divorciado(a)</SelectItem>
+          <SelectItem value="viuvo">Viúvo(a)</SelectItem>
+          <SelectItem value="uniao_estavel">União Estável</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  const campoRenda = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-monthly-income" className="text-sm font-medium">Renda Mensal</Label>
+      <Input
+        id="tenant-monthly-income"
+        type="text"
+        value={formData.monthlyIncome}
+        onChange={(e) => {
+          const masked = applyMoneyMask(e.target.value);
+          onFieldChange("monthlyIncome", masked);
+        }}
+        placeholder="R$ 0,00"
+        disabled={!isEditing}
+        className="h-11 sm:h-10 text-sm mobile-input"
+      />
+    </div>
+  );
+  const campoSexo = (
+    <div className="space-y-2">
+      <Label htmlFor="tenant-gender" className="text-sm font-medium">Sexo (usado no contrato)</Label>
+      <Select
+        value={formData.gender}
+        onValueChange={(value) => onFieldChange("gender", value)}
+        disabled={!isEditing}
+      >
+        <SelectTrigger id="tenant-gender" className="h-11 sm:h-10">
+          <SelectValue placeholder="Selecione..." />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="M">Masculino</SelectItem>
+          <SelectItem value="F">Feminino</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  // Layout do Cadu (07/dez/2026, issue #154): duas colunas ALINHADAS linha a
+  // linha. Esquerda: Nome, CPF/CNPJ, RG, Telefone, Profissão. Direita:
+  // Consulta de Crédito, (Status), E-mail, Estado Civil, Renda, Sexo.
+  // Cada coluna é uma lista: o campo que não existe (RG com CNPJ, Status no
+  // Novo Inquilino, Consulta sem permissão) sai da lista e os de baixo sobem.
+  const esquerda: { chave: string; campo: React.ReactNode }[] = [
+    { chave: "nome", campo: campoNome },
+    { chave: "documento", campo: campoDocumento },
+    ...(documentType === "cnpj" ? [] : [{ chave: "rg", campo: campoRg }]),
+    { chave: "telefone", campo: campoTelefone },
+    { chave: "profissao", campo: campoProfissao },
+  ];
+  const direita: { chave: string; campo: React.ReactNode }[] = [
+    ...(showStatus ? [{ chave: "status", campo: campoStatus }] : []),
+    { chave: "email", campo: campoEmail },
+    { chave: "estadoCivil", campo: campoEstadoCivil },
+    { chave: "renda", campo: campoRenda },
+    { chave: "sexo", campo: campoSexo },
+  ];
+
+  // A Consulta de Crédito é a 1ª linha da direita quando aparece; os outros
+  // campos da direita começam logo abaixo dela.
+  const comCredito = !!(showCreditCheck && creditCheckSlot);
+  const inicioDireita = comCredito ? 1 : 0;
+
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-        <div className="space-y-2 sm:col-span-2">
-          <Label htmlFor="tenant-name" className="text-sm font-medium">
-            {documentType === "cnpj" ? "Nome Fantasia *" : "Nome Completo *"}
-          </Label>
-          <Input
-            id="tenant-name"
-            value={formData.name}
-            onChange={(e) => onFieldChange("name", e.target.value)}
-            placeholder={documentType === "cnpj" ? "Nome Fantasia" : "Nome completo"}
-            required
-            disabled={!isEditing}
-            className="h-11 sm:h-10 text-sm mobile-input"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="tenant-document" className="text-sm font-medium">CPF/CNPJ *</Label>
-          <div className="flex gap-2 mb-2">
-            <Button
-              id="tenant-doc-type-cpf"
-              type="button"
-              variant={documentType === "cpf" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setDocumentType("cpf")}
-              disabled={!isEditing}
-              className="flex-1"
-            >
-              CPF
-            </Button>
-            <Button
-              id="tenant-doc-type-cnpj"
-              type="button"
-              variant={documentType === "cnpj" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setDocumentType("cnpj")}
-              disabled={!isEditing}
-              className="flex-1"
-            >
-              CNPJ
-            </Button>
-          </div>
-          <Input
-            id="tenant-document"
-            value={documentType === "cpf" ? formData.cpf : formData.cnpj}
-            onChange={documentType === "cpf" ? handleCpfChange : handleCnpjChange}
-            placeholder={documentType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"}
-            required
-            disabled={!isEditing}
-            maxLength={documentType === "cpf" ? 14 : 18}
-            className="h-11 sm:h-10 text-sm mobile-input"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="tenant-rg" className="text-sm font-medium" style={{ visibility: documentType === "cnpj" ? "hidden" : "visible" }}>
-            RG
-          </Label>
-          <Input
-            id="tenant-rg"
-            value={formData.rg}
-            onChange={handleRgChange}
-            placeholder="00.000.000-0"
-            disabled={!isEditing || documentType === "cnpj"}
-            maxLength={12}
-            className="h-11 sm:h-10 text-sm mobile-input"
-            style={{ visibility: documentType === "cnpj" ? "hidden" : "visible" }}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="tenant-phone" className="text-sm font-medium">Telefone *</Label>
-          <Input
-            id="tenant-phone"
-            value={formData.phone}
-            onChange={onPhoneChange}
-            placeholder="(00) 00000-0000"
-            required
-            disabled={!isEditing}
-            className="h-11 sm:h-10 text-sm mobile-input"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="tenant-email" className="text-sm font-medium">E-mail *</Label>
-          <div className="relative">
-            <Input
-              id="tenant-email"
-              type="email"
-              value={formData.email}
-              onChange={(e) => onFieldChange("email", e.target.value)}
-              placeholder="email@exemplo.com"
-              required
-              disabled={!isEditing}
-              className={`h-11 sm:h-10 text-sm mobile-input ${emailError ? "border-red-500" : ""}`}
-            />
-            {checkingEmail && (
-              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
-            )}
-          </div>
-          {emailError && (
-            <p className="text-sm text-red-600 font-medium">{emailError}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="tenant-occupation" className="text-sm font-medium">Profissão</Label>
-          <Input
-            id="tenant-occupation"
-            value={formData.occupation}
-            onChange={(e) => onFieldChange("occupation", e.target.value)}
-            placeholder="Ex: Engenheiro, Médico, etc."
-            disabled={!isEditing}
-            className="h-11 sm:h-10 text-sm mobile-input"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="tenant-marital-status" className="text-sm font-medium">Estado Civil</Label>
-          <Select
-            value={formData.maritalStatus}
-            onValueChange={(value) => onFieldChange("maritalStatus", value)}
-            disabled={!isEditing}
-          >
-            <SelectTrigger id="tenant-marital-status" className="h-11 sm:h-10">
-              <SelectValue placeholder="Selecione..." />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="solteiro">Solteiro(a)</SelectItem>
-              <SelectItem value="casado">Casado(a)</SelectItem>
-              <SelectItem value="divorciado">Divorciado(a)</SelectItem>
-              <SelectItem value="viuvo">Viúvo(a)</SelectItem>
-              <SelectItem value="uniao_estavel">União Estável</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="tenant-gender" className="text-sm font-medium">Sexo (usado no contrato)</Label>
-          <Select
-            value={formData.gender}
-            onValueChange={(value) => onFieldChange("gender", value)}
-            disabled={!isEditing}
-          >
-            <SelectTrigger id="tenant-gender" className="h-11 sm:h-10">
-              <SelectValue placeholder="Selecione..." />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="M">Masculino</SelectItem>
-              <SelectItem value="F">Feminino</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="tenant-monthly-income" className="text-sm font-medium">Renda Mensal</Label>
-          <Input
-            id="tenant-monthly-income"
-            type="text"
-            value={formData.monthlyIncome}
-            onChange={(e) => {
-              const masked = applyMoneyMask(e.target.value);
-              onFieldChange("monthlyIncome", masked);
-            }}
-            placeholder="R$ 0,00"
-            disabled={!isEditing}
-            className="h-11 sm:h-10 text-sm mobile-input"
-          />
-        </div>
-
-        {showStatus && (
-          <div className="space-y-2">
-            <Label htmlFor="tenant-status" className="text-sm font-medium">Status *</Label>
-            <Select
-              value={formData.status}
-              onValueChange={(value) => onStatusChange(value)}
-              disabled={!isEditing}
-            >
-              <SelectTrigger id="tenant-status" className="h-11 sm:h-10">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active">Disponível</SelectItem>
-                <SelectItem value="rented">Locatário</SelectItem>
-                <SelectItem value="inactive">Inativo</SelectItem>
-              </SelectContent>
-            </Select>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-x-4 sm:gap-y-4">
+        {/* Sempre o MESMO elemento (só some com "hidden"): é ele quem pergunta
+            ao servidor se pode aparecer, e recriá-lo apagaria o resultado. */}
+        {creditCheckSlot && (
+          <div key="credito" className={comCredito ? `sm:col-start-2 ${LINHA_DA_GRADE[0]}` : "hidden"}>
+            {creditCheckSlot}
           </div>
         )}
+        {esquerda.map((item, i) => (
+          <div key={item.chave} className={`sm:col-start-1 ${LINHA_DA_GRADE[i]}`}>
+            {item.campo}
+          </div>
+        ))}
+        {direita.map((item, i) => (
+          // Alinhado por baixo: o campo da direita fica na altura da caixa de
+          // digitação da esquerda (ex.: E-mail ao lado do número do CPF).
+          <div key={item.chave} className={`sm:col-start-2 sm:self-end ${LINHA_DA_GRADE[i + inicioDireita]}`}>
+            {item.campo}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -416,6 +487,7 @@ export const TenantFormDialog = memo(function TenantFormDialog({
   const [formData, setFormData] = useState<FormState>(INITIAL_FORM_STATE);
   const [emailError, setEmailError] = useState<string>("");
   const [checkingEmail, setCheckingEmail] = useState(false);
+  const [creditCheckVisible, setCreditCheckVisible] = useState(false);
   // ⚠️ 06/out/2026 (#107): a checagem de e-mail repetido dizia ter "atraso de
   // 500ms", mas o cancelamento do timer era devolvido por um handler (onde
   // não faz nada) -- cada letra digitada disparava uma consulta. A primeira
@@ -736,6 +808,22 @@ export const TenantFormDialog = memo(function TenantFormDialog({
             monthlyIncome={formData.monthlyIncome}
             emailError={emailError}
             checkingEmail={checkingEmail}
+            showCreditCheck={creditCheckVisible}
+            creditCheckSlot={
+              // Inquilino salvo: consulta pelo cadastro. Novo Inquilino: pelo
+              // CPF/CNPJ digitado, antes mesmo de salvar (issue #154).
+              tenant?.id ? (
+                <CreditCheckSection tenantId={tenant.id} onPermitidoChange={setCreditCheckVisible} />
+              ) : (
+                <CreditCheckSection
+                  novoDocumento={{
+                    tipo: documentType,
+                    documento: documentType === "cnpj" ? formData.cnpj : formData.cpf,
+                  }}
+                  onPermitidoChange={setCreditCheckVisible}
+                />
+              )
+            }
           />
 
           <AddressSection
