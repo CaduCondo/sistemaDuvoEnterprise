@@ -1,4 +1,5 @@
 # language: pt
+@financeiro
 Funcionalidade: Painel de Gestão - totais batem com o Financeiro (#120)
   Como administrador
   Quero que a Receita Bruta Recebida do Painel seja igual à do Financeiro no

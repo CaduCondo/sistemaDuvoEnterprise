@@ -13,7 +13,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["src/**/__tests__/**/*.test.ts"],
+    // scripts/ci: regras puras do CI (sanity, histórico, e-mail) -- issue #157.
+    include: ["src/**/__tests__/**/*.test.ts", "scripts/**/__tests__/**/*.test.ts"],
     // Endereço falso: os testes unitários nunca falam com o banco, mas
     // alguns arquivos criam o cliente do Supabase só por serem importados.
     env: {
