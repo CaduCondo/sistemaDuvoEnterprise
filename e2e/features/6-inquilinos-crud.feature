@@ -22,8 +22,13 @@ Funcionalidade: CRUD de Inquilinos
       | Telefone  |
       | E-mail    |
 
+  # ⚠️ 07/dez/2026 (#157): dependia de existir algum "João" no banco de DEV --
+  # falhou no PR #158 quando não havia. Agora cria o próprio inquilino antes
+  # (regra: todo teste cria a própria massa) e reabre a lista para ele aparecer.
   @sistemaCompleto
   Cenário: Filtrar inquilinos por busca
+    Dado que existe um inquilino "João Busca Automatica" sem dados opcionais
+    E estou na página "/tenants"
     Quando preencho o campo de busca com "João"
     Então devo ver apenas inquilinos que contenham "João" no nome
 
