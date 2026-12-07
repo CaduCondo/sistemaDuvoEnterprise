@@ -136,10 +136,16 @@ After(async function (this: CustomWorld, { result, pickle }) {
   // momento da quebra.
   if (this.page && !this.page.isClosed()) {
     try {
-      const foto = await this.page.screenshot({ fullPage: true });
+      // Quem passou vira JPEG (qualidade 60), quem falhou continua PNG
+      // (nitidez para investigar). Motivo (issue #157): agora a foto de TODO
+      // cenário é publicada no relatório do e-mail, e em PNG a rodada
+      // completa passava de 400 MB.
+      const foto = falhou
+        ? await this.page.screenshot({ fullPage: true })
+        : await this.page.screenshot({ fullPage: true, type: 'jpeg', quality: 60 });
       fs.mkdirSync(PASTA_DE_FOTOS, { recursive: true });
-      fs.writeFileSync(`${PASTA_DE_FOTOS}/${falhou ? 'FALHOU-' : ''}${nome}.png`, foto);
-      this.attach(foto, 'image/png');
+      fs.writeFileSync(`${PASTA_DE_FOTOS}/${falhou ? 'FALHOU-' : ''}${nome}.${falhou ? 'png' : 'jpg'}`, foto);
+      this.attach(foto, falhou ? 'image/png' : 'image/jpeg');
       this.attach(
         falhou
           ? `📷 Tela no momento da falha do cenário "${pickle?.name}".`
