@@ -164,7 +164,9 @@ Funcionalidade: Cálculos e Regras de Pagamentos
   #    "Recibo" da aba "Recebimentos Pagos" (payments.tsx), pra onde o
   #    pagamento vai depois de confirmado. "devo poder gerar o recibo"
   #    passou a conferir isso.
-  @sistemaCompleto
+  # @smoke desde 07/dez/2026 (issue #157, fecha a lacuna do #58): receber o
+  # aluguel é o momento em que o dinheiro entra -- caminho crítico do sistema.
+  @smoke
   Cenário: Registrar pagamento como pago
     Dado que existe um pagamento "Pendente"
     Quando marco o pagamento como "Pago"
