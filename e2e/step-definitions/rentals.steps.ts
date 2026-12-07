@@ -1024,10 +1024,24 @@ When('salvo a locação', async function (this: import('../support/world').Custo
   // O botão do formulário de Locação diz "Criar" (nova) ou "Atualizar"
   // (edição), nunca "Salvar" -- por isso pelo id.
   await garantirLocadorEscolhido(this.page);
+  // Margem de 1 min para diferença de relógio entre o runner e o banco.
+  const desde = new Date(Date.now() - 60_000).toISOString();
   await this.page.locator('#rental-form-submit').click();
-  await this.page.waitForTimeout(2000);
 
-  const rental = await this.getMostRecentRental();
+  // ⚠️ 07/dez/2026 (issue #160): antes esperava 2s fixos e pegava a locação
+  // mais recente do banco. Numa rodada mais lenta (main, 07/dez) o salvamento
+  // ainda não tinha terminado e veio a locação de OUTRO cenário, sem caução
+  // ("não existe parcela 1 de caução nesta locação (achei 0)"). Agora espera
+  // até 20s pela locação DO INQUILINO DESTE CENÁRIO, criada agora.
+  const tenantId = this.testData.inquilinoId || this.tenantId;
+  let rental: any = null;
+  for (let tentativa = 0; tentativa < 20 && !rental; tentativa++) {
+    await this.page.waitForTimeout(1000);
+    rental = await DatabaseHelper.getMostRecentRental({ tenantId, desde });
+    // Cenários em que a tela RECUSA criar (ex.: sem caução) não devem esperar
+    // os 20s -- o aviso some da tela antes do passo seguinte conferir.
+    if (!rental && (await this.page.getByText(/Locação NÃO criada/i).first().isVisible().catch(() => false))) break;
+  }
   if (rental) {
     this.rentalId = rental.id;
   }
