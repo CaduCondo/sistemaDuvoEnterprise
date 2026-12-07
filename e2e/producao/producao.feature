@@ -35,5 +35,5 @@ Funcionalidade: Verificação de PRODUÇÃO depois de cada publicação
     Então sou mandado de volta para a página inicial
 
   Cenário: Dados protegidos não saem sem login
-    Quando peço a lista de usuários para a API de produção sem estar logado
+    Quando peço o histórico das taxas para a API de produção sem estar logado
     Então a API recusa com "acesso negado"
