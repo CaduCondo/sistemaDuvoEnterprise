@@ -136,6 +136,13 @@ async function principal() {
   // Guarda o histórico e apaga as evidências das rodadas que saíram (mantém só 5).
   if (storage.configurado()) {
     await storage.subir(caminhoHistorico, JSON.stringify(historico), "application/json");
+    // Fotos de quem PASSOU só ficam na rodada mais recente (ver preparar-relatorio.js).
+    for (const r of anteriores) {
+      // "ok-..." = quem passou; ".jpg" sem prefixo = rodadas de antes do prefixo
+      // (quem passou sempre foi JPEG; falha é PNG/vídeo e fica).
+      const n = await storage.apagarArquivosSe(`ci-reports/${r.runId}/evidencias`, (nome) => nome.startsWith("ok-") || (!nome.startsWith("falha-") && nome.endsWith(".jpg")));
+      if (n) console.log(`[email] rodada #${r.runNumber}: ${n} foto(s) de cenários que passaram apagadas (fica só a da rodada nova).`);
+    }
     for (const r of removidas) {
       const ok = await storage.apagarPasta(`ci-reports/${r.runId}`);
       console.log(`[email] rodada antiga #${r.runNumber} saiu do histórico; evidências apagadas: ${ok}`);

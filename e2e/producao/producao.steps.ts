@@ -45,7 +45,7 @@ After(async function (this: MundoProducao, { result, pickle }) {
   try {
     const foto = falhou
       ? await this.page.screenshot({ fullPage: true })
-      : await this.page.screenshot({ fullPage: true, type: 'jpeg', quality: 60 });
+      : await this.page.screenshot({ fullPage: true, type: 'jpeg', quality: 45 });
     fs.mkdirSync(PASTA_FOTOS, { recursive: true });
     fs.writeFileSync(`${PASTA_FOTOS}/PROD-${falhou ? 'FALHOU-' : ''}${nome}.${falhou ? 'png' : 'jpg'}`, foto);
     this.attach(foto, falhou ? 'image/png' : 'image/jpeg');

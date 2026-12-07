@@ -91,6 +91,23 @@ async function apagarPasta(prefixo) {
   }
 }
 
+/** Apaga, dentro de uma pasta, só os arquivos cujo nome passa no `filtro`. */
+async function apagarArquivosSe(pasta, filtro) {
+  if (!configurado()) return 0;
+  const alvos = (await listar(pasta)).filter(filtro).map((n) => `${pasta}/${n}`);
+  if (!alvos.length) return 0;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}`, {
+      method: "DELETE",
+      headers: cabecalhos({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ prefixes: alvos }),
+    });
+    return r.ok ? alvos.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Roda `tarefa` em cada item, `paralelo` de cada vez. */
 async function emLotes(itens, paralelo, tarefa) {
   const saida = new Array(itens.length);
@@ -105,4 +122,4 @@ async function emLotes(itens, paralelo, tarefa) {
   return saida;
 }
 
-module.exports = { configurado, subir, baixarJson, listar, apagarPasta, emLotes, urlPublica };
+module.exports = { configurado, subir, baixarJson, listar, apagarPasta, apagarArquivosSe, emLotes, urlPublica };

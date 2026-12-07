@@ -62,7 +62,13 @@ async function principal() {
     c.evidenciaUrls = [];
     for (const [j, ev] of c.evidencias.entries()) {
       // Vídeo só de quem falhou (os que passam já não guardam vídeo).
-      const caminho = `ci-reports/${RUN_ID}/evidencias/${String(i).padStart(3, "0")}-${j}.${extensao(ev.mime)}`;
+      // Prefixo "ok-" = cenário que passou: na rodada seguinte essas fotos são
+      // apagadas (só a rodada mais recente guarda a prova de quem passou; as
+      // evidências de FALHA ficam enquanto a rodada estiver no histórico de 5).
+      // Motivo: o Storage do DEV é do plano gratuito (1 GB) e uma rodada
+      // completa tem ~250 fotos.
+      const prefixo = c.status === "falhou" ? "falha" : "ok";
+      const caminho = `ci-reports/${RUN_ID}/evidencias/${prefixo}-${String(i).padStart(3, "0")}-${j}.${extensao(ev.mime)}`;
       const url = await storage.subir(caminho, Buffer.from(ev.data, "base64"), ev.mime);
       if (url) {
         c.evidenciaUrls.push({ tipo: ev.tipo, url });

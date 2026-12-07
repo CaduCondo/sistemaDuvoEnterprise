@@ -170,8 +170,12 @@ O job `relatorio` roda no fim de cada ciclo e faz três coisas
 
 **Histórico das 5 últimas rodadas:** um arquivo por ambiente no Storage
 (`ci-reports/historico/dev.json` e `prod.json`). Ao guardar a 6ª rodada, a
-mais antiga sai — e as evidências dela são apagadas junto, então o Storage
-nunca acumula.
+mais antiga sai — e as evidências dela são apagadas junto. Além disso, a
+foto de quem **passou** só fica guardada na rodada mais recente (a cada rodada
+nova, as fotos de "passou" das anteriores são apagadas; as de **falha** ficam
+enquanto a rodada estiver entre as 5). Motivo: o Storage do DEV é de 1 GB e
+uma rodada completa tem ~250 fotos. Por isso, na página de uma rodada antiga,
+as fotos de quem passou aparecem quebradas — é esperado.
 
 **Sem bombardeio de e-mail:** só a última rodada de uma sequência de pushes
 manda e-mail e abre issue (as anteriores são cobertas por ela); pull request
