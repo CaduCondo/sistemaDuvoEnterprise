@@ -82,6 +82,8 @@ async function abrirHistorico(world: CustomWorld, card: string, ano: string) {
   if (!page.url().includes('/financial')) {
     await page.goto('/financial');
   }
+  // O card só fica clicável depois que o servidor confirma a liberação.
+  await expect(page.locator(`[data-testid="${testId}"]`)).toHaveAttribute('data-historico-liberado', 'sim', { timeout: 30000 });
   await page.locator(`[data-testid="${testId}"]`).click();
   const dialogo = page.locator('[data-testid="historico-taxa-dialog"]');
   await expect(dialogo).toBeVisible();
@@ -125,6 +127,8 @@ Then('a janela do histórico mostra o ano atual e os 12 meses', async function (
 
 When('clico no card {string} do Financeiro', { timeout: 60 * 1000 }, async function (this: CustomWorld, card: string) {
   const testId = CARD[card.trim().toLowerCase()];
+  // O card só fica clicável depois que o servidor confirma a liberação.
+  await expect(this.page.locator(`[data-testid="${testId}"]`)).toHaveAttribute('data-historico-liberado', 'sim', { timeout: 30000 });
   await this.page.locator(`[data-testid="${testId}"]`).click();
   await expect(this.page.locator('[data-testid="historico-taxa-dialog"]')).toBeVisible();
 });

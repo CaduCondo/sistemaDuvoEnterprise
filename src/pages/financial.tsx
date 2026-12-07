@@ -2031,6 +2031,7 @@ export default function Financial() {
                   {/* Card 2: LARANJA - Taxa Adm (Admin e Broker) -- clique abre o histórico anual (#156) */}
                   <Card
                     data-testid="card-taxa-adm"
+                    data-historico-liberado={podeVerHistorico ? "sim" : "nao"}
                     title={podeVerHistorico ? "Clique para ver o histórico anual de pagamento da taxa" : undefined}
                     className={`border-l-4 border-l-orange-500 card ${podeVerHistorico ? "cursor-pointer hover:shadow-lg transition-shadow" : ""}`}
                     onClick={podeVerHistorico ? () => setHistoricoTaxa("admin") : undefined}
@@ -2056,6 +2057,7 @@ export default function Financial() {
                   {/* Card 3: ROXA - Taxa Ger (Admin e Broker) -- clique abre o histórico anual (#156) */}
                   <Card
                     data-testid="card-taxa-ger"
+                    data-historico-liberado={podeVerHistorico ? "sim" : "nao"}
                     title={podeVerHistorico ? "Clique para ver o histórico anual de pagamento da taxa" : undefined}
                     className={`border-l-4 border-l-purple-500 card ${podeVerHistorico ? "cursor-pointer hover:shadow-lg transition-shadow" : ""}`}
                     onClick={podeVerHistorico ? () => setHistoricoTaxa("management") : undefined}
