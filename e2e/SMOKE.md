@@ -16,8 +16,8 @@ sequenciais. Um cenário sem nenhuma das duas está fora de propósito (ver
 
 | Tag | O que é | Quem tem |
 |---|---|---|
-| `@smoke` | **Rodada 1.** Poucos cenários, rápidos, críticos — os que se quebrarem param o sistema ou mexem em dinheiro. Roda a cada push, primeiro. | 14 cenários (lista completa abaixo) |
-| `@sistemaCompleto` | **Rodada 2.** Todo o resto: cada regra de negócio, arquivo por arquivo. Roda a cada push, só depois do `@smoke` passar. Por definição, cobre tudo que o `@smoke` não cobre — nenhum cenário é testado duas vezes. | 142 cenários (todos os outros "saudáveis") |
+| `@smoke` | **Rodada 1.** Poucos cenários, rápidos, críticos — os que se quebrarem param o sistema ou mexem em dinheiro. Roda a cada push, primeiro. Se falhar, o pacote é barrado. | 15 cenários (lista completa abaixo) |
+| `@sistemaCompleto` | **Rodada 2.** Todo o resto: cada regra de negócio, arquivo por arquivo. Roda a cada push, só se o `@smoke` passar (começando pelo sanity). Por definição, cobre tudo que o `@smoke` não cobre — nenhum cenário é testado duas vezes. | 237 cenários (todos os outros "saudáveis") |
 | `@quebrado` | Cenário com **defeito conhecido no teste** (não no sistema) — o preparo não cria o dado que o cenário confere, ou o cenário procura algo que a tela nunca teve. Fora das duas rodadas até ser corrigido, para não virar vermelho permanente (ver "Por que foi feito assim"). | nenhum hoje (ver abaixo) |
 | *(sem tag)* | Cenário que é o **contrato de uma funcionalidade que ainda não existe** — não é defeito de teste, é o produto que falta. Fica assim até a funcionalidade ser implementada. | 2 cenários (lista abaixo) |
 | tag de página (`@autenticacao`, `@imoveis`, `@inquilinos`, `@locacoes`, `@pagamentos`, `@caucoes`, `@rescisao`, `@anuncioPublico`, `@permissoesAdmin`, `@permissoesFinanceiro`, `@permissoesGestao`, `@regressaoVisual`, `@contrato`, `@financeiro`, `@fundacao`) | Uma por arquivo `.feature`, no topo, acima de `Funcionalidade:`. Todo cenário do arquivo herda ela automaticamente. Serve para rodar só os testes de uma tela, independente da rodada. | todos os cenários (uma tag por arquivo) |
@@ -36,7 +36,7 @@ caução que não são smoke):
 npx cucumber-js --config e2e/cucumber.config.cjs --tags "@caucoes and @sistemaCompleto"
 ```
 
-## O que está em `@smoke` hoje (13 cenários)
+## O que está em `@smoke` hoje (15 cenários)
 
 | Arquivo | Cenário | Por quê |
 |---|---|---|
@@ -51,14 +51,29 @@ npx cucumber-js --config e2e/cucumber.config.cjs --tags "@caucoes and @sistemaCo
 | `12-rescisao-caucao.feature` | A rescisão gera dois recebimentos separados | o coração da #49 |
 | `12-rescisao-caucao.feature` | A devolução do caução não entra na base das taxas | a razão de existir da #49 |
 | `12-rescisao-caucao.feature` | Formação de Valores da rescisão quando o mês estava PENDENTE | mexe em dinheiro: o proporcional e a multa entram no recebimento pendente do mês (regra de 05/out/2026, bug LEMOS APTO 05) |
+| `8-pagamentos-calculos.feature` | Registrar pagamento como pago | **receber aluguel** — o momento em que o dinheiro entra (entrou em 07/dez/2026, issue #157; fecha a lacuna do #58) |
 
-⚠️ **Lacuna conhecida:** não há hoje um cenário `@smoke` limpo para "receber
-aluguel". Os dois candidatos naturais em `8-pagamentos-calculos.feature`
-("Calcular pagamento com garagem" e "Registrar pagamento como pago") estão
-marcados `@quebrado` — o preparo/asserção deles não bate com a tela real (ver
-tabela de `@quebrado` acima). Escrever ou consertar um cenário de "receber
-aluguel" para o smoke é tarefa registrada no backlog (ver kanban/GitHub —
-card "Escrever cenário de smoke para receber aluguel").
+O caminho crítico coberto pelo smoke, na ordem do negócio: sistema no ar →
+entrar → cadastrar imóvel → cadastrar inquilino → criar locação → **receber
+aluguel** → receber caução → rescindir (dois recebimentos, taxas sem o
+caução, valores do mês pendente). Limite: **5 minutos** de teste (o passo do
+CI falha se passar disso).
+
+## Quando uma rodada falha (issue #157, 07/dez/2026)
+
+- **Smoke falhou → o pacote é barrado.** A rodada completa NÃO roda (prática
+  do *Build Verification Test*: o básico quebrou, o pacote é rejeitado ali).
+  Antes (decisão de 07/set/2026) a completa rodava sempre; mudou a pedido do
+  Cadu, para seguir o que os QAs recomendam.
+- **Sanity:** a 2ª rodada começa pelos cenários `@sistemaCompleto` das telas
+  mexidas no pacote (`scripts/ci/telas-afetadas.js` escolhe as tags de
+  página). Se o sanity falhar, o resto também não roda.
+- **Toda falha vira issue** (rótulo `ci-falha`) com passo a passo, erro,
+  massa usada, foto e vídeo — e UM e-mail no fim. Detalhes em
+  `docs/GITHUB_ACTIONS_TESTES.md`.
+- **Produção:** `e2e/producao/` (tag `@producao`, config
+  `e2e/cucumber.producao.config.cjs`) roda só no push da `main`, só leitura,
+  sem acesso ao banco.
 
 ## `@quebrado` de hoje: nenhum (conferido em 28/nov/2026)
 
@@ -73,8 +88,8 @@ Se aparecer um novo defeito de teste, marcar `@quebrado` e listar aqui.
 |---|---|
 | `9-regressao-visual.feature` | Breadcrumbs corretos em todas as páginas |
 
-Conferência rápida da soma (29/nov/2026): 14 (`@smoke`) + 225 (`@sistemaCompleto`) + 0
-(`@quebrado`) + 2 (sem tag) = **241**, que é o total que
+Conferência rápida da soma (07/dez/2026): 15 (`@smoke`) + 237 (`@sistemaCompleto`) + 0
+(`@quebrado`) + 2 (sem tag) = **254**, que é o total que
 `npm run test:bdd:dry` reporta. Se essa soma não fechar, alguma tag está
 errada.
 

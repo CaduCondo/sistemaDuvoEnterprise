@@ -261,9 +261,11 @@ toda vez:
 
 - **`@smoke`** — rodada 1, roda primeiro a cada push. Só os poucos
   cenários rápidos e **críticos** (login, criar imóvel/inquilino/locação,
-  receber caução, os dois cenários essenciais da rescisão). Hoje são 14.
-- **`@sistemaCompleto`** — rodada 2, só começa depois que a 1 passar
-  (`needs: smoke` no workflow). Todo o resto — cada regra de negócio,
+  receber aluguel, receber caução, os cenários essenciais da rescisão). Hoje
+  são 15, máx. 5 min. **Se o smoke falhar, a 2ª rodada não roda** (pacote
+  barrado — issue #157).
+- **`@sistemaCompleto`** — rodada 2, só começa se a 1 passar. Começa pelo
+  *sanity* (cenários das telas mexidas no pacote) e depois roda o resto. Todo o resto — cada regra de negócio,
   cada variação de cálculo. Por definição cobre tudo que o `@smoke` não
   cobre; nenhum cenário tem as duas tags.
 - **`@quebrado`** — defeito conhecido **do teste** (não do sistema): o
@@ -292,10 +294,13 @@ cenário só vira `@smoke` se for rápido, confiável, criar o próprio dado, e
 **crítico** (quebrar isso para o sistema ou mexe em dinheiro) — o padrão é
 `@sistemaCompleto`.
 
-Lacuna conhecida (31/ago/2026): não existe ainda um cenário `@smoke`
-limpo para "receber aluguel" — os dois candidatos naturais estão
-`@quebrado`. Ver ticket "Escrever cenário de smoke para receber aluguel"
-no kanban/GitHub.
+- **`@producao`** — `e2e/producao/`, só no push da `main`, contra o site de
+  produção, SÓ LEITURA (o job nem tem a chave do banco). Fase 2 (massa
+  própria criada e apagada em PROD) na issue #15.
+- **Falha no CI vira issue sozinha** (rótulo `ci-falha`, sem duplicar) e o
+  CI manda UM e-mail por ciclo: "✅/❌ Projeto D'Uvo Enterprise - DEV/PROD -
+  PASSOU/FALHOU", com histórico das 5 últimas rodadas. Ver
+  `docs/GITHUB_ACTIONS_TESTES.md`.
 
 ## Processo de desenvolvimento padrão (definido pelo Cadu em 27/nov/2026 — vale em todos os projetos)
 
