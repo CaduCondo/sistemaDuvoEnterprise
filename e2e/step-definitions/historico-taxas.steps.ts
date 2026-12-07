@@ -1,8 +1,9 @@
-import { After, When, Then } from '@cucumber/cucumber';
+import { After, Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import { CustomWorld } from '../support/world';
 import { supabaseAdmin } from '../helpers/database.helper';
 import { lerPeriodo } from './financial.steps';
+import { TEST_CONFIG } from '../config/test.config';
 
 /**
  * Histórico anual de pagamento das Taxas Adm e Ger (issue #156).
@@ -22,6 +23,43 @@ async function limparAnoDeTeste() {
 
 After({ tags: '@historicoTaxas' }, async function () {
   await limparAnoDeTeste();
+});
+
+/**
+ * Só pessoas liberadas abrem o histórico (pedido do Cadu, 07/dez/2026). Libera
+ * o usuário de TESTE admin (nunca um real). Não é desfeito no fim de propósito:
+ * os cenários rodam em paralelo (mesmo padrão da consulta de crédito).
+ */
+Given('que o usuário de teste {string} está liberado para ver o histórico das taxas', async function (this: CustomWorld, papel: string) {
+  if (papel !== 'admin') throw new Error(`Só o usuário de teste admin é liberado aqui, não "${papel}"`);
+  const { data, error } = await supabaseAdmin.from('system_users').select('id').eq('email', TEST_CONFIG.users.admin.email).maybeSingle();
+  if (error || !data) throw new Error(`Usuário de teste admin não encontrado: ${error?.message ?? ''}`);
+  const { error: erro } = await supabaseAdmin
+    .from('fee_history_authorized_users')
+    .upsert({ user_id: data.id }, { onConflict: 'user_id' });
+  if (erro) throw new Error(`Não consegui liberar o usuário de teste: ${erro.message}`);
+});
+
+Then('clicar no card {string} não abre o histórico', async function (this: CustomWorld, card: string) {
+  const testId = CARD[card.trim().toLowerCase()];
+  const alvo = this.page.locator(`[data-testid="${testId}"]`);
+  await expect(alvo).toBeVisible({ timeout: 30000 });
+  // Dá tempo de a tela perguntar ao servidor se a pessoa pode ver.
+  await this.page.waitForTimeout(3000);
+  await alvo.click();
+  await this.page.waitForTimeout(1000);
+  await expect(this.page.locator('[data-testid="historico-taxa-dialog"]')).toHaveCount(0);
+});
+
+Then('a rota do histórico das taxas deve recusar esse usuário', async function (this: CustomWorld) {
+  const resposta = await this.page.evaluate(async () => {
+    const token = JSON.parse(localStorage.getItem('auth_session') || '{}')?.token;
+    const r = await fetch('/api/fee-history?tipo=admin&ano=2030', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    return r.status;
+  });
+  expect([401, 403]).toContain(resposta);
 });
 
 function numeroDoMes(nome: string): number {
@@ -120,11 +158,12 @@ Then('o total do histórico deve mostrar {string}', async function (this: Custom
 });
 
 Then(
-  'embaixo de {string} a diferença deve ser o "Sistema hoje" menos o valor pago',
+  'ao lado de {string} a diferença deve ser o "Sistema hoje" menos o valor pago',
   async function (this: CustomWorld, mes: string) {
-    const campo = this.page.locator(`[data-testid="historico-taxa-mes-${numeroDoMes(mes)}"]`);
+    const n = numeroDoMes(mes);
+    const campo = this.page.locator(`[data-testid="historico-taxa-mes-${n}"]`);
     const pago = lerDinheiro(await campo.inputValue());
-    const texto = (await campo.locator('xpath=following-sibling::div[1]').textContent()) || '';
+    const texto = (await this.page.locator(`[data-testid="historico-taxa-info-${n}"]`).textContent()) || '';
     const sistema = texto.match(/Sistema hoje:\s*(-?R\$\s*[\d.,]+)/);
     expect(sistema, `não achei "Sistema hoje" em: ${texto}`).not.toBeNull();
     const esperado = Math.round((lerDinheiro(sistema![1]) - pago) * 100) / 100;
