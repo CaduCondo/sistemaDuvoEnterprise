@@ -38,3 +38,18 @@ export function buscarHistoricoTaxa(tipo: TipoTaxa, ano: number) {
 export function salvarHistoricoTaxa(tipo: TipoTaxa, ano: number, pagos: (number | null)[]) {
   return chamar("PUT", "/api/fee-history", { tipo, ano, pagos });
 }
+
+/** Este usuário pode abrir o histórico? (só pessoas liberadas -- #156) */
+export async function podeVerHistoricoTaxas(): Promise<boolean> {
+  try {
+    const token = getSessionToken();
+    const resposta = await fetch("/api/fee-history?verificar=1", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!resposta.ok) return false;
+    const dados = await resposta.json().catch(() => ({}));
+    return dados?.permitido === true;
+  } catch {
+    return false;
+  }
+}

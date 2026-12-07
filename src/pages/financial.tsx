@@ -85,6 +85,7 @@ import { CelulaPixEmEdicao, aplicarPixNaLinha, chaveDaLinha, deveSalvarPix, linh
 import { tituloDoPeriodo } from "@/lib/mesesFinanceiro";
 import { calcularTaxas } from "@/lib/historicoTaxas";
 import { HistoricoTaxaDialog } from "@/components/financial/HistoricoTaxaDialog";
+import { podeVerHistoricoTaxas } from "@/services/feeHistoryService";
 import { HelpDialog } from "@/components/HelpDialog";
 
 type SortField = "parc" | "local" | "complement" | "tenant" | "period" | "status" | "dueDate" | "paymentDate" | "expectedAmount" | "paidAmount";
@@ -501,6 +502,17 @@ export default function Financial() {
   const [helpOpen, setHelpOpen] = useState(false);
   // Histórico anual de pagamento das taxas (#156): qual card foi clicado.
   const [historicoTaxa, setHistoricoTaxa] = useState<"admin" | "management" | null>(null);
+  // Só pessoas liberadas (Débora e Cadu -- pedido de 07/dez/2026) abrem o
+  // histórico; para os outros o card não é clicável. Quem decide é o servidor.
+  const [podeVerHistorico, setPodeVerHistorico] = useState(false);
+  useEffect(() => {
+    if (!user?.id) return;
+    let ativo = true;
+    podeVerHistoricoTaxas().then((ok) => ativo && setPodeVerHistorico(ok));
+    return () => {
+      ativo = false;
+    };
+  }, [user?.id]);
   
   // Novo estado para armazenar as despesas com location_id
   const [locationExpensesData, setLocationExpensesData] = useState<Array<{amount: number, location_id: string}>>([]);
@@ -2019,9 +2031,9 @@ export default function Financial() {
                   {/* Card 2: LARANJA - Taxa Adm (Admin e Broker) -- clique abre o histórico anual (#156) */}
                   <Card
                     data-testid="card-taxa-adm"
-                    title="Clique para ver o histórico anual de pagamento da taxa"
-                    className="border-l-4 border-l-orange-500 card cursor-pointer hover:shadow-lg transition-shadow"
-                    onClick={() => setHistoricoTaxa("admin")}
+                    title={podeVerHistorico ? "Clique para ver o histórico anual de pagamento da taxa" : undefined}
+                    className={`border-l-4 border-l-orange-500 card ${podeVerHistorico ? "cursor-pointer hover:shadow-lg transition-shadow" : ""}`}
+                    onClick={podeVerHistorico ? () => setHistoricoTaxa("admin") : undefined}
                   >
                     <CardContent className="pt-6">
                       <div className="flex flex-col">
@@ -2044,9 +2056,9 @@ export default function Financial() {
                   {/* Card 3: ROXA - Taxa Ger (Admin e Broker) -- clique abre o histórico anual (#156) */}
                   <Card
                     data-testid="card-taxa-ger"
-                    title="Clique para ver o histórico anual de pagamento da taxa"
-                    className="border-l-4 border-l-purple-500 card cursor-pointer hover:shadow-lg transition-shadow"
-                    onClick={() => setHistoricoTaxa("management")}
+                    title={podeVerHistorico ? "Clique para ver o histórico anual de pagamento da taxa" : undefined}
+                    className={`border-l-4 border-l-purple-500 card ${podeVerHistorico ? "cursor-pointer hover:shadow-lg transition-shadow" : ""}`}
+                    onClick={podeVerHistorico ? () => setHistoricoTaxa("management") : undefined}
                   >
                     <CardContent className="pt-6">
                       <div className="flex flex-col">
@@ -2641,7 +2653,7 @@ export default function Financial() {
         </Tabs>
 
         <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} page="financial" />
-        <HistoricoTaxaDialog tipo={historicoTaxa} onClose={() => setHistoricoTaxa(null)} />
+        <HistoricoTaxaDialog tipo={podeVerHistorico ? historicoTaxa : null} onClose={() => setHistoricoTaxa(null)} />
       </div>
     </Layout>
   );
