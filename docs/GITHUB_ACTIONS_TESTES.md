@@ -177,12 +177,18 @@ enquanto a rodada estiver entre as 5). Motivo: o Storage do DEV é de 1 GB e
 uma rodada completa tem ~250 fotos. Por isso, na página de uma rodada antiga,
 as fotos de quem passou aparecem quebradas — é esperado.
 
-**Sem bombardeio de e-mail:** só a última rodada de uma sequência de pushes
-manda e-mail e abre issue (as anteriores são cobertas por ela); pull request
-e rodada cancelada não mandam. O GitHub, por conta própria, também manda
-e-mail "Run failed" quando um workflow falha — esse é configuração da conta
-do Cadu (github.com/settings/notifications → *Actions* → desligar e-mail),
-não do projeto.
+**Sem bombardeio de e-mail (07/dez/2026):**
+- só a última rodada de uma sequência de pushes manda e-mail e abre issue;
+  pull request e rodada cancelada não mandam;
+- **DEV só manda e-mail quando FALHA ou quando VOLTA a passar** depois de uma
+  falha. "Passou" depois de "passou" fica só no histórico. **PROD manda sempre.**
+  Rodada manual (Run workflow) também manda sempre;
+- a Vercel não comenta mais nos PRs/commits (`"github": {"silent": true}` no
+  `vercel.json`) — cada comentário dela virava e-mail do GitHub;
+- o que depende da conta do Cadu, não do projeto: o e-mail "Run failed" /
+  "PR run failed" do próprio GitHub (github.com/settings/notifications →
+  *System* → *Actions* → desmarcar *Email*) e os e-mails das issues abertas
+  pelo CI (no repositório, botão *Watch* → *Participating and @mentions*).
 
 Histórico deste e-mail: #69 (primeiro e-mail), #70 e #75 (página servida
 pelo próprio site, porque o Storage entrega `.html` como texto; a rota usa a

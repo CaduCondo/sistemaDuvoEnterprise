@@ -164,6 +164,15 @@ async function principal() {
   }
 
   // 4. E-mail
+  // DEV só avisa o que é novo (pedido do Cadu, 07/dez/2026 -- muitos e-mails
+  // "DEV - PASSOU" na mesma noite): manda quando FALHA e quando VOLTA a passar
+  // depois de uma falha. PASSOU depois de PASSOU fica só no histórico (aparece
+  // no próximo e-mail). PROD manda sempre. Rodada manual (workflow_dispatch) também.
+  const manual = process.env.GITHUB_EVENT_NAME === "workflow_dispatch";
+  if (ENVIAR && AMBIENTE === "DEV" && passou && !manual && ultima && ultima.resultado === "PASSOU") {
+    console.log("[email] DEV passou de novo (a anterior também passou) -- sem e-mail; resultado guardado no histórico.");
+    return;
+  }
   if (!ENVIAR) {
     console.log("[email] esta rodada não manda e-mail (não é a última da sequência).");
     return;
