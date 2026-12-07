@@ -152,6 +152,27 @@ After(async function (this: CustomWorld, { result, pickle }) {
     }
   }
 
+  // ── 1b. A MASSA usada (issue #157) ──────────────────────────────────────
+  // Só em cenário que falhou: os dados que o próprio cenário criou/usou
+  // (this.testData -- inquilino, imóvel, locação, perfil do usuário...). O
+  // script que abre a issue automática (scripts/ci/abrir-issues-de-falha.js)
+  // procura este texto pelo prefixo "🧪 Massa" e copia para a issue, para
+  // quem for corrigir conseguir reproduzir. Campos com cara de segredo
+  // (token, senha, chave) saem mascarados -- a issue é pública.
+  if (falhou) {
+    try {
+      const segredo = /token|senha|password|secret|chave|key|jwt|cookie/i;
+      const massa = JSON.stringify(
+        { ...this.testData, cenario: pickle?.name },
+        (k, v) => (k && segredo.test(k) ? '***' : v),
+        2
+      );
+      this.attach(`🧪 Massa usada no cenário:\n${(massa || '{}').slice(0, 6000)}`, 'text/plain');
+    } catch {
+      this.attach('🧪 Massa usada no cenário: (não consegui ler os dados do cenário)', 'text/plain');
+    }
+  }
+
   // ── 2. O VÍDEO ───────────────────────────────────────────────────────────
   // O arquivo só existe depois que o contexto fecha -- por isso o caminho é
   // pedido antes, mas lido depois.
