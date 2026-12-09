@@ -116,7 +116,7 @@ const helpContent = {
           "**Inquilino**: Nome do inquilino",
           "**Início/Fim**: Período do contrato",
           "**Valor**: Valor mensal do aluguel",
-          "**Status**: Ativa, Encerrada ou Expirada",
+          "**Status**: Ativa, Vencido (data fim passou, mas a locação continua valendo) ou Encerrada. Locação encerrada guarda o valor de aluguel da época, mesmo se o imóvel mudar de valor depois",
           "**Ações**: Visualizar, Editar, Ver Recebimentos ou Encerrar contrato"
         ]
       },

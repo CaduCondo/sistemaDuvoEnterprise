@@ -129,7 +129,7 @@ export default function RentalsPage() {
       }
       return <Badge className="bg-green-500 text-white hover:bg-green-600">Ativa</Badge>;
     }
-    return <Badge className="bg-gray-500 text-white hover:bg-gray-600">Encerrado</Badge>;
+    return <Badge className="bg-gray-500 text-white hover:bg-gray-600">Encerrada</Badge>;
   }, []);
 
   const handleViewPayments = useCallback((rental: Rental) => {
@@ -1150,9 +1150,10 @@ export default function RentalsPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="active">Ativo</SelectItem>
-                      <SelectItem value="terminated">Encerrado</SelectItem>
-                      <SelectItem value="all">Todos</SelectItem>
+                      {/* #174: mesmo nome em todo o sistema -- "Encerradas" (antes "Encerrado" aqui e "Canceladas" na aba Cauções). */}
+                      <SelectItem value="active">Ativas</SelectItem>
+                      <SelectItem value="terminated">Encerradas</SelectItem>
+                      <SelectItem value="all">Todas</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1259,7 +1260,7 @@ export default function RentalsPage() {
                               </>
                             ) : (
                               <Badge className={isExpired && rental.isActive ? "bg-red-100 text-red-700 border-red-200" : "bg-gray-500 hover:bg-gray-600 text-white"}>
-                                Encerrado
+                                Encerrada
                               </Badge>
                             )}
                           </div>
