@@ -57,6 +57,9 @@ When('abro Configurações na aba de taxas', async function (this: CustomWorld) 
   await this.page.waitForLoadState('domcontentloaded');
   await this.page.locator('#settings-tab-admin-fees').click();
   await expect(this.page.locator('#settings-fee-mode-fixed')).toBeVisible({ timeout: 15000 });
+  // Só mexe depois que a tela terminou de ler a configuração do banco; senão
+  // a leitura chega depois e desfaz a escolha (CI do PR 177).
+  await expect(this.page.locator('#settings-fees-form')).toHaveAttribute('data-config-carregada', 'sim', { timeout: 15000 });
 });
 
 When(
