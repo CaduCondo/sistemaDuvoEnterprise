@@ -2465,6 +2465,19 @@ antiga não são recalculados sozinhos.
 
 ### Devolução do caução
 
+**O valor que vale é o gravado na rescisão (issue #167, 09/dez/2026).** Quando a
+rescisão é feita, o caução corrigido daquele dia fica gravado no Recebimento de
+Rescisão. Ao abrir esse recebimento depois, a linha **Caução Corrigido p/
+Devolução** mostra esse valor gravado (ex.: LEMOS APTO 05, **-R$ 3.059,46**), e o
+`VALOR TOTAL` e o "Valor a Pagar" são calculados em cima dele. A tela **não**
+recalcula mais a poupança com os índices de hoje. Se a poupança de hoje desse
+outro número, a explicação do valor (o texto sublinhado "Valor Corrigido pela
+Taxa da Poupança") avisa: "Valor gravado na rescisão: … Pela poupança de hoje
+daria …".
+
+Exceção: o **Fim de Contrato em aberto** (nasce com a locação, com caução zerado)
+continua sendo corrigido na hora até a data fim.
+
 - A correção incide sobre o valor **efetivamente pago**, nunca sobre o
   contratado. Caução de R$ 6.000,00 em 3x com 2 parcelas pagas devolve
   sobre R$ 4.222,22 — não sobre os R$ 6.000,00.
@@ -2528,21 +2541,13 @@ esse valor a pagar (menos o desconto, se houver).
 > ⚠️ **Corrigido em 28/nov/2026:** antes, com nada removido, o valor esperado gravado ficava
 > **sem o juros** (ex.: R$ 1.100,00 em vez de R$ 1.103,00), embora a tela mostrasse o total certo.
 
-### Valor Total da Rescisão
+### Valor Total da Rescisão (retirado em 09/dez/2026)
 
-Quando dois recebimentos da mesma locação vencem no mesmo dia — o que é
-como uma rescisão fecha — as telas mostram, abaixo do `VALOR TOTAL`, a
-linha `VALOR TOTAL DA RESCISÃO` com a soma dos dois. O inquilino costuma
-pagar tudo de uma vez.
-
-**Sentido do dinheiro (issue #53, 27/nov/2026):** abaixo do total a tela mostra os
-dois valores que o compõem ("Este recebimento" e "Outros recebimentos do mesmo
-vencimento") e escreve em palavras de que lado está o dinheiro:
-- total **negativo** (em vermelho) → **"A pagar ao inquilino (a imobiliária devolve)"**;
-- total **positivo** → **"A receber do inquilino"**;
-- total **zero** → "Nada a pagar nem a receber".
-Exemplo: aluguel R$ 1.500,00 + Recebimento de Rescisão −R$ 2.000,00 = **−R$ 500,00,
-a pagar ao inquilino**.
+> **Retirado em 09/dez/2026 (issue #168), a pedido do Cadu.** As telas mostravam,
+> abaixo do `VALOR TOTAL`, um bloco "VALOR TOTAL DA RESCISÃO" com a soma de todos
+> os recebimentos do mesmo vencimento e a frase "A receber / A pagar ao inquilino".
+> Ele confundia os usuários e **não existe mais**: nenhuma tela mostra e nenhuma
+> conta usa. Cada recebimento mostra só o seu próprio `VALOR TOTAL`.
 
 ### Recibo do Recebimento de Rescisão (#86, 28/nov/2026)
 

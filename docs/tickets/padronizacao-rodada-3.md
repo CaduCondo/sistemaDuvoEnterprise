@@ -87,6 +87,8 @@ sinal. Total positivo ou zero: o campo continua.
 
 ## 7. Novo campo "VALOR TOTAL DA RESCISÃO"
 
+> ⚠️ Retirado das telas em 09/dez/2026 (issue #168), a pedido do Cadu: confundia os usuários.
+
 Quando uma locação foi rescindida e **dois recebimentos compartilham a
 mesma data de vencimento** (a data escolhida na rescisão) — sendo um deles
 o Recebimento de Rescisão — as duas telas ganham, logo abaixo do
