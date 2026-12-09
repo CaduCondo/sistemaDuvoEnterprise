@@ -536,3 +536,13 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     E abro o recibo do Recebimento de Rescisão depois de pago
     Então o recibo deve listar cada parte do valor da rescisão gravada no banco
+
+  # Issue #170 (09/dez/2026, produção JD. COLOMBO APTO 08): a devolução ao inquilino é gravada
+  # com o valor pago SEM sinal (é o que saiu de fato), e a lista de Recebimentos Pagos lia só
+  # esse número -- mostrava a devolução verde e positiva, como dinheiro recebido.
+  @sistemaCompleto
+  Cenário: Devolução paga ao inquilino aparece negativa e em vermelho em Recebimentos Pagos (#170)
+    Dado que o inquilino pagou todas as parcelas de caução
+    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    E o Recebimento de Rescisão for pago como devolução ao inquilino
+    Então na aba "Recebimentos Pagos" o valor da rescisão aparece negativo e em vermelho

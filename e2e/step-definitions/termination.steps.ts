@@ -1659,3 +1659,43 @@ Then('o recibo deve listar cada parte do valor da rescisão gravada no banco', a
       .toContainText(formatarValorBR(Number(parte.amount)));
   }
 });
+
+// ============================================================================
+// DEVOLUÇÃO PAGA APARECE NEGATIVA NA LISTA (#170)
+// ============================================================================
+
+/**
+ * Marca o Recebimento de Rescisão como pago do jeito que a tela grava hoje em produção:
+ * esperado NEGATIVO (devolução) e valor pago SEM sinal (o que saiu de fato).
+ */
+When('o Recebimento de Rescisão for pago como devolução ao inquilino', async function (this: CustomWorld) {
+  const rescisao = await recebimentoDeRescisao(this);
+  const esperado = Number(rescisao.expected_amount);
+  expect(esperado, 'o Recebimento de Rescisão do cenário deveria ser uma devolução (valor negativo)').toBeLessThan(0);
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const { error } = await supabaseAdmin
+    .from('payments')
+    .update({ status: 'paid', paid_amount: Math.abs(esperado), payment_date: rescisao.due_date })
+    .eq('id', rescisao.id);
+  expect(error, 'não consegui marcar a rescisão do cenário como paga').toBeNull();
+  this.testData.rescisaoDevolvida = rescisao;
+});
+
+Then('na aba {string} o valor da rescisão aparece negativo e em vermelho', async function (this: CustomWorld, aba: string) {
+  const rescisao = this.testData.rescisaoDevolvida;
+  await abrirRecebimentosDoInquilino(this, rescisao);
+  expect(aba).toBe('Recebimentos Pagos');
+  await this.page.locator('#payments-tab-paid').click();
+  await this.page.waitForTimeout(800);
+
+  const linha = this.page.locator('tbody tr').filter({ hasText: this.tenantName! }).filter({ hasText: /Rescisão/ }).first();
+  await expect(linha, 'não achei a linha do Recebimento de Rescisão pago').toBeVisible({ timeout: 20000 });
+
+  const valorAbs = formatarValorBR(Math.abs(Number(rescisao.expected_amount)));
+  const valor = linha.locator('span.font-bold').filter({ hasText: valorAbs }).first();
+  await expect(valor, `a linha não mostra o valor ${valorAbs}`).toBeVisible();
+  const texto = ((await valor.textContent()) || '').replace(/\s+/g, ' ');
+  expect(texto, `a devolução deveria aparecer NEGATIVA, mas a linha mostrou "${texto}"`).toMatch(/-/);
+  const classe = (await valor.getAttribute('class')) || '';
+  expect(classe, `a devolução deveria estar em vermelho; classe: "${classe}"`).toMatch(/text-red-(500|600|700)/);
+});
