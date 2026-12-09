@@ -128,3 +128,46 @@ describe("totais e diferença", () => {
     expect(arredondarCentavos(1.005)).toBe(1.01);
   });
 });
+
+describe("Rescisão única (#175): só aluguel/vaga proporcional e multa entram nas taxas", () => {
+  const rescisao = (status: string) => ({
+    payment_kind: "termination",
+    status,
+    paid_amount: 1350,
+    reference_month: "11",
+    termination_corrected_deposit: -6000,
+    termination_additional_expenses: 1000,
+    termination_discount: -100,
+    termination_proportional_rent: 2500,
+    termination_proportional_garage: 250,
+    termination_penalty: 1000,
+    rentals: { properties: { location_id: "a" } },
+  });
+
+  test("paga: base = 3.750 (sem caução, despesas e desconto)", () => {
+    const linhas = linhasDoRecebimentoParaTaxa(rescisao("paid"));
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].paidAmount).toBe(3750);
+    const r = calcularTaxas(linhas, regras);
+    expect(r.taxaAdm).toBeCloseTo(187.5);
+    expect(r.taxaGer).toBeCloseTo(112.5);
+  });
+
+  test("parcial ou pendente: ainda não entra", () => {
+    expect(calcularTaxas(linhasDoRecebimentoParaTaxa(rescisao("partial")), regras).taxaAdm).toBe(0);
+    expect(calcularTaxas(linhasDoRecebimentoParaTaxa(rescisao("pending")), regras).taxaAdm).toBe(0);
+  });
+
+  test("crédito de mês já pago (negativo) abate a taxa", () => {
+    const r = calcularTaxas(
+      linhasDoRecebimentoParaTaxa({ ...rescisao("paid"), termination_proportional_rent: -500, termination_proportional_garage: -50, termination_penalty: 0 }),
+      regras
+    );
+    expect(r.taxaAdm).toBeCloseTo(-27.5);
+  });
+
+  test("Rescisão antiga (sem as colunas novas) continua de fora", () => {
+    const antiga = { ...rescisao("paid"), termination_proportional_rent: null, termination_proportional_garage: null, termination_penalty: null };
+    expect(calcularTaxas(linhasDoRecebimentoParaTaxa(antiga), regras).taxaAdm).toBe(0);
+  });
+});
