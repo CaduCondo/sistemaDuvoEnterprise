@@ -506,6 +506,12 @@ Given('que existe um pagamento {string} de {string} isolado no período de teste
     isolatedPeriodMonth: mes,
     isolatedPeriodYear: ano,
     adminFeePercentage: Number(percentual),
+    // #172: se o banco estiver em valor fechado e 2030 já estiver no período
+    // fechado, o card mostra o valor fechado do mês, não a porcentagem.
+    adminFeeFixedAmount:
+      config?.fee_mode === 'fixed' && `${ano}-${mes}-01` >= String(config?.fixed_fee_start ?? '9999')
+        ? Number(config?.admin_fee_fixed_amount) || 0
+        : undefined,
   };
 });
 
@@ -545,7 +551,8 @@ When('seleciono o período de teste no filtro de mês e ano', async function (th
 Then('o card {string} deve mostrar a taxa administrativa sobre {string}', async function (this: import('../support/world').CustomWorld, tituloCard: string, valorBaseTexto: string) {
   const percentual = this.testData?.adminFeePercentage ?? 5;
   const valorBase = parseFloat(valorBaseTexto);
-  const esperado = Math.round(valorBase * (percentual / 100) * 100) / 100;
+  const fechado = this.testData?.adminFeeFixedAmount;
+  const esperado = fechado !== undefined ? fechado : Math.round(valorBase * (percentual / 100) * 100) / 100;
 
   const card = this.page.locator('.card').filter({ hasText: new RegExp(tituloCard, 'i') }).first();
   await expect(card, `não encontrei o card "${tituloCard}" no Dashboard Financeiro`).toBeVisible({ timeout: 15000 });

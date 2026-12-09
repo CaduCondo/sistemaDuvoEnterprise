@@ -2780,7 +2780,20 @@ WHERE reference_month = X
 - **Cor**: Verde
 - **Formato**: R$ 1.234,56
 
-**2.2 Taxa de Administração**
+**2.1.1 Taxas em VALOR FECHADO a partir de jan/2027** — pedido do Cadu, 09/dez/2026 (issue #172)
+
+A partir de janeiro de 2027 as taxas deixam de ser porcentagem: cada mês desconta um valor fechado — **R$ 10.000,00 de Taxa Adm e R$ 4.000,00 de Taxa Ger**.
+
+Passo a passo de como fica:
+1. Em **Configurações > Taxas**, a forma de cobrança fica em **Valor fechado**, com os dois valores e o mês em que começa a valer (Janeiro/2027).
+2. No **Financeiro**, os cards Taxa Adm e Taxa Ger continuam aparecendo, agora com o título "(valor fechado)". Filtrando 1 mês, mostram 10.000 e 4.000; filtrando 2 meses, 20.000 e 8.000.
+3. O valor fechado vale mesmo num mês sem recebimento e **não olha as isenções por local**.
+4. A **Receita Líquida** continua descontando as duas taxas, então os R$ 14.000,00 aparecem nos cards.
+5. **Meses antes do início (2026 e antes) continuam com a porcentagem** — os números do passado não mudam.
+6. O **Painel inicial** e o **Histórico anual das taxas** ("Sistema hoje") seguem a mesma regra.
+7. A rescisão não muda: a taxa nunca entrou nela.
+
+**2.2 Taxa de Administração** (até dez/2026, ou enquanto a forma de cobrança for "Porcentagem")
 - **Fórmula**: `Receita Bruta × (percentual_taxa_admin / 100)`
 - **Percentual**: Configurável em `config` (padrão: 5%)
 - **Exceção**: Imóveis cujo local está em `admin_fee_exempt_locations` não entram no cálculo (isenção por local, não por usuário — ver seção 3.2)
@@ -2794,7 +2807,7 @@ WHERE e.location_id IS NULL  -- Não tem isenção
 - **Cor**: Laranja
 - **Formato**: R$ 1.234,56
 
-**2.3 Taxa de Gerenciamento**
+**2.3 Taxa de Gerenciamento** (até dez/2026, ou enquanto a forma de cobrança for "Porcentagem" — ver 2.1.1)
 - **Fórmula**: `Receita Bruta × (percentual_taxa_gerenciamento / 100)`
 - **Percentual**: Configurável em `config` (padrão: 3%)
 - **Exceção**: Imóveis cujo local está em `management_fee_exempt_locations` não entram no cálculo — lista **separada e independente** da isenção de taxa de administração (um local pode estar isento de uma, da outra, das duas ou de nenhuma)
@@ -3100,6 +3113,12 @@ Centralizar configurações globais do sistema, gerenciar usuários, permissões
 - **Aplicação**: Sobre receita bruta de locações
 - **Editável**: Apenas por Admin
 - **Persistência**: Tabela `config` (chave: `management_fee_percentage`)
+
+**1.2.1 Forma de cobrança: Porcentagem ou Valor fechado (#172)**
+- Botões **Porcentagem** / **Valor fechado** no topo da aba de taxas.
+- Em **Valor fechado** aparecem: Taxa de Administração (R$ por mês), Taxa de Gerenciamento (R$ por mês) e **Vale a partir de** (mês/ano).
+- As porcentagens continuam na tela: valem para os meses anteriores ao início do valor fechado.
+- Gravado na tabela `configs`: `fee_mode` (`percentage`/`fixed`), `admin_fee_fixed_amount`, `management_fee_fixed_amount`, `fixed_fee_start`.
 
 **1.3 Validações**
 - Valores devem ser >= 0 e <= 100
