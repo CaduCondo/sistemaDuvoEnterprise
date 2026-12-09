@@ -28,9 +28,9 @@ export type SituacaoDaSaida = "antes" | "no_dia" | "depois";
 
 export interface DiasDoProporcional {
   situacao: SituacaoDaSaida;
-  /** Dias cobrados no proporcional (mês de 30 dias). */
+  /** Dias cobrados no proporcional (valor do dia = aluguel / 30). */
   dias: number;
-  /** Primeiro dia cobrado (dia seguinte ao último vencimento), AAAA-MM-DD. */
+  /** Data do último vencimento (ponto de partida da conta), AAAA-MM-DD. */
   inicio: string;
   /** Último dia cobrado = dia da saída, AAAA-MM-DD. */
   fim: string;
@@ -44,26 +44,30 @@ function iso(ano: number, mes: number, dia: number): string {
   return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
 }
 
-/** Dia seguinte ao vencimento do mês (ano, mes), já ajustado para meses curtos. */
-function diaSeguinteAoVencimento(ano: number, mes: number, diaVencimento: number): string {
-  const venc = Math.min(diaVencimento, ultimoDiaDoMes(ano, mes));
-  const d = new Date(ano, mes - 1, venc + 1);
-  return iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+/** Data do vencimento no mês (ano, mes), já ajustada para meses curtos. */
+function vencimentoNoMes(ano: number, mes: number, diaVencimento: number): string {
+  return iso(ano, mes, Math.min(diaVencimento, ultimoDiaDoMes(ano, mes)));
+}
+
+/** Dias de calendário de `de` até `ate`, contando só UM extremo (subtração). */
+function diasEntre(de: string, ate: string): number {
+  const [a1, m1, d1] = de.split("-").map(Number);
+  const [a2, m2, d2] = ate.split("-").map(Number);
+  const ms = Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1);
+  return Math.round(ms / 86400000);
 }
 
 /**
  * Quantos dias de aluguel a rescisão cobra.
  *
- * O aluguel que vence no dia X paga o período que TERMINA no dia X (do dia
- * seguinte ao vencimento anterior até X). Mês sempre de 30 dias. O dia da
- * saída conta. Exemplo do Cadu (vencimento 15):
- *   - saída 10/11 (antes): 30 − (15 − 10) = 25 dias (16/10 a 10/11);
+ * Regra do Cadu (09/dez/2026, #175): conta os dias de calendário do último
+ * vencimento até a saída, contando só UM extremo (é a subtração das datas).
+ * Valor do dia = aluguel / 30. Exemplo (vencimento 15):
+ *   - saída 09/11 (antes): de 15/10 a 09/11 = 25 dias;
+ *   - saída 10/11 (antes): de 15/10 a 10/11 = 26 dias;
  *   - saída 15/11 (no dia): 0 dias -- o recebimento do mês cobre até o dia 15;
- *   - saída 27/11 (depois): 27 − 15 = 12 dias (16/11 a 27/11).
- *
- * ⚠️ 09/dez/2026: a contagem antiga usava dias de calendário + 1 (10/11 dava
- * 27 dias). A forma de contar ainda está em confirmação com o Cadu (issue
- * #175): se mudar, muda SÓ aqui.
+ *   - saída 27/11 (depois): de 15/11 a 27/11 = 12 dias.
+ * Se a regra mudar, muda SÓ aqui.
  */
 export function diasDoProporcional(dataSaida: string, diaVencimento: number): DiasDoProporcional {
   const [ano, mes, dia] = dataSaida.split("-").map(Number);
@@ -73,21 +77,13 @@ export function diasDoProporcional(dataSaida: string, diaVencimento: number): Di
     return { situacao: "no_dia", dias: 0, inicio: dataSaida, fim: dataSaida };
   }
   if (dia > vencNoMes) {
-    return {
-      situacao: "depois",
-      dias: Math.min(30, dia - vencNoMes),
-      inicio: diaSeguinteAoVencimento(ano, mes, diaVencimento),
-      fim: dataSaida,
-    };
+    const inicio = vencimentoNoMes(ano, mes, diaVencimento);
+    return { situacao: "depois", dias: diasEntre(inicio, dataSaida), inicio, fim: dataSaida };
   }
   const mesAnterior = mes === 1 ? 12 : mes - 1;
   const anoAnterior = mes === 1 ? ano - 1 : ano;
-  return {
-    situacao: "antes",
-    dias: Math.max(0, 30 - (vencNoMes - dia)),
-    inicio: diaSeguinteAoVencimento(anoAnterior, mesAnterior, diaVencimento),
-    fim: dataSaida,
-  };
+  const inicio = vencimentoNoMes(anoAnterior, mesAnterior, diaVencimento);
+  return { situacao: "antes", dias: diasEntre(inicio, dataSaida), inicio, fim: dataSaida };
 }
 
 /** O que fazer com o recebimento REGULAR de aluguel do mês da saída. */

@@ -10,22 +10,22 @@ import {
 
 /** Issue #175 -- rescisão em um recebimento só. Exemplo do Cadu: aluguel 3.000, vaga 300, vence dia 15. */
 
-describe("diasDoProporcional (mês de 30 dias)", () => {
-  test("saída 10/11, vencimento 15: antes, 25 dias (16/10 a 10/11)", () => {
-    expect(diasDoProporcional("2026-11-10", 15)).toEqual({ situacao: "antes", dias: 25, inicio: "2026-10-16", fim: "2026-11-10" });
+describe("diasDoProporcional (dias de calendário, só um extremo)", () => {
+  test("saída 10/11, vencimento 15: antes, 26 dias (15/10 a 10/11)", () => {
+    expect(diasDoProporcional("2026-11-10", 15)).toEqual({ situacao: "antes", dias: 26, inicio: "2026-10-15", fim: "2026-11-10" });
   });
-  test("saída 27/11, vencimento 15: depois, 12 dias (16/11 a 27/11)", () => {
-    expect(diasDoProporcional("2026-11-27", 15)).toEqual({ situacao: "depois", dias: 12, inicio: "2026-11-16", fim: "2026-11-27" });
+  test("saída 27/11, vencimento 15: depois, 12 dias (15/11 a 27/11)", () => {
+    expect(diasDoProporcional("2026-11-27", 15)).toEqual({ situacao: "depois", dias: 12, inicio: "2026-11-15", fim: "2026-11-27" });
   });
   test("saída no próprio dia do vencimento: 0 dias", () => {
     expect(diasDoProporcional("2026-11-15", 15).situacao).toBe("no_dia");
     expect(diasDoProporcional("2026-11-15", 15).dias).toBe(0);
   });
-  test("JD. COLOMBO APTO 08: saída 09/11, vencimento 15 -> 24 dias", () => {
-    expect(diasDoProporcional("2026-11-09", 15).dias).toBe(24);
+  test("saída 09/11, vencimento 15 -> 25 dias", () => {
+    expect(diasDoProporcional("2026-11-09", 15).dias).toBe(25);
   });
   test("janeiro antes do vencimento usa dezembro do ano anterior", () => {
-    expect(diasDoProporcional("2027-01-05", 10)).toEqual({ situacao: "antes", dias: 25, inicio: "2026-12-11", fim: "2027-01-05" });
+    expect(diasDoProporcional("2027-01-05", 10)).toEqual({ situacao: "antes", dias: 26, inicio: "2026-12-10", fim: "2027-01-05" });
   });
   test("vencimento 31 em mês de 30 dias: dia 30 é o vencimento", () => {
     expect(diasDoProporcional("2026-11-30", 31).situacao).toBe("no_dia");
@@ -53,14 +53,14 @@ const base = {
 };
 
 describe("montarRescisao", () => {
-  test("antes do vencimento (10/11): 25 dias, base das taxas só aluguel+vaga+multa", () => {
+  test("antes do vencimento (10/11): 26 dias, base das taxas só aluguel+vaga+multa", () => {
     const r = montarRescisao({ ...base, dataSaida: "2026-11-10", acao: "apagar" });
-    expect(r.aluguelProporcional).toBe(2500);
-    expect(r.garagemProporcional).toBe(250);
+    expect(r.aluguelProporcional).toBe(2600);
+    expect(r.garagemProporcional).toBe(260);
     expect(r.caucao).toBe(-6000);
     expect(r.desconto).toBe(-100);
-    expect(r.baseDasTaxas).toBe(3750);
-    expect(r.total).toBe(-6000 + 1000 + 3750 - 100);
+    expect(r.baseDasTaxas).toBe(3860);
+    expect(r.total).toBe(-6000 + 1000 + 3860 - 100);
     expect(r.breakdown.map((l) => l.description)).toEqual([
       "Caução Corrigido p/ Devolução",
       "Despesas Adicionais",
@@ -80,9 +80,9 @@ describe("montarRescisao", () => {
 
   test("antes do vencimento com mês já pago: crédito negativo", () => {
     const r = montarRescisao({ ...base, dataSaida: "2026-11-10", acao: "manter_com_credito" });
-    expect(r.aluguelProporcional).toBe(-500);
-    expect(r.garagemProporcional).toBe(-50);
-    expect(r.baseDasTaxas).toBe(450);
+    expect(r.aluguelProporcional).toBe(-400);
+    expect(r.garagemProporcional).toBe(-40);
+    expect(r.baseDasTaxas).toBe(560);
   });
 
   test("no dia do vencimento: sem linhas de proporcional", () => {
