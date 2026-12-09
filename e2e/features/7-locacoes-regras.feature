@@ -19,10 +19,10 @@ Funcionalidade: Regras de Negócio de Locações
     Dado que existe uma locação ativa do cenário
     E que existe uma locação encerrada do cenário
     Quando acesso a página "/rentals"
-    Então o filtro de Status está com "Ativo" selecionado
+    Então o filtro de Status está com "Ativas" selecionado
     E vejo a locação ativa do cenário na lista
     E NÃO vejo a locação encerrada do cenário na lista
-    Quando seleciono o filtro de Status "Encerrado"
+    Quando seleciono o filtro de Status "Encerradas"
     Então vejo a locação encerrada do cenário na lista
     E NÃO vejo a locação ativa do cenário na lista
 
@@ -202,7 +202,7 @@ Funcionalidade: Regras de Negócio de Locações
   Cenário: Locação Encerrada continua com os botões de ação disponíveis
     Dado uma locação já encerrada de verdade (rescindida)
     Quando procuro por essa locação encerrada na tela de Locações
-    Então o status dela deve aparecer como "Encerrado"
+    Então o status dela deve aparecer como "Encerrada"
     E todos os botões de ação da locação encerrada devem estar disponíveis
 
   # ✅ NOVO: Testa carregamento de parcelas ao visualizar locação
@@ -379,6 +379,20 @@ Funcionalidade: Regras de Negócio de Locações
     E salvo as alterações
     Então os pagamentos futuros devem ser atualizados para "2800.00"
     E os pagamentos já pagos devem manter o valor original
+
+  # Issue #173 (Cadu, 09/dez/2026): LEMOS APTO 05 (encerrada, aluguel 1.500)
+  # abria mostrando 1.600 -- o valor ATUAL do imóvel -- no combo e no bloco
+  # verde, e salvar pelo Editar regravava o aluguel e reativava a locação.
+  # Locação encerrada é uma foto do momento em que foi encerrada.
+  @sistemaCompleto
+  Cenário: Locação encerrada mantém o próprio valor quando o imóvel muda de valor
+    Dado que existe uma locação encerrada com aluguel de "1500.00"
+    Quando o valor do imóvel dessa locação muda para "1600.00"
+    E abro a locação encerrada do cenário
+    Então o combo do imóvel da locação mostra "R$ 1.500,00"
+    E o bloco verde da locação mostra aluguel "R$ 1.500,00" e total "R$ 1.500,00"
+    Quando clico em Editar e salvo a locação encerrada sem mudar nada
+    Então no banco a locação continua encerrada com aluguel de "1500.00"
 
   # ⚠️ 29/set/2026 — ficou vermelho por culpa do SISTEMA (issue #113): a tela
   # de Recebimentos só recebia as 1.000 linhas de vencimento mais recente e o

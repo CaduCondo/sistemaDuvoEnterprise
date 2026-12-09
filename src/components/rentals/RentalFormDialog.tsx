@@ -1,3 +1,4 @@
+import { valorBaseDoAluguel } from "@/lib/valorAluguelLocacao";
 import { useState, useEffect, useCallback, memo, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -314,6 +315,9 @@ export const RentalFormDialog = memo(function RentalFormDialog({
 
   // ✅ CORREÇÃO: Mover selectedProperty para ANTES do useEffect
   const selectedProperty = propertiesToDisplay.find(p => p.id === selectedPropertyId);
+  // #173: locação encerrada mostra e grava o valor DELA, não o valor atual do
+  // imóvel (que pode ter mudado para novas locações). Ativa/nova: valor do imóvel.
+  const valorDoAluguel = valorBaseDoAluguel(rental, selectedProperty);
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -326,7 +330,7 @@ export const RentalFormDialog = memo(function RentalFormDialog({
       startDate,
       endDate: endDate || null,
       paymentDay,
-      baseRent: selectedProperty?.value || selectedProperty?.monthlyRent || 0,
+      baseRent: valorDoAluguel,
       depositAmount,
       hasGarage,
       garageValue,
@@ -392,7 +396,7 @@ export const RentalFormDialog = memo(function RentalFormDialog({
       return;
     }
 
-    const baseRent = propertySelected.value || propertySelected.monthlyRent || 0;
+    const baseRent = valorBaseDoAluguel(rental, propertySelected);
     const garageAmount = hasGarage && garageValue ? parseMoneyMaskToNumber(garageValue) : 0;
     let totalValue = baseRent + garageAmount;
     totalValue = parseFloat(totalValue.toFixed(2));
@@ -470,8 +474,13 @@ export const RentalFormDialog = memo(function RentalFormDialog({
         depositInstallment2DueDate: depositInstallmentsTotal >= 2 ? (depositInstallment2PaymentDate || undefined) : undefined,
         depositInstallment3: depositInstallmentsTotal === 3 ? (parseMoneyMaskToNumber(depositInstallment3) || undefined) : undefined,
         depositInstallment3DueDate: depositInstallmentsTotal === 3 ? (depositInstallment3PaymentDate || undefined) : undefined,
-        status: "active" as const,
-        isActive: true,
+        // #173: antes mandava SEMPRE "active" -- salvar uma locação encerrada
+        // (Editar > Salvar) a reativava sem ninguém pedir. Agora a edição mantém
+        // o status que ela tem (não manda status nenhum); reativar continua
+        // acontecendo só quando a data fim é estendida para o futuro
+        // (rentalService.update, isReactivating), que também cuida do inquilino.
+        status: rental ? undefined : ("active" as const),
+        isActive: rental ? undefined : true,
         attachments: attachments, // ✅ Agora é Attachment[] corretamente
         contractAttachments: [],
         hasGarage: hasGarage,
@@ -764,7 +773,7 @@ export const RentalFormDialog = memo(function RentalFormDialog({
                             </span>
                             <span className="text-muted-foreground">•</span>
                             <span className="text-sm font-semibold text-emerald-600">
-                              {formatCurrency(property.value || 0)}
+                              {formatCurrency(valorBaseDoAluguel(rental, property))}
                             </span>
                           </div>
                         </SelectItem>
@@ -1194,8 +1203,8 @@ export const RentalFormDialog = memo(function RentalFormDialog({
             <div className="space-y-2">
               <div className="flex justify-between items-center text-sm">
                 <span className="text-emerald-900 dark:text-emerald-100">Valor do Aluguel:</span>
-                <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                  {formatCurrency(selectedProperty?.value || 0)}
+                <span className="font-semibold text-emerald-700 dark:text-emerald-300" data-testid="rental-valor-aluguel">
+                  {formatCurrency(valorDoAluguel)}
                 </span>
               </div>
               {hasGarage && (
@@ -1208,7 +1217,7 @@ export const RentalFormDialog = memo(function RentalFormDialog({
               )}
               <div className="flex justify-between items-center pt-2 border-t border-emerald-200 dark:border-emerald-800">
                 <span className="font-bold text-emerald-900 dark:text-emerald-100">Valor Total:</span>
-                <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400" data-testid="rental-valor-total">
                   {formatCurrency(calculateTotal)}
                 </span>
               </div>
@@ -1239,7 +1248,7 @@ export const RentalFormDialog = memo(function RentalFormDialog({
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-blue-900 dark:text-blue-100">Aluguel Proporcional:</span>
                     <span className="font-semibold text-blue-700 dark:text-blue-300">
-                      {formatCurrency(((selectedProperty?.value || 0) / 30 * proportionalRentInfo.days))}
+                      {formatCurrency((valorDoAluguel / 30 * proportionalRentInfo.days))}
                     </span>
                   </div>
                   

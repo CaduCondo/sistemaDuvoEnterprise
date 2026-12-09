@@ -1262,6 +1262,10 @@ Para cada mês do contrato:
 > IMÓVEL.** Na tela de Locação ele aparece só para leitura (o formulário
 > mostra o valor do imóvel escolhido, sem campo para editar).
 >
+> ⚠️ Isso vale só para locação **ativa**. Locação **encerrada** guarda o
+> próprio valor e não acompanha mais o imóvel (issue #173, ver "4.1 Status
+> Disponíveis").
+>
 > Então, para reajustar o aluguel de uma locação em andamento, o caminho é:
 >
 > 1. Editar o **imóvel** e gravar o valor novo.
@@ -1411,7 +1415,26 @@ Se security_deposit > 0 e deposit_installments > 0:
 
 **4.1 Status Disponíveis**
 - `status = 'active'`: Locação ativa/vigente
-- `status = 'ended'` ou `'terminated'`: Locação encerrada/rescindida
+- `status = 'ended'` ou `'terminated'`: Locação **Encerrada**
+
+> 📌 **Um nome só: "Encerrada"** (pedido do Cadu, 09/dez/2026, issue #174).
+> "Encerrada", "rescindida" e o antigo "Cancelada" da aba Cauções são a mesma
+> situação: a locação não vale mais. `terminated` é só um nome antigo do banco
+> (1 locação em PROD, de um caminho de encerrar que a tela não usa mais).
+> Em todas as telas aparece **Encerrada** (etiqueta) e **Encerradas** (filtro).
+> Locação **excluída** (`deleted`) é outra coisa: não aparece em tela nenhuma.
+
+> 📸 **Locação encerrada é uma foto** (issue #173, 09/dez/2026). Ela guarda
+> o valor de aluguel da época. Se depois o imóvel mudar de valor para novas
+> locações, a locação encerrada continua mostrando o valor dela (combo do
+> imóvel, "Valor do Aluguel" e "Valor Total"). Clicar em Editar e salvar uma
+> locação encerrada não muda o aluguel dela nem a reativa. Ela só volta a
+> ficar ativa se a **Data Fim** for estendida para uma data futura.
+>
+> Passo a passo para conferir:
+> 1. Locações → filtro **Encerradas** → abra a locação.
+> 2. O valor no combo do imóvel e no bloco verde é o mesmo da coluna
+>    **Valor** da lista (o valor da locação), e não o valor atual do imóvel.
 
 > ⚠️ **Corrigido em 11/set/2026** (bug reportado pelo Cadu: filtro de
 > Status na tela de Locações não filtrava direito). O campo `status` é
@@ -2257,7 +2280,7 @@ configuração:
    - Útil para ajustes ou correções
    - Recalcula totais automaticamente
 
-4. **Valor Devolvido** (apenas contratos cancelados):
+4. **Valor Devolvido** (apenas locações encerradas):
    - Campo: `rentals.returned_deposit_amount`
    - Exibido apenas quando filtro ≠ "Ativas"
    - Mesclado (rowspan) - um valor por locação
@@ -2265,9 +2288,9 @@ configuração:
 
 ### Valor Devolvido
 
-**Funcionalidade para contratos cancelados:**
+**Funcionalidade para locações encerradas:**
 
-Quando um contrato é cancelado/rescindido, o sistema permite registrar o valor do caução que foi devolvido ao inquilino.
+Quando uma locação é encerrada (rescisão), o sistema permite registrar o valor do caução que foi devolvido ao inquilino.
 
 **Campo:** `returned_deposit_amount` na tabela `rentals`
 
@@ -2902,7 +2925,7 @@ Onde fica guardado: tabela `fee_payment_history` (uma linha por taxa/ano/mês). 
 
 **4.1 Valor Bruto Esperado**
 - **Fórmula**: Soma de `amount` de todas as parcelas de caução
-- **Filtro**: Status de locação (ativo/inativo/todos)
+- **Filtro**: Status de locação (Ativas/Encerradas/Todas)
 - **Query**:
 ```sql
 SELECT SUM(amount)
@@ -3001,7 +3024,8 @@ SENÃO:
 - Muda cor da linha automaticamente (verde = recebido)
 
 **5.7 Filtro de Status de Locação**
-- Dropdown: **Ativas** / **Inativas** / **Todas** (padrão: Ativas)
+- Dropdown: **Ativas** / **Encerradas** / **Todas** (padrão: Ativas).
+  Até 09/dez/2026 o segundo se chamava "Canceladas" (issue #174).
 - Filtra por `rentals.status === "active"` (não por `is_active`)
 - Atualiza KPIs e tabela automaticamente
 - **Exceção (desde 07/set/2026, correção do bug #79):** ao processar a
@@ -3009,9 +3033,13 @@ SENÃO:
   "Efeitos da Rescisão" nas Regras de Locação) no mesmo instante em que o
   Recebimento de Rescisão é criado — mas, enquanto esse recebimento ainda
   estiver **pendente** de receber, a locação continua aparecendo em
-  **Ativas** também. Só sai de "Ativas" (ficando só em "Inativas"/"Todas")
-  depois que esse recebimento for marcado como recebido. Isso evita que a
-  rescisão suma da aba assim que é criada.
+  **Ativas** também, com a etiqueta **"Encerrada · rescisão em aberto"**
+  ao lado do nome do inquilino. Só sai de "Ativas" depois que esse
+  recebimento for marcado como recebido. Isso evita que a rescisão suma da
+  aba enquanto ainda há dinheiro a acertar.
+- **Encerradas** mostra SEMPRE toda locação encerrada, com ou sem rescisão
+  em aberto (issue #174 — antes, a encerrada com rescisão em aberto não
+  aparecia ali, e o Cadu não achou a LEMOS APTO 05).
 
 **5.8 Linha de Totais**
 ```

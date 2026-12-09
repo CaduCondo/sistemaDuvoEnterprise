@@ -591,7 +591,7 @@ async function abrirDialogoDeRescisao(world: CustomWorld) {
     // Locação já rescindida some do filtro "Ativo" (trocar a data de uma
     // rescisão que já foi feita): muda o filtro para "Todos".
     await page.locator('#rentals-status-filter').click();
-    await page.getByRole('option', { name: 'Todos' }).click();
+    await page.getByRole('option', { name: 'Todas', exact: true }).click();
     await page.waitForTimeout(1000);
   }
 
