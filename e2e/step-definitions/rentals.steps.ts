@@ -2169,10 +2169,10 @@ When('procuro por essa locação encerrada na tela de Locações', async functio
   await this.page.goto('/rentals');
   await this.page.waitForLoadState('domcontentloaded');
 
-  // O filtro de Status começa em "Ativo" -- uma locação encerrada some da
-  // lista até trocar pra "Encerrado" ou "Todos".
+  // O filtro de Status começa em "Ativas" -- uma locação encerrada some da
+  // lista até trocar pra "Encerradas" ou "Todas" (#174).
   await this.page.locator('#rentals-status-filter').click();
-  await this.page.getByRole('option', { name: 'Encerrado', exact: true }).click();
+  await this.page.getByRole('option', { name: 'Encerradas', exact: true }).click();
   await this.page.waitForTimeout(300);
 
   const busca = this.page.locator('#rentals-search-input');
@@ -2228,4 +2228,59 @@ Then('o card da locação na lista deve mostrar {string} como valor do aluguel',
   const texto = (await card.innerText()).replace(/\s+/g, ' ');
   expect(texto, `o card deveria mostrar o valor total R$ ${formatado} (aluguel + garagem), mas mostrou: ${texto}`)
     .toContain(`R$ ${formatado}`);
+});
+
+
+// ---------------------------------------------------------------------------
+// Issue #173 (Cadu, 09/dez/2026): locação encerrada é uma foto -- não muda
+// quando o imóvel muda de valor para novas locações.
+// ---------------------------------------------------------------------------
+Given('que existe uma locação encerrada com aluguel de {string}', async function (this: any, valor: string) {
+  // Data fim no passado: se fosse no futuro, salvar a locação a REATIVARIA de
+  // propósito (rentalService.update, isReactivating) -- não é o que se testa aqui.
+  const rental = await criarLocacaoAtivaDeTeste(this, parseFloat(valor), { fim: '2026-11-30' });
+  await this.updateRental(rental.id, { status: 'ended' });
+});
+
+When('abro a locação encerrada do cenário', async function (this: any) {
+  await this.page.goto('/rentals');
+  await this.page.waitForLoadState('domcontentloaded');
+  await this.page.locator('#rentals-status-filter').click();
+  await this.page.getByRole('option', { name: 'Encerradas', exact: true }).click();
+  await this.page.locator('#rentals-search-input').fill(this.tenantName);
+  await this.page.waitForTimeout(800);
+  await this.page.getByText(this.tenantName).first().click();
+  await expect(this.page.locator('#rental-form-edit')).toBeVisible({ timeout: 10000 });
+});
+
+Then('o combo do imóvel da locação mostra {string}', async function (this: any, esperado: string) {
+  // formatCurrency usa espaço "duro" depois do R$: normaliza antes de comparar.
+  await expect
+    .poll(
+      async () => ((await this.page.locator('#rental-property').textContent()) || '').replace(/\s/g, ' '),
+      { message: 'o combo do imóvel da locação encerrada mostra o valor atual do imóvel, e não o da locação (#173)' }
+    )
+    .toContain(esperado);
+});
+
+Then('o bloco verde da locação mostra aluguel {string} e total {string}', async function (this: any, aluguel: string, total: string) {
+  const normalizar = (t: string | null) => (t || '').replace(/\s/g, ' ').trim();
+  await expect.poll(async () => normalizar(await this.page.getByTestId('rental-valor-aluguel').textContent())).toBe(aluguel);
+  await expect.poll(async () => normalizar(await this.page.getByTestId('rental-valor-total').textContent())).toBe(total);
+});
+
+When('clico em Editar e salvo a locação encerrada sem mudar nada', async function (this: any) {
+  await this.page.locator('#rental-form-edit').click();
+  await this.page.waitForTimeout(500);
+  await this.page.locator('#rental-form-submit').click();
+  const alerta = this.page.getByRole('alertdialog');
+  await expect(alerta, 'o aviso de sucesso não apareceu depois de salvar a locação').toBeVisible({ timeout: 15000 });
+  await alerta.getByRole('button', { name: /^OK$/i }).click();
+  await expect(this.page.locator('#rental-form-submit')).toBeHidden({ timeout: 15000 });
+});
+
+Then('no banco a locação continua encerrada com aluguel de {string}', async function (this: any, valor: string) {
+  const locacao = await this.getRental(this.rentalId);
+  expect(locacao.status, 'salvar a locação encerrada a reativou (#173)').toBe('ended');
+  expect(Number(locacao.rent_value), 'salvar a locação encerrada regravou o aluguel com o valor do imóvel (#173)').toBe(parseFloat(valor));
 });
