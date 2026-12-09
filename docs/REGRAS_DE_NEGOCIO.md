@@ -2403,17 +2403,22 @@ O aluguel que vence no dia 15 paga o período que **termina** no dia 15.
 
 | Data da saída | Recebimento de 11/2026 | O que a Rescisão cobra |
 |---|---|---|
-| **Antes** do dia 15 (ex.: 10/11), mês **pendente** | É **apagado** (o aluguel não vai mais até o dia 15) | Proporcional de **25 dias** (30 − 5): R$ 2.500,00 + R$ 250,00 |
-| **Antes** do dia 15, mês já **pago** ou **parcial** | **Fica** (não se apaga dinheiro recebido) | **Crédito**: proporcional − mês cheio = −R$ 500,00 e −R$ 50,00 |
+| **Antes** do dia 15 (ex.: 10/11), mês **pendente** | É **apagado** (o aluguel não vai mais até o dia 15) | Proporcional de **26 dias** (15/10 a 10/11): R$ 2.600,00 + R$ 260,00 |
+| **Antes** do dia 15, mês já **pago** ou **parcial** | **Fica** (não se apaga dinheiro recebido) | **Crédito**: proporcional − mês cheio = −R$ 400,00 e −R$ 40,00 |
 | **No** dia 15 | **Fica**, cheio | Sem proporcional |
-| **Depois** do dia 15 (ex.: 27/11) | **Fica**, cheio, vencendo no dia 15 | Proporcional de **12 dias** (16 a 27): R$ 1.200,00 + R$ 120,00 |
+| **Depois** do dia 15 (ex.: 27/11) | **Fica**, cheio, vencendo no dia 15 | Proporcional de **12 dias** (15/11 a 27/11): R$ 1.200,00 + R$ 120,00 |
 
-Passo a passo da contagem (mês sempre de 30 dias, o dia da saída conta):
-- **antes** do vencimento: 30 − (dia do vencimento − dia da saída). 10/11 → 30 − 5 = 25;
-- **depois** do vencimento: dia da saída − dia do vencimento. 27/11 → 27 − 15 = 12.
+Passo a passo da contagem (regra do Cadu, 09/dez/2026):
+- contar os **dias de calendário** do **último vencimento** até a **data da
+  saída**, contando **só um extremo** (é a conta de subtrair as datas);
+- **antes** do vencimento: último vencimento é o do mês anterior. 10/11 → de
+  15/10 a 10/11 = **26 dias**; 09/11 → **25 dias**;
+- **depois** do vencimento: último vencimento é o do próprio mês. 27/11 → de
+  15/11 a 27/11 = **12 dias**;
+- valor do dia = aluguel (ou vaga) ÷ 30.
 
-> ⚠️ A forma de contar os dias está em confirmação com o Cadu (#175). Se mudar,
-> muda só em `src/lib/rescisaoUnica.ts`.
+> A regra mora só em `src/lib/rescisaoUnica.ts`. A rescisão do JD. COLOMBO
+> APTO 08, gravada antes com 26 dias, ficou como está (decisão do Cadu).
 
 Em **todos** os casos:
 - a multa (cláusula do contrato) entra na Rescisão;
