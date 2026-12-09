@@ -1,3 +1,4 @@
+import { valorBaseDoAluguel } from "@/lib/valorAluguelLocacao";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { calculateFirstInstallment } from "@/services/paymentService";
 import { formatCurrency } from "@/lib/masks";
@@ -354,13 +355,14 @@ export function useRentalForm({
   // Calcular total (MEMOIZADO)
   const calculateTotal = useMemo((): number => {
     const property = getSelectedProperty();
-    const propertyValue = property?.value || 0;
+    // #173: locação encerrada usa o valor gravado nela (ver valorAluguelLocacao.ts).
+    const propertyValue = valorBaseDoAluguel(rental, property);
     const garage = hasGarage
       ? parseFloat(garageValue.replace(/[^\d,]/g, "").replace(",", ".") || "0")
       : 0;
     
     return propertyValue + garage;
-  }, [getSelectedProperty, hasGarage, garageValue]);
+  }, [getSelectedProperty, hasGarage, garageValue, rental]);
 
   return {
     // Estado

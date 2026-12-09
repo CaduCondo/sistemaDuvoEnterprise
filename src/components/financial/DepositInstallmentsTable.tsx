@@ -235,36 +235,31 @@ export function DepositInstallmentsTable({
     fetchData();
   }, [fetchData]);
 
-  // 🔥 FILTRAR DADOS APÓS CARREGAMENTO, BASEADO NO FILTRO SELECIONADO
-  const filteredData = useMemo(() => {
-    // 🩹 #79: uma locação recém-rescindida vira status "ended" sozinha (ver
-    // rentalService.checkAndUpdateExpiredRentals, que roda a cada tela e
-    // encerra qualquer locação cuja end_date já passou) assim que a rescisão
-    // grava a end_date da rescisão. Sem isso, o Recebimento de Rescisão some
-    // da aba "Ativas" no mesmo instante em que é criado, porque o filtro
-    // padrão só olha rental.status === "active". Enquanto o Recebimento de
-    // Rescisão daquela locação ainda estiver "pending", ela continua
-    // aparecendo em "Ativas" — some de lá só depois de recebido, quando passa
-    // a fazer sentido só olhar em "Inativas"/"Todas".
-    const temRescisaoPendente = (inst: any) => {
-      const rescisao = terminationByRental[inst.rental_id];
-      return !!rescisao && rescisao.status !== "paid";
-    };
+  // 🩹 #79: uma locação recém-rescindida vira status "ended" sozinha (ver
+  // rentalService.checkAndUpdateExpiredRentals). Enquanto o Recebimento de
+  // Rescisão dela estiver em aberto, ela continua TAMBÉM em "Ativas" (há
+  // dinheiro a acertar), marcada com "Encerrada · rescisão em aberto".
+  const temRescisaoPendente = useCallback((rentalId: string) => {
+    const rescisao = terminationByRental[rentalId];
+    return !!rescisao && rescisao.status !== "paid";
+  }, [terminationByRental]);
 
+  // 🔥 FILTRAR DADOS APÓS CARREGAMENTO, BASEADO NO FILTRO SELECIONADO
+  // #174 (Cadu, 09/dez/2026): o filtro se chamava "Canceladas" e escondia a
+  // locação encerrada enquanto a rescisão estava em aberto -- o Cadu procurou
+  // a LEMOS APTO 05 (encerrada) em "Canceladas" e não achou. Agora o nome é
+  // "Encerradas" (o mesmo da tela de Locações) e toda locação encerrada
+  // ("ended" ou o antigo "terminated") aparece SEMPRE lá.
+  const filteredData = useMemo(() => {
     if (statusFilter === "all") {
-      console.log("📊 Mostrando TODAS as locações:", data.length);
       return data;
     } else if (statusFilter === "active") {
-      const activeData = data.filter((inst) => inst.rental?.status === "active" || temRescisaoPendente(inst));
-      console.log("📊 Mostrando locações ATIVAS:", activeData.length);
-      return activeData;
+      return data.filter((inst) => inst.rental?.status === "active" || temRescisaoPendente(inst.rental_id));
     } else if (statusFilter === "inactive") {
-      const inactiveData = data.filter((inst) => inst.rental?.status !== "active" && !temRescisaoPendente(inst));
-      console.log("📊 Mostrando locações INATIVAS:", inactiveData.length);
-      return inactiveData;
+      return data.filter((inst) => inst.rental?.status !== "active");
     }
     return data;
-  }, [data, statusFilter, terminationByRental]);
+  }, [data, statusFilter, temRescisaoPendente]);
 
   const handleSort = useCallback((field: SortField) => {
     if (sortField === field) {
@@ -814,7 +809,7 @@ export function DepositInstallmentsTable({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="active">Ativas</SelectItem>
-                    <SelectItem value="inactive">Canceladas</SelectItem>
+                    <SelectItem value="inactive">Encerradas</SelectItem>
                     <SelectItem value="all">Todas as Locações</SelectItem>
                   </SelectContent>
                 </Select>
@@ -930,11 +925,12 @@ export function DepositInstallmentsTable({
                         className="hover:bg-gray-50"
                         // Ganchos dos testes automatizados (#95/#76/#98):
                         // identificam a linha pela parcela, pela locação, e
-                        // pelo status da locação (ativa/cancelada) -- sem
+                        // pelo status da locação (ativa/encerrada) -- sem
                         // depender de posição nem de texto na tela.
                         data-installment={installment.installment_number}
                         data-rental={rentalId}
                         data-rental-status={rental?.status || "unknown"}
+                        data-rescisao-aberta={temRescisaoPendente(rentalId) ? "true" : "false"}
                       >
                         {/* Local - mesclado - SEM COLORAÇÃO */}
                         {shouldRenderCell(rentalId, index) && (
@@ -954,6 +950,16 @@ export function DepositInstallmentsTable({
                         {shouldRenderCell(rentalId, index) && (
                           <TableCell rowSpan={getRowSpan(rentalId)}>
                             {tenant?.name || "N/A"}
+                            {/* #174: na lista de Ativas/Todas, deixa claro que a locação já foi encerrada. */}
+                            {statusFilter !== "inactive" && rental?.status && rental.status !== "active" && (
+                              <Badge
+                                variant="outline"
+                                className="ml-2 bg-gray-100 text-gray-600 border-gray-300 whitespace-nowrap"
+                                data-testid="badge-locacao-encerrada"
+                              >
+                                {temRescisaoPendente(rentalId) ? "Encerrada · rescisão em aberto" : "Encerrada"}
+                              </Badge>
+                            )}
                           </TableCell>
                         )}
 

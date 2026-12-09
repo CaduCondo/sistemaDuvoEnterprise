@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { criarClienteSupabaseAdmin } from "@/lib/supabaseServidor";
 import { exigirSessao } from "@/lib/apiAuth";
-import { arredondarCentavos, taxasDoSistemaPorMes, type TipoTaxa } from "@/lib/historicoTaxas";
+import { arredondarCentavos, regrasDaConfig, taxasDoSistemaPorMes, type TipoTaxa } from "@/lib/historicoTaxas";
 
 /**
  * Histórico anual de pagamento das Taxas Adm e Ger (issue #156).
@@ -35,7 +35,7 @@ function lerAno(valor: unknown): number | null {
 
 async function taxasDoSistema(supabase: ReturnType<typeof criarClienteSupabaseAdmin>, ano: number, tipo: TipoTaxa) {
   const [config, isentosAdm, isentosGer] = await Promise.all([
-    supabase.from("configs").select("admin_fee_percentage, management_fee_percentage").maybeSingle(),
+    supabase.from("configs").select("admin_fee_percentage, management_fee_percentage, fee_mode, admin_fee_fixed_amount, management_fee_fixed_amount, fixed_fee_start").maybeSingle(),
     supabase.from("admin_fee_exempt_locations").select("location_id"),
     supabase.from("management_fee_exempt_locations").select("location_id"),
   ]);
@@ -57,12 +57,16 @@ async function taxasDoSistema(supabase: ReturnType<typeof criarClienteSupabaseAd
     if (!data || data.length < TAMANHO_PAGINA) break;
   }
 
-  const meses = taxasDoSistemaPorMes(recebimentos, {
-    percentualAdm: (config.data as any)?.admin_fee_percentage ?? 5,
-    percentualGer: (config.data as any)?.management_fee_percentage ?? 3,
-    locaisIsentosAdm: (isentosAdm.data || []).map((e: any) => e.location_id),
-    locaisIsentosGer: (isentosGer.data || []).map((e: any) => e.location_id),
-  });
+  // #172: meses a partir do início do valor fechado mostram o valor fechado.
+  const meses = taxasDoSistemaPorMes(
+    recebimentos,
+    regrasDaConfig(
+      config.data,
+      (isentosAdm.data || []).map((e: any) => e.location_id),
+      (isentosGer.data || []).map((e: any) => e.location_id)
+    ),
+    ano
+  );
   return tipo === "admin" ? meses.adm : meses.ger;
 }
 

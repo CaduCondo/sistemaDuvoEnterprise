@@ -142,11 +142,11 @@ Funcionalidade: Gestão de Cauções
     E o total de cauções é recalculado
 
   @sistemaCompleto
-  Cenário: Registrar valor devolvido em contrato cancelado
-    Dado que existe uma locação cancelada
+  Cenário: Registrar valor devolvido em locação encerrada
+    Dado que existe uma locação encerrada
     E a locação tinha caução de 1200.00
     Quando acesso o relatório financeiro de cauções
-    E seleciono filtro "Canceladas"
+    E seleciono filtro "Encerradas"
     E clico para editar valor devolvido
     E altero o valor para 900.00
     E salvo a alteração
@@ -155,19 +155,31 @@ Funcionalidade: Gestão de Cauções
 
   @sistemaCompleto
   Cenário: Filtrar cauções por status de locação
-    Dado que existem locações ativas e canceladas com caução
+    Dado que existem locações ativas e encerradas com caução
     Quando acesso o relatório financeiro de cauções
     E seleciono filtro "Ativas"
     Então vejo apenas parcelas de locações ativas
     E não vejo a coluna "Valor Devolvido"
 
   @sistemaCompleto
-  Cenário: Visualizar valor devolvido apenas em locações inativas
-    Dado que existem locações ativas e canceladas com caução
+  Cenário: Visualizar valor devolvido apenas em locações encerradas
+    Dado que existem locações ativas e encerradas com caução
     Quando acesso o relatório financeiro de cauções
-    E seleciono filtro "Canceladas"
-    Então vejo apenas parcelas de locações canceladas
+    E seleciono filtro "Encerradas"
+    Então vejo apenas parcelas de locações encerradas
     E vejo a coluna "Valor Devolvido"
+
+  # Issue #174 (Cadu, 09/dez/2026): a LEMOS APTO 05, encerrada e com a
+  # devolução da rescisão ainda em aberto, só aparecia em "Ativas" e não no
+  # filtro de encerradas (que se chamava "Canceladas").
+  @sistemaCompleto
+  Cenário: Locação encerrada com rescisão em aberto aparece em Encerradas e marcada em Ativas
+    Dado que existe uma locação encerrada com o Recebimento de Rescisão em aberto
+    Quando acesso o relatório financeiro de cauções
+    E seleciono filtro "Encerradas"
+    Então vejo a locação encerrada do cenário na aba Cauções
+    Quando seleciono filtro "Ativas"
+    Então vejo a locação encerrada do cenário na aba Cauções marcada "Encerrada · rescisão em aberto"
 
   @sistemaCompleto
   Cenário: KPIs do relatório de cauções

@@ -1,5 +1,6 @@
 import { comoReceita } from "@/lib/rescisaoUnica";
 import { useState, useEffect, useMemo, useRef } from "react";
+import { regrasDaConfig, usaValorFechado } from "@/lib/historicoTaxas";
 import { supabase } from "@/integrations/supabase/client";
 import { calculateContractAlert } from "@/lib/contractAlerts";
 import { dataLocalISO, dataDoBanco } from "@/lib/dateLocal";
@@ -435,6 +436,14 @@ export function useDashboardData(
             overdueAmount += expectedAmountValue;
           }
         });
+
+        // #172: a partir do início do valor fechado (jan/2027), a taxa do mês
+        // é o valor fechado da configuração, não a porcentagem do recebido.
+        const regrasTaxas = regrasDaConfig(config, exemptIds, managementFeeExemptIds);
+        if (usaValorFechado(regrasTaxas, year, month)) {
+          adminFees = regrasTaxas.valorFechado!.adm;
+          managementFees = regrasTaxas.valorFechado!.ger;
+        }
 
         // Processar despesas do mês
         const expensesData = expensesResult.data || [];
