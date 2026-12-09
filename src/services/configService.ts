@@ -46,6 +46,10 @@ const mapConfigFromDb = (data: any): CompanyConfig => ({
   interest_rate_percentage: Number(data.interest_rate_percentage),
   late_fee_percentage: Number(data.late_fee_percentage),
   management_fee_percentage: Number(data.management_fee_percentage),
+  fee_mode: data.fee_mode === "fixed" ? "fixed" : "percentage",
+  admin_fee_fixed_amount: Number(data.admin_fee_fixed_amount) || 0,
+  management_fee_fixed_amount: Number(data.management_fee_fixed_amount) || 0,
+  fixed_fee_start: data.fixed_fee_start || "2027-01-01",
   logo_url: data.logo_url || null,
   primary_color: data.primary_color || null,
   secondary_color: data.secondary_color || null,
@@ -87,7 +91,12 @@ export const updateConfig = async (config: CompanyConfig) => {
       management_fee_percentage: config.management_fee_percentage || 0,
       late_fee_percentage: config.late_fee_percentage,
       interest_rate_percentage: config.interest_rate_percentage,
-    })
+      // #172
+      fee_mode: config.fee_mode === "fixed" ? "fixed" : "percentage",
+      admin_fee_fixed_amount: config.admin_fee_fixed_amount || 0,
+      management_fee_fixed_amount: config.management_fee_fixed_amount || 0,
+      fixed_fee_start: config.fixed_fee_start || "2027-01-01",
+    } as any)
     .eq("id", config.id); 
   
   if (error) throw error;

@@ -71,7 +71,10 @@ import {
   applyCepMask,
   parsePercentageToFloat,
   formatPercentage,
-  applyPercentageMask
+  applyPercentageMask,
+  formatCurrency,
+  formatCurrencyInput,
+  parseCurrency
 } from "@/lib/masks";
 
 // Types
@@ -145,6 +148,11 @@ export default function Settings() {
   const [managementFee, setManagementFee] = useState("0,000");
   const [lateFee, setLateFee] = useState("0,000");
   const [interestRate, setInterestRate] = useState("0,000");
+  // #172: porcentagem ou valor fechado mensal (a partir de um mês)
+  const [feeMode, setFeeMode] = useState<"percentage" | "fixed">("percentage");
+  const [adminFeeFixed, setAdminFeeFixed] = useState("R$ 0,00");
+  const [managementFeeFixed, setManagementFeeFixed] = useState("R$ 0,00");
+  const [fixedFeeStart, setFixedFeeStart] = useState("2027-01");
 
   // Locations State
   const [locations, setLocations] = useState<Location[]>([]);
@@ -262,6 +270,10 @@ export default function Settings() {
         setManagementFee(formatPercentage(data.management_fee_percentage || 0));
         setLateFee(formatPercentage(data.late_fee_percentage));
         setInterestRate(formatPercentage(data.interest_rate_percentage));
+        setFeeMode(data.fee_mode === "fixed" ? "fixed" : "percentage");
+        setAdminFeeFixed(formatCurrency(data.admin_fee_fixed_amount || 0));
+        setManagementFeeFixed(formatCurrency(data.management_fee_fixed_amount || 0));
+        setFixedFeeStart((data.fixed_fee_start || "2027-01-01").slice(0, 7));
       }
     } catch (error) {
       console.error("Erro ao carregar configurações:", error);
@@ -296,6 +308,10 @@ export default function Settings() {
       management_fee_percentage: parsePercentageToFloat(managementFee),
       late_fee_percentage: parsePercentageToFloat(lateFee),
       interest_rate_percentage: parsePercentageToFloat(interestRate),
+      fee_mode: feeMode,
+      admin_fee_fixed_amount: parseCurrency(adminFeeFixed) || 0,
+      management_fee_fixed_amount: parseCurrency(managementFeeFixed) || 0,
+      fixed_fee_start: `${fixedFeeStart || "2027-01"}-01`,
     };
     try {
       await updateConfig(updatedConfig);
@@ -877,6 +893,74 @@ export default function Settings() {
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleConfigSubmit} className="space-y-6">
+                  {/* #172: escolha entre porcentagem e valor fechado mensal */}
+                  <div className="space-y-2">
+                    <Label>Forma de cobrança das taxas</Label>
+                    <div className="flex gap-2" role="radiogroup">
+                      <Button
+                        type="button"
+                        id="settings-fee-mode-percentage"
+                        role="radio"
+                        aria-checked={feeMode === "percentage"}
+                        variant={feeMode === "percentage" ? "default" : "outline"}
+                        onClick={() => setFeeMode("percentage")}
+                      >
+                        Porcentagem
+                      </Button>
+                      <Button
+                        type="button"
+                        id="settings-fee-mode-fixed"
+                        role="radio"
+                        aria-checked={feeMode === "fixed"}
+                        variant={feeMode === "fixed" ? "default" : "outline"}
+                        onClick={() => setFeeMode("fixed")}
+                      >
+                        Valor fechado
+                      </Button>
+                    </div>
+                  </div>
+
+                  {feeMode === "fixed" && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-4 rounded-md border border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/10">
+                      <div className="space-y-2">
+                        <Label htmlFor="adminFeeFixed">Taxa de Administração (R$ por mês)</Label>
+                        <Input
+                          id="adminFeeFixed"
+                          type="text"
+                          inputMode="numeric"
+                          value={adminFeeFixed}
+                          onChange={(e) => setAdminFeeFixed(formatCurrencyInput(e.target.value))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="managementFeeFixed">Taxa de Gerenciamento (R$ por mês)</Label>
+                        <Input
+                          id="managementFeeFixed"
+                          type="text"
+                          inputMode="numeric"
+                          value={managementFeeFixed}
+                          onChange={(e) => setManagementFeeFixed(formatCurrencyInput(e.target.value))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="fixedFeeStart">Vale a partir de</Label>
+                        <Input
+                          id="fixedFeeStart"
+                          type="month"
+                          value={fixedFeeStart}
+                          onChange={(e) => setFixedFeeStart(e.target.value)}
+                        />
+                      </div>
+                      <p className="text-sm text-muted-foreground md:col-span-3">
+                        A partir desse mês, cada mês desconta esses valores, independente do que foi recebido.
+                        Os meses anteriores continuam com a porcentagem abaixo.
+                      </p>
+                    </div>
+                  )}
+
+                  {feeMode === "fixed" && (
+                    <p className="text-sm font-medium text-muted-foreground">Porcentagem usada nos meses anteriores ao valor fechado:</p>
+                  )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <Label htmlFor="adminFee" className="flex items-center gap-2">

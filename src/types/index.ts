@@ -100,6 +100,11 @@ export interface CompanyConfig {
   broker_fee_percentage?: number;
   late_fee_percentage?: number;
   interest_rate_percentage?: number;
+  // #172: taxas em valor fechado mensal a partir de fixed_fee_start (AAAA-MM-01)
+  fee_mode?: "percentage" | "fixed";
+  admin_fee_fixed_amount?: number;
+  management_fee_fixed_amount?: number;
+  fixed_fee_start?: string;
 }
 
 export interface Location {

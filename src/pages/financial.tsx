@@ -83,7 +83,7 @@ import { formatCurrency } from "@/lib/masks";
 import { locaisVisiveis, podeVerLocal } from "@/lib/permissoesLocal";
 import { CelulaPixEmEdicao, aplicarPixNaLinha, chaveDaLinha, deveSalvarPix, linhaEstaEmEdicao, pixDaEntrada } from "@/lib/edicaoPix";
 import { tituloDoPeriodo } from "@/lib/mesesFinanceiro";
-import { calcularTaxas } from "@/lib/historicoTaxas";
+import { calcularTaxasDoPeriodo, regrasDaConfig, usaValorFechado } from "@/lib/historicoTaxas";
 import { HistoricoTaxaDialog } from "@/components/financial/HistoricoTaxaDialog";
 import { podeVerHistoricoTaxas } from "@/services/feeHistoryService";
 import { HelpDialog } from "@/components/HelpDialog";
@@ -1831,19 +1831,19 @@ export default function Financial() {
     
     // Taxas Adm e Ger: a regra mora em src/lib/historicoTaxas.ts (#156), a
     // mesma usada pelo histórico anual das taxas -- os dois nunca discordam.
-    const { taxaAdm: adminFee, taxaGer: managementFee } = calcularTaxas(
+    // Desde a #172, meses a partir do início do valor fechado (jan/2027)
+    // entram com o valor fechado do mês, mesmo sem recebimento.
+    const { taxaAdm: adminFee, taxaGer: managementFee } = calcularTaxasDoPeriodo(
       paymentsToCalculate.map((p: any) => ({
         paidAmount: p.paidAmount || 0,
         status: p.status,
         paymentKind: p.paymentKind,
         locationId: p.property?.locationId ?? null,
+        mes: Number(p.referenceMonth),
       })),
-      {
-        percentualAdm: config?.admin_fee_percentage ?? 5,
-        percentualGer: config?.management_fee_percentage ?? 3,
-        locaisIsentosAdm: exemptLocationIds,
-        locaisIsentosGer: managementFeeExemptLocationIds,
-      }
+      regrasDaConfig(config, exemptLocationIds, managementFeeExemptLocationIds),
+      filterYear,
+      filterMonths
     );
 
     const netRevenue = totalReceived - adminFee - managementFee - totalLocationExpenses;
@@ -1861,7 +1861,19 @@ export default function Financial() {
       totalPaid,
       locationExpenses: totalLocationExpenses,
     };
-  }, [locationFilteredPayments, config, exemptLocationIds, managementFeeExemptLocationIds, locationExpensesData, selectedLocationIds, getExpectedAmount, isFinancial, allowedLocationIds]);
+  }, [locationFilteredPayments, config, exemptLocationIds, managementFeeExemptLocationIds, locationExpensesData, selectedLocationIds, getExpectedAmount, isFinancial, allowedLocationIds, filterYear, filterMonths]);
+
+  // #172: rótulo dos cards de taxa -- "valor fechado" quando todos os meses
+  // do filtro já estão no período fechado; senão mostra a porcentagem.
+  const rotulosTaxas = useMemo(() => {
+    const regras = regrasDaConfig(config, [], []);
+    const fechados = filterMonths.filter((m) => usaValorFechado(regras, filterYear, m)).length;
+    if (fechados > 0 && fechados === filterMonths.length) {
+      return { adm: "Taxa Adm (valor fechado)", ger: "Taxa Ger (valor fechado)" };
+    }
+    if (fechados > 0) return { adm: "Taxa Adm (% + valor fechado)", ger: "Taxa Ger (% + valor fechado)" };
+    return { adm: `Taxa Adm (${regras.percentualAdm}%)`, ger: `Taxa Ger (${regras.percentualGer}%)` };
+  }, [config, filterMonths, filterYear]);
 
   const filteredPayments = getSortedPayments;
 
@@ -2041,7 +2053,7 @@ export default function Financial() {
                         <div className="flex items-center gap-2 mb-2">
                           <Percent className="h-5 w-5 text-orange-500 card-icon" />
                           <p className="text-sm font-medium text-muted-foreground card-title">
-                            Taxa Adm ({config?.admin_fee_percentage || 5}%)
+                            {rotulosTaxas.adm}
                           </p>
                         </div>
                         <h3 data-testid="kpi-taxa-adm" className="text-2xl font-bold text-orange-500 card-value">
@@ -2067,7 +2079,7 @@ export default function Financial() {
                         <div className="flex items-center gap-2 mb-2">
                           <Settings className="h-5 w-5 text-purple-500 card-icon" />
                           <p className="text-sm font-medium text-muted-foreground card-title">
-                            Taxa Ger ({config?.management_fee_percentage || 3}%)
+                            {rotulosTaxas.ger}
                           </p>
                         </div>
                         <h3 data-testid="kpi-taxa-ger" className="text-2xl font-bold text-purple-500 card-value">
