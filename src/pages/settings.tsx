@@ -153,6 +153,7 @@ export default function Settings() {
   const [adminFeeFixed, setAdminFeeFixed] = useState("R$ 0,00");
   const [managementFeeFixed, setManagementFeeFixed] = useState("R$ 0,00");
   const [fixedFeeStart, setFixedFeeStart] = useState("2027-01");
+  const [configCarregada, setConfigCarregada] = useState(false);
 
   // Locations State
   const [locations, setLocations] = useState<Location[]>([]);
@@ -275,6 +276,7 @@ export default function Settings() {
         setManagementFeeFixed(formatCurrency(data.management_fee_fixed_amount || 0));
         setFixedFeeStart((data.fixed_fee_start || "2027-01-01").slice(0, 7));
       }
+      setConfigCarregada(true);
     } catch (error) {
       console.error("Erro ao carregar configurações:", error);
       showAlert({
@@ -589,23 +591,9 @@ export default function Settings() {
     }
   };
 
-  useEffect(() => {
-    const loadData = async () => {
-      if (!user) return;
-      
-      try {
-        await Promise.all([
-          loadConfig(),
-          fetchLocations(),
-          fetchPaymentMethods()
-        ]);
-      } catch (err) {
-        console.error("Error loading settings data:", err);
-      }
-    };
-
-    loadData();
-  }, [user?.id]);
+  // (#172) Havia aqui uma 2ª cópia idêntica do useEffect acima: a tela
+  // carregava a configuração duas vezes e a 2ª leitura podia desfazer o que o
+  // usuário já tinha mudado (ex.: escolher "Valor fechado"). Removida.
 
   // Enquanto não sabemos o perfil (user ainda null) ou se ele não pode ver
   // Configurações, não renderiza nada da tela -- só o redirecionamento acima.
@@ -892,7 +880,7 @@ export default function Settings() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleConfigSubmit} className="space-y-6">
+                <form id="settings-fees-form" data-config-carregada={configCarregada ? "sim" : "nao"} onSubmit={handleConfigSubmit} className="space-y-6">
                   {/* #172: escolha entre porcentagem e valor fechado mensal */}
                   <div className="space-y-2">
                     <Label>Forma de cobrança das taxas</Label>
