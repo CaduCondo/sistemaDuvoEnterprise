@@ -1342,90 +1342,6 @@ Then('o recebimento de aluguel da rescisão NÃO deve ter a etiqueta {string}', 
   ).toHaveCount(0);
 });
 
-Then('devo ver a linha {string} com a soma dos recebimentos que vencem em {string}', async function (
-  this: CustomWorld,
-  rotuloDaLinha: string,
-  dataBR: string
-) {
-  const vencimento = paraISO(dataBR);
-  const todos = await pagamentosDaLocacao(this);
-  const doMesmoDia = todos.filter((p: any) => p.due_date === vencimento);
-
-  expect(
-    doMesmoDia.length,
-    `a linha "${rotuloDaLinha}" só faz sentido com mais de um recebimento vencendo em ${dataBR}; encontrei ${doMesmoDia.length}`
-  ).toBeGreaterThan(1);
-
-  // ⚠️ Corrigido em 19/set/2026 (issue #99, CI run #83): a checagem comparava
-  // a linha da tela com a soma dos `expected_amount` CRUS do banco. A tela
-  // não faz essa conta -- lendo PaymentBreakdownCard.tsx, ela soma o VALOR
-  // TOTAL **já calculado** do recebimento aberto (que inclui multa, juros,
-  // desconto e despesas de reparo) com os outros recebimentos do mesmo dia:
-  //
-  //     totalDaRescisao = finalTotal + somaOutrosDoMesmoVencimento
-  //
-  // Por isso os números divergiam (no run #83: tela -1.123, banco -1.750) e o
-  // cenário passava ou falhava conforme o dia em que o CI rodava, porque a
-  // multa/juros dependem da data. Pior: do jeito antigo o teste estava
-  // refazendo as regras de dinheiro por conta própria, em vez de conferir o
-  // que esta linha existe para garantir -- que ela é a SOMA dos dois
-  // recebimentos, e não só o valor de um.
-  //
-  // Agora confere exatamente isso: a diferença entre "VALOR TOTAL DA
-  // RESCISÃO" e "VALOR TOTAL" tem que ser o valor do OUTRO recebimento que
-  // vence no mesmo dia (o de aluguel; o aberto é o de rescisão).
-  const outrosDoMesmoDia = doMesmoDia.filter((p: any) => p.payment_kind !== 'termination');
-  const somaDosOutros = outrosDoMesmoDia.reduce(
-    (total: number, p: any) => total + Number(p.expected_amount || 0),
-    0
-  );
-
-  expect(
-    outrosDoMesmoDia.length,
-    `esperava achar o recebimento de aluguel vencendo em ${dataBR} junto com o de rescisão`
-  ).toBeGreaterThan(0);
-
-  const dialogo = this.page.locator('#payments-manage-dialog');
-  const rotulo = dialogo.getByText(rotuloDaLinha, { exact: true });
-  await expect(rotulo, `a linha "${rotuloDaLinha}" não está na tela`).toBeVisible({ timeout: 10000 });
-
-  // ⚠️ Corrigido em 18/set/2026 (issue #99): a leitura do valor era feita UMA
-  // ÚNICA VEZ, no instante em que o rótulo aparecia. O diálogo de recebimento
-  // ainda está somando as linhas nesse momento, então às vezes o teste lia um
-  // número parcial e falhava -- e às vezes lia o número já pronto e passava.
-  // Era exatamente por isso que este cenário aparecia e sumia da lista de
-  // falhas entre uma rodada e outra (runs #76, #78/#79 e #80). Agora a
-  // leitura tenta de novo até o valor bater ou estourar o tempo.
-  const valorNaTela = rotulo.locator('xpath=following-sibling::span[1]');
-
-  // A linha "VALOR TOTAL" (deste recebimento sozinho) fica logo acima. A
-  // diferença entre as duas é o que a linha da rescisão acrescenta.
-  const rotuloValorTotal = dialogo.getByText('VALOR TOTAL', { exact: true });
-  await expect(
-    rotuloValorTotal,
-    'a linha "VALOR TOTAL" não está na tela (ela é a base da comparação)'
-  ).toBeVisible({ timeout: 10000 });
-  const valorTotalNaTela = rotuloValorTotal.locator('xpath=following-sibling::span[1]');
-
-  const esperado = Math.round(somaDosOutros * 100) / 100;
-
-  await expect
-    .poll(
-      async () => {
-        const total = extrairNumeroExibido((await valorTotalNaTela.textContent()) || '');
-        const totalRescisao = extrairNumeroExibido((await valorNaTela.textContent()) || '');
-        return Math.round((totalRescisao - total) * 100) / 100;
-      },
-      {
-        timeout: 10000,
-        message:
-          `a linha "${rotuloDaLinha}" deveria ser o VALOR TOTAL deste recebimento MAIS ` +
-          `R$ ${esperado.toFixed(2)} (o outro recebimento que vence em ${dataBR})`,
-      }
-    )
-    .toBeCloseTo(esperado, 2);
-});
-
 Then('a {string} deve mostrar, nesta ordem:', async function (this: CustomWorld, bloco: string, dataTable: any) {
   const esperado = dataTable.hashes().map((linha: any) => linha['linha']);
 
@@ -1656,29 +1572,41 @@ Then('o recebimento de aluguel da rescisão deve ser o próprio recebimento do m
 });
 
 /**
- * #53: o "VALOR TOTAL DA RESCISÃO" tem que dizer o sentido do dinheiro. Confere que o
- * texto bate com o SINAL do valor mostrado (negativo = a pagar ao inquilino; positivo =
- * a receber dele) e que os dois valores que compõem o total aparecem na tela.
+ * #168: o bloco "VALOR TOTAL DA RESCISÃO" saiu das telas (confundia os usuários).
+ * Espera a Formação de Valores aparecer antes de conferir, para não passar só
+ * porque a tela ainda não tinha carregado.
  */
-Then('o sentido do total da rescisão deve estar escrito conforme o valor', async function (this: CustomWorld) {
-  const total = this.page.locator('[data-testid="total-da-rescisao"]').first();
-  await expect(total, 'o bloco "VALOR TOTAL DA RESCISÃO" não apareceu').toBeVisible({ timeout: 15000 });
+Then('não devo ver o bloco {string}', async function (this: CustomWorld, titulo: string) {
+  await expect(
+    this.page.getByText('Caução Corrigido p/ Devolução').first(),
+    'a Formação de Valores do Recebimento de Rescisão não carregou'
+  ).toBeVisible({ timeout: 15000 });
+  await expect(this.page.getByText(titulo, { exact: true }), `o bloco "${titulo}" ainda aparece na tela`).toHaveCount(0);
+});
 
-  const valorTexto = ((await total.locator('[data-testid="total-da-rescisao-valor"]').textContent()) || '').trim();
-  const negativo = valorTexto.startsWith('-');
-  const zero = /^-?\s*R\$\s*0,00$/.test(valorTexto.replace(/ /g, ' '));
-  const sentido = ((await total.locator('[data-testid="total-da-rescisao-sentido"]').textContent()) || '').trim();
+/**
+ * #167: preparo — troca o caução gravado no Recebimento de Rescisão DO CENÁRIO
+ * (dado criado pelo próprio teste) por um valor que a poupança nunca daria,
+ * para provar que a tela mostra o gravado e não o recalculado.
+ */
+When('o caução gravado no Recebimento de Rescisão for {string}', async function (this: CustomWorld, valorBR: string) {
+  const valor = Number(valorBR.replace(/\./g, '').replace(',', '.'));
+  const rescisao = await recebimentoDeRescisao(this);
+  const despesas = Number(rescisao.termination_additional_expenses || 0);
+  const desconto = Number(rescisao.termination_discount || 0);
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const { error } = await supabaseAdmin
+    .from('payments')
+    .update({ termination_corrected_deposit: -valor, expected_amount: -valor + despesas + desconto })
+    .eq('id', rescisao.id);
+  expect(error, `não consegui gravar o caução do Recebimento de Rescisão: ${error?.message}`).toBeNull();
+});
 
-  if (zero) {
-    expect(sentido, 'total zero deve dizer que não há nada a pagar nem a receber').toMatch(/Nada a pagar/);
-  } else if (negativo) {
-    expect(sentido, `valor ${valorTexto} é negativo: deveria dizer "A pagar ao inquilino"`).toMatch(/A pagar ao inquilino/);
-  } else {
-    expect(sentido, `valor ${valorTexto} é positivo: deveria dizer "A receber do inquilino"`).toMatch(/A receber do inquilino/);
-  }
-
-  await expect(total.getByText('Este recebimento'), 'faltou mostrar o valor deste recebimento').toBeVisible();
-  await expect(total.getByText('Outros recebimentos do mesmo vencimento'), 'faltou mostrar o valor dos outros recebimentos').toBeVisible();
+Then('a linha {string} deve mostrar {string}', async function (this: CustomWorld, rotulo: string, valor: string) {
+  const linha = this.page.locator('div.flex.justify-between.items-start', { hasText: rotulo }).first();
+  await expect(linha, `a linha "${rotulo}" não apareceu`).toBeVisible({ timeout: 15000 });
+  const texto = ((await linha.textContent()) || '').replace(/\s+/g, ' ');
+  expect(texto, `a linha "${rotulo}" deveria mostrar ${valor}`).toContain(valor);
 });
 
 // ============================================================================

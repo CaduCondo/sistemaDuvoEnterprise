@@ -300,20 +300,33 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
     Então esse recebimento deve estar com status "pending"
 
   # --------------------------------------------------------------------------
-  # VALOR TOTAL DA RESCISÃO
+  # VALOR TOTAL DA RESCISÃO — retirado das telas em 09/dez/2026 (#168)
   # --------------------------------------------------------------------------
 
   @sistemaCompleto
-  Cenário: As telas mostram o VALOR TOTAL DA RESCISÃO somando os dois recebimentos
-    # Rodada 3, item 7 (História 5 do ticket original): quando dois
-    # recebimentos da mesma locação vencem no mesmo dia e um deles é o de
-    # rescisão, as telas mostram a soma dos dois logo abaixo do VALOR TOTAL.
-    # O inquilino paga tudo de uma vez; sem essa linha alguém soma na mão.
+  Cenário: A tela do Recebimento de Rescisão não mostra mais o VALOR TOTAL DA RESCISÃO
+    # O bloco somava este recebimento com os outros do mesmo vencimento e
+    # escrevia "A receber/A pagar ao inquilino". Confundia os usuários (Cadu,
+    # 09/dez/2026), então saiu de todas as telas e de todas as contas.
     Dado que o inquilino pagou todas as parcelas de caução
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     E eu abrir o Recebimento de Rescisão
-    Então devo ver a linha "VALOR TOTAL DA RESCISÃO" com a soma dos recebimentos que vencem em "03/09/2026"
-    E o sentido do total da rescisão deve estar escrito conforme o valor
+    Então não devo ver o bloco "VALOR TOTAL DA RESCISÃO"
+
+  # --------------------------------------------------------------------------
+  # Caução gravado na rescisão (#167)
+  # --------------------------------------------------------------------------
+
+  @sistemaCompleto
+  Cenário: A tela mostra o caução gravado na rescisão, e não o recalculado pela poupança
+    # LEMOS APTO 05 (09/dez/2026): o corretor devolveu R$ 3.059,46, valor gravado
+    # na rescisão, mas a tela recalculava a poupança com os índices de hoje e
+    # mostrava R$ 3.227,36. Na rescisão vale sempre o que foi gravado.
+    Dado que o inquilino pagou todas as parcelas de caução
+    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    E o caução gravado no Recebimento de Rescisão for "1234,56"
+    E eu abrir o Recebimento de Rescisão
+    Então a linha "Caução Corrigido p/ Devolução" deve mostrar "- R$ 1.234,56"
 
   # --------------------------------------------------------------------------
   # As três composições da "Formação de Valores"
