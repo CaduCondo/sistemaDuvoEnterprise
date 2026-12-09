@@ -164,6 +164,9 @@ const LINHAS_CONHECIDAS = [
   'Valor Desconto',
   'Despesas Adicionais',
   'Caução Corrigido p/ Devolução',
+  // Rescisão única (#175)
+  'Aluguel - Valor Proporcional',
+  'Vaga Garagem - Valor Proporcional',
 ];
 
 // ---------------------------------------------------------------------------
@@ -341,30 +344,6 @@ export async function abrirRecebimento(world: CustomWorld, pagamento: any) {
 
 async function pagamentosDaLocacao(world: CustomWorld) {
   return DatabaseHelper.getPaymentsByRental(world.rentalId!);
-}
-
-/**
- * O recebimento de ALUGUEL da rescisão: o que leva o proporcional e a multa.
- *
- * ⚠️ 05/out/2026 (regra do Cadu): ele nem sempre vence no dia da saída. Se o
- * recebimento do mês estava PENDENTE, o proporcional e a multa entram DENTRO
- * dele, que continua com o vencimento original. Por isso a identificação é
- * pelo `termination_group_id` (que liga os recebimentos de uma rescisão), e
- * não pela data.
- */
-async function recebimentoDeAluguelDaRescisao(world: CustomWorld) {
-  const todos = await pagamentosDaLocacao(world);
-  const daRescisao = todos.filter(
-    (p: any) => !!p.termination_group_id && (p.payment_kind ?? 'rent') !== 'termination'
-  );
-
-  expect(
-    daRescisao.length,
-    `esperava 1 recebimento de aluguel ligado à rescisão, encontrei ${daRescisao.length}: ` +
-      `[${daRescisao.map((p: any) => `${p.due_date} R$ ${p.expected_amount}`).join(', ')}]`
-  ).toBe(1);
-
-  return daRescisao[0];
 }
 
 /** O Recebimento de Rescisão (payment_kind='termination') da locação. */
@@ -737,32 +716,6 @@ When(
   }
 );
 
-Then(
-  'o recebimento de aluguel da rescisão não deve ter linha de {string}',
-  async function (this: CustomWorld, linha: string) {
-    const { supabaseAdmin } = await import('../helpers/database.helper');
-    const { data: pagamentos } = await supabaseAdmin
-      .from('payments')
-      .select('breakdown, payment_kind')
-      .eq('rental_id', this.rentalId!)
-      .eq('payment_kind', 'rent')
-      .eq('reference_month', this.testData.periodoRescisao.mes)
-      .eq('reference_year', this.testData.periodoRescisao.ano);
-
-    expect(pagamentos?.length, 'não achei o recebimento de aluguel da rescisão').toBeGreaterThan(0);
-
-    const temMulta = (pagamentos || []).some((p: any) =>
-      linhasDoBreakdown(p.breakdown).some((i: any) =>
-        String(i?.description || '').toLowerCase().includes(linha.toLowerCase())
-      )
-    );
-
-    expect(
-      temMulta,
-      `o inquilino ficou até o fim do contrato, então não pode existir "${linha}" na Formação de Valores (issue #91)`
-    ).toBe(false);
-  }
-);
 
 Then('o status da locação no banco deve ser {string}', async function (this: CustomWorld, statusEsperado: string) {
   const { supabaseAdmin } = await import('../helpers/database.helper');
@@ -849,10 +802,6 @@ When('eu abrir o Recebimento de Rescisão', async function (this: CustomWorld) {
   await abrirRecebimento(this, rescisao);
 });
 
-When('eu abrir o recebimento de aluguel da rescisão', async function (this: CustomWorld) {
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-  await abrirRecebimento(this, aluguel);
-});
 
 When('eu abrir o recebimento de aluguel de {string}', async function (this: CustomWorld, periodo: string) {
   const [mes, ano] = periodo.split('/');
@@ -919,78 +868,10 @@ When('eu digitar {string} no campo {string}', async function (this: CustomWorld,
 // VERIFICAÇÕES DE CÁLCULO — leem o BANCO
 // ============================================================================
 
-Then(/^o recebimento de aluguel da rescisão deve ter valor ([\d.,]+)$/, async function (
-  this: CustomWorld,
-  valorTexto: string
-) {
-  const esperado = paraNumero(valorTexto);
-  const recebimento = await recebimentoDeAluguelDaRescisao(this);
-  expect(Number(recebimento.expected_amount)).toBeCloseTo(esperado, 2);
-});
 
-Then(
-  /^o recebimento de aluguel da rescisão deve detalhar "([^"]+)" com ([\d.,]+)$/,
-  async function (this: CustomWorld, rotulo: string, valorTexto: string) {
-    const esperado = paraNumero(valorTexto);
-    const recebimento = await recebimentoDeAluguelDaRescisao(this);
-    const linhas = linhasDoBreakdown(recebimento.breakdown);
 
-    const linha = linhas.find((l: any) => rotuloNormalizado(l.description || '') === rotulo);
 
-    expect(
-      linha,
-      `linha "${rotulo}" não está no detalhamento. Linhas: [${linhas.map((l: any) => l.description).join(' | ')}]`
-    ).toBeTruthy();
-    expect(Number(linha.amount)).toBeCloseTo(esperado, 2);
-  }
-);
 
-Then(
-  /^a base de cálculo das taxas de administração e gerenciamento deve ser ([\d.,]+)$/,
-  async function (this: CustomWorld, valorTexto: string) {
-    const esperado = paraNumero(valorTexto);
-    const recebimento = await recebimentoDeAluguelDaRescisao(this);
-
-    // financial.tsx calcula as duas taxas sobre os recebimentos com
-    // payment_kind !== 'termination'. Este cenário só REGISTRA a rescisão (o
-    // recebimento nasce pendente); o valor que vai virar base assim que for
-    // baixado é o expected_amount de hoje. Checar isso aqui evita ter de
-    // simular também a baixa do pagamento, que não é o assunto do cenário.
-    expect(recebimento.payment_kind ?? 'rent').not.toBe('termination');
-    expect(Number(recebimento.expected_amount)).toBeCloseTo(esperado, 2);
-  }
-);
-
-Then('a devolução do caução não deve influenciar nenhuma das duas taxas', async function (this: CustomWorld) {
-  const rescisao = await recebimentoDeRescisao(this);
-
-  // É a marcação payment_kind='termination' que tira este registro da base:
-  // financial.tsx descarta esses recebimentos tanto da aba Locações quanto do
-  // cálculo das taxas de adm e gerenciamento.
-  expect(rescisao.payment_kind).toBe('termination');
-  expect(Number(rescisao.termination_corrected_deposit)).toBeLessThan(0);
-});
-
-Then(/^a multa de ([\d.,]+) deve estar dentro da base das duas taxas$/, async function (
-  this: CustomWorld,
-  valorTexto: string
-) {
-  const esperado = paraNumero(valorTexto);
-  const recebimento = await recebimentoDeAluguelDaRescisao(this);
-  const linhas = linhasDoBreakdown(recebimento.breakdown);
-  const linhaMulta = linhas.find((l: any) => (l.description || '').includes('Multa Rescisória'));
-
-  expect(
-    linhaMulta,
-    `linhas: [${linhas.map((l: any) => l.description).join(' | ')}]`
-  ).toBeTruthy();
-  expect(Number(linhaMulta.amount)).toBeCloseTo(esperado, 2);
-
-  // A multa "está dentro da base" porque é uma linha do MESMO recebimento que
-  // forma a base (payment_kind 'rent'). Conferir o payment_kind aqui garante
-  // que ela não foi parar, por engano, no Recebimento de Rescisão.
-  expect(recebimento.payment_kind ?? 'rent').not.toBe('termination');
-});
 
 Then('não deve sobrar nenhuma parcela de aluguel com vencimento depois de {string}', async function (
   this: CustomWorld,
@@ -1018,15 +899,6 @@ Then('a última parcela de aluguel deve ser a do mês da rescisão', async funct
   expect(ultima.reference_year).toBe(ano);
 });
 
-Then('o Recebimento de Rescisão deve estar no mesmo mês da última parcela de aluguel', async function (
-  this: CustomWorld
-) {
-  const rescisao = await recebimentoDeRescisao(this);
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-
-  expect(rescisao.reference_month).toBe(aluguel.reference_month);
-  expect(rescisao.reference_year).toBe(aluguel.reference_year);
-});
 
 Then(/^o Valor Corrigido p\/ Devolução deve ser calculado sobre ([\d.,]+)$/, async function (
   this: CustomWorld,
@@ -1097,27 +969,6 @@ Then('esse recebimento deve estar com status {string}', async function (this: Cu
 // ⚠️ 05/out/2026 (regra do Cadu, cenário 2): o recebimento PENDENTE do mês
 // não é mais apagado e recriado -- o proporcional e a multa entram nele, e ele
 // continua sendo a última parcela do contrato.
-Then('o proporcional e a multa devem ter entrado no recebimento pendente do mês', async function (this: CustomWorld) {
-  const antigo = this.testData.recebimentoDoMes;
-  expect(antigo, 'o cenário não criou o recebimento do mês').toBeTruthy();
-
-  const todos = await pagamentosDaLocacao(this);
-  const atual = todos.find((p: any) => p.id === antigo.id);
-  expect(atual, 'o recebimento pendente do mês sumiu — o proporcional e a multa deviam ter entrado nele').toBeTruthy();
-  expect(atual.status).toBe('pending');
-  expect(atual.termination_group_id, 'o recebimento do mês não ficou ligado à rescisão').toBeTruthy();
-
-  const linhas = (atual.breakdown || []).map((l: any) => String(l.description));
-  expect(linhas.some((l: string) => l.startsWith('Aluguel Proporcional')), `linhas: ${linhas.join(' | ')}`).toBe(true);
-  expect(linhas.some((l: string) => l.startsWith('Multa Rescisória')), `linhas: ${linhas.join(' | ')}`).toBe(true);
-  expect(Number(atual.expected_amount)).toBeGreaterThan(Number(antigo.expected_amount));
-
-  // E não nasceu nenhum outro recebimento de aluguel para a rescisão.
-  const outros = todos.filter(
-    (p: any) => p.id !== antigo.id && (p.payment_kind ?? 'rent') === 'rent' && p.termination_group_id
-  );
-  expect(outros.length, 'nasceu um recebimento de aluguel a mais além do pendente do mês').toBe(0);
-});
 
 // ⚠️ 05/out/2026 — bug de produção (LEMOS APTO 05): o recebimento do mês já
 // estava PAGO e a rescisão criou OUTRO cobrando o aluguel cheio do mesmo mês.
@@ -1144,40 +995,9 @@ Then('não deve existir outro recebimento cobrando o aluguel cheio do mês', asy
 // o que é criado, e o vencimento de tudo = a data da rescisão.
 // ============================================================================
 
-Then('a cobrança da rescisão deve ter entrado no próprio recebimento do mês, que continua {string}', async function (
-  this: CustomWorld,
-  situacao: string
-) {
-  const antigo = this.testData.recebimentoDoMes;
-  expect(antigo, 'o cenário não criou o recebimento do mês').toBeTruthy();
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-  expect(aluguel.id, 'a rescisão criou um recebimento novo em vez de somar no recebimento do mês').toBe(antigo.id);
-  const status = /parcial/i.test(situacao) ? 'partial' : /pend/i.test(situacao) ? 'pending' : situacao;
-  expect(aluguel.status).toBe(status);
-  expect(Number(aluguel.expected_amount)).toBeGreaterThan(Number(antigo.expected_amount));
-});
 
-Then('o recebimento de aluguel da rescisão deve ser um recebimento novo', async function (this: CustomWorld) {
-  const antigo = this.testData.recebimentoDoMes;
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-  expect(aluguel.id, 'a rescisão mexeu no recebimento do mês, que já estava pago').not.toBe(antigo?.id);
-});
 
-Then('o recebimento de aluguel e o Recebimento de Rescisão devem vencer na data da rescisão', async function (
-  this: CustomWorld
-) {
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-  const rescisao = await recebimentoDeRescisao(this);
-  expect(String(aluguel.due_date), 'vencimento do recebimento de aluguel da rescisão').toBe(this.testData.dataRescisao);
-  expect(String(rescisao.due_date), 'vencimento do Recebimento de Rescisão').toBe(this.testData.dataRescisao);
-});
 
-Then('o recebimento de aluguel da rescisão não deve ter número de parcela', async function (this: CustomWorld) {
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-  const rescisao = await recebimentoDeRescisao(this);
-  expect(aluguel.installment, 'o proporcional/multa sobre um mês já pago não é parcela de aluguel').toBeNull();
-  expect(rescisao.installment, 'o Recebimento de Rescisão (caução) não é parcela de aluguel').toBeNull();
-});
 
 Then('a última parcela de aluguel deve ser o recebimento do mês, como {string}', async function (
   this: CustomWorld,
@@ -1196,53 +1016,12 @@ Then('a última parcela de aluguel deve ser o recebimento do mês, como {string}
   }
 });
 
-Then('o recebimento pago do mês deve continuar existindo, intocado', async function (this: CustomWorld) {
-  const antigo = this.testData.recebimentoDoMes;
-  expect(antigo, 'o cenário não criou o recebimento do mês').toBeTruthy();
 
-  const todos = await pagamentosDaLocacao(this);
-  const atual = todos.find((p: any) => p.id === antigo.id);
-
-  expect(atual, 'o recebimento já pago do mês da rescisão sumiu — ele é histórico e não se mexe').toBeTruthy();
-  expect(atual.status).toBe('paid');
-  expect(Number(atual.expected_amount)).toBeCloseTo(Number(antigo.expected_amount), 2);
-  expect(atual.due_date).toBe(antigo.due_date);
-});
-
-Then('a decisão da etiqueta deve vir de payment_kind, não do texto das observações', async function (
-  this: CustomWorld
-) {
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-  const rescisao = await recebimentoDeRescisao(this);
-
-  // A armadilha, em números: quem escreve "Rescisão de Contrato" nas
-  // observações é o recebimento de ALUGUEL. Ler o texto para decidir a
-  // etiqueta acerta justamente o registro errado — foi assim duas vezes.
-  expect(String(aluguel.notes || '')).toContain('Rescisão de Contrato');
-  expect(String(rescisao.notes || '')).not.toContain('Rescisão de Contrato -');
-
-  expect(aluguel.payment_kind ?? 'rent').toBe('rent');
-  expect(rescisao.payment_kind).toBe('termination');
-});
 
 // ============================================================================
 // VERIFICAÇÕES DE EXIBIÇÃO — leem a TELA
 // ============================================================================
 
-Then('deve existir um recebimento de aluguel na aba {string}', async function (this: CustomWorld, aba: string) {
-  const recebimento = await recebimentoDeAluguelDaRescisao(this);
-  await abrirAbaFinanceiro(this, aba);
-
-  const linha = this.page
-    .locator('tr')
-    .filter({ hasText: this.tenantName! })
-    .filter({ hasText: formatarValorBR(Number(recebimento.expected_amount)) });
-
-  await expect(
-    linha.first(),
-    `a aba "${aba}" não mostra o recebimento de aluguel de R$ ${formatarValorBR(Number(recebimento.expected_amount))}`
-  ).toBeVisible({ timeout: 15000 });
-});
 
 Then('deve existir um Recebimento de Rescisão na aba {string}', async function (this: CustomWorld, aba: string) {
   const rescisao = await recebimentoDeRescisao(this);
@@ -1319,28 +1098,6 @@ Then('na página de Recebimentos o Recebimento de Rescisão deve ter a etiqueta 
   ).toBeVisible();
 });
 
-Then('o recebimento de aluguel da rescisão NÃO deve ter a etiqueta {string}', async function (
-  this: CustomWorld,
-  etiqueta: string
-) {
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-
-  // A busca já está feita pelo step anterior; recarregar aqui deixaria o
-  // cenário mais lento sem ganhar nada — mas garantimos a listagem certa.
-  if (!(await this.page.locator('#payments-search-input').isVisible().catch(() => false))) {
-    await abrirRecebimentosDoInquilino(this, aluguel);
-  }
-
-  const linha = linhaDoRecebimento(this, aluguel);
-  await expect(linha, 'o recebimento de aluguel da rescisão não aparece na página de Recebimentos').toBeVisible({
-    timeout: 15000,
-  });
-
-  await expect(
-    linha.getByText(etiqueta, { exact: true }),
-    `o recebimento de ALUGUEL (R$ ${formatarValorBR(Number(aluguel.expected_amount))}) está com a etiqueta "${etiqueta}", que é do Recebimento de Rescisão`
-  ).toHaveCount(0);
-});
 
 Then('a {string} deve mostrar, nesta ordem:', async function (this: CustomWorld, bloco: string, dataTable: any) {
   const esperado = dataTable.hashes().map((linha: any) => linha['linha']);
@@ -1511,28 +1268,7 @@ Then('a parcela de caução paga deve continuar paga', async function (this: Cus
 // data de uma rescisão já feita.
 // ============================================================================
 
-Then('o recebimento de aluguel da rescisão não deve ter a linha de aluguel cheio', async function (this: CustomWorld) {
-  const recebimento = await recebimentoDeAluguelDaRescisao(this);
-  const linhas = linhasDoBreakdown(recebimento.breakdown).map((l: any) => String(l.description || ''));
-  const cheias = linhas.filter((l: string) => /^(Aluguel|Garagem)(?! Proporcional)/.test(l));
-  expect(cheias, `a parcela devia ter virado proporcional, mas ainda tem: [${cheias.join(' | ')}]`).toHaveLength(0);
-});
 
-Then('a parcela cheia do mês deve continuar pendente, sem nenhuma cobrança da rescisão', async function (
-  this: CustomWorld
-) {
-  const antigo = this.testData.recebimentoDoMes;
-  expect(antigo, 'o cenário não criou o recebimento do mês').toBeTruthy();
-  const todos = await pagamentosDaLocacao(this);
-  const atual = todos.find((p: any) => p.id === antigo.id);
-  expect(atual, 'a parcela do mês sumiu').toBeTruthy();
-  expect(atual.status).toBe('pending');
-  expect(Number(atual.expected_amount)).toBeCloseTo(Number(antigo.expected_amount), 2);
-  expect(String(atual.due_date), 'o vencimento da parcela cheia não pode mudar').toBe(String(antigo.due_date));
-  expect(atual.termination_group_id, 'a parcela cheia não pode ficar ligada à rescisão').toBeNull();
-  const linhas = linhasDoBreakdown(atual.breakdown).map((l: any) => String(l.description || ''));
-  expect(linhas.some((l: string) => /Proporcional|Multa/.test(l)), `linhas: ${linhas.join(' | ')}`).toBe(false);
-});
 
 When(
   /^eu registrar de novo a rescisão em "([^"]+)" com a cláusula "([^"]+)"$/,
@@ -1565,11 +1301,6 @@ Then('só deve existir a rescisão da data {string}', async function (this: Cust
   expect(String(rescisoes[0].due_date)).toBe(iso);
 });
 
-Then('o recebimento de aluguel da rescisão deve ser o próprio recebimento do mês', async function (this: CustomWorld) {
-  const antigo = this.testData.recebimentoDoMes;
-  const aluguel = await recebimentoDeAluguelDaRescisao(this);
-  expect(aluguel.id, 'devia ter atualizado a parcela do mês, não criado outra').toBe(antigo.id);
-});
 
 /**
  * #168: o bloco "VALOR TOTAL DA RESCISÃO" saiu das telas (confundia os usuários).
@@ -1698,4 +1429,156 @@ Then('na aba {string} o valor da rescisão aparece negativo e em vermelho', asyn
   expect(texto, `a devolução deveria aparecer NEGATIVA, mas a linha mostrou "${texto}"`).toMatch(/-/);
   const classe = (await valor.getAttribute('class')) || '';
   expect(classe, `a devolução deveria estar em vermelho; classe: "${classe}"`).toMatch(/text-red-(500|600|700)/);
+});
+
+// ============================================================================
+// RESCISÃO EM UM RECEBIMENTO SÓ (#175, regra do Cadu de 09/dez/2026)
+// ============================================================================
+
+Then('deve existir um único Recebimento de Rescisão, vencendo na data da rescisão, sem número de parcela', async function (
+  this: CustomWorld
+) {
+  const todos = await pagamentosDaLocacao(this);
+  const alugueisDaRescisao = todos.filter(
+    (p: any) => !!p.termination_group_id && (p.payment_kind ?? 'rent') !== 'termination'
+  );
+  expect(
+    alugueisDaRescisao.length,
+    `a rescisão ainda criou/alterou recebimento de aluguel: [${alugueisDaRescisao.map((p: any) => `${p.due_date} R$ ${p.expected_amount}`).join(', ')}]`
+  ).toBe(0);
+  const rescisao = await recebimentoDeRescisao(this);
+  expect(String(rescisao.due_date), 'vencimento do Recebimento de Rescisão').toBe(this.testData.dataRescisao);
+  expect(rescisao.installment, 'o Recebimento de Rescisão não é parcela de aluguel').toBeNull();
+});
+
+Then(/^o Recebimento de Rescisão deve detalhar "([^"]+)" com (-?[\d.,]+)$/, async function (
+  this: CustomWorld,
+  rotulo: string,
+  valorTexto: string
+) {
+  const esperado = paraNumero(valorTexto.replace(/^-/, '')) * (valorTexto.startsWith('-') ? -1 : 1);
+  const rescisao = await recebimentoDeRescisao(this);
+  const linhas = linhasDoBreakdown(rescisao.breakdown);
+  const linha = linhas.find((l: any) => rotuloNormalizado(l.description || '') === rotulo);
+  expect(linha, `linha "${rotulo}" não está no Recebimento de Rescisão. Linhas: [${linhas.map((l: any) => l.description).join(' | ')}]`).toBeTruthy();
+  expect(Number(linha.amount)).toBeCloseTo(esperado, 2);
+});
+
+Then('o Recebimento de Rescisão não deve ter linha de {string}', async function (this: CustomWorld, rotulo: string) {
+  const rescisao = await recebimentoDeRescisao(this);
+  const linhas = linhasDoBreakdown(rescisao.breakdown).map((l: any) => rotuloNormalizado(l.description || ''));
+  expect(linhas, `linhas: [${linhas.join(' | ')}]`).not.toContain(rotulo);
+});
+
+/** Soma das 3 colunas que entram nas taxas (aluguel/vaga proporcional + multa). */
+function parteNasTaxas(rescisao: any): number {
+  return (
+    Number(rescisao.termination_proportional_rent || 0) +
+    Number(rescisao.termination_proportional_garage || 0) +
+    Number(rescisao.termination_penalty || 0)
+  );
+}
+
+Then(/^a parte do Recebimento de Rescisão que entra nas taxas deve ser (-?[\d.,]+)$/, async function (
+  this: CustomWorld,
+  valorTexto: string
+) {
+  const esperado = paraNumero(valorTexto.replace(/^-/, '')) * (valorTexto.startsWith('-') ? -1 : 1);
+  const rescisao = await recebimentoDeRescisao(this);
+  expect(rescisao.termination_penalty, 'a Rescisão não gravou as colunas da parte que entra nas taxas (#175)').not.toBeUndefined();
+  expect(parteNasTaxas(rescisao)).toBeCloseTo(esperado, 2);
+});
+
+Then('caução, despesas e desconto não devem entrar nessa parte', async function (this: CustomWorld) {
+  const rescisao = await recebimentoDeRescisao(this);
+  const linhas = linhasDoBreakdown(rescisao.breakdown);
+  const somaDasLinhasDeReceita = linhas
+    .filter((l: any) => /^(Aluguel - Valor Proporcional|Vaga Garagem - Valor Proporcional|Multa Rescisória)/.test(String(l.description)))
+    .reduce((s: number, l: any) => s + Number(l.amount || 0), 0);
+  // A parte nas taxas é exatamente aluguel + vaga + multa...
+  expect(parteNasTaxas(rescisao)).toBeCloseTo(somaDasLinhasDeReceita, 2);
+  // ...e o caução (negativo) está no total, mas fora dela.
+  expect(Number(rescisao.termination_corrected_deposit)).toBeLessThan(0);
+  expect(Number(rescisao.expected_amount)).toBeCloseTo(
+    parteNasTaxas(rescisao) +
+      Number(rescisao.termination_corrected_deposit || 0) +
+      Number(rescisao.termination_additional_expenses || 0) +
+      Number(rescisao.termination_discount || 0),
+    2
+  );
+});
+
+Then('o recebimento de aluguel do mês não deve existir mais', async function (this: CustomWorld) {
+  const antigo = this.testData.recebimentoDoMes;
+  expect(antigo, 'o cenário não criou o recebimento do mês').toBeTruthy();
+  const todos = await pagamentosDaLocacao(this);
+  const [ano, mes] = String(antigo.due_date).split('-');
+  const doMes = todos.filter(
+    (p: any) => (p.payment_kind ?? 'rent') === 'rent' && p.reference_month === mes && p.reference_year === ano
+  );
+  expect(
+    doMes.length,
+    `o recebimento de aluguel de ${mes}/${ano} devia ter sido apagado (saída antes do vencimento): [${doMes.map((p: any) => `${p.due_date} ${p.status} R$ ${p.expected_amount}`).join(', ')}]`
+  ).toBe(0);
+});
+
+Then('o recebimento do mês deve continuar {string}, intocado', async function (this: CustomWorld, situacao: string) {
+  const antigo = this.testData.recebimentoDoMes;
+  expect(antigo, 'o cenário não criou o recebimento do mês').toBeTruthy();
+  const todos = await pagamentosDaLocacao(this);
+  const atual = todos.find((p: any) => p.id === antigo.id);
+  expect(atual, 'o recebimento do mês sumiu').toBeTruthy();
+  const status = /parcial/i.test(situacao) ? 'partial' : /pag/i.test(situacao) ? 'paid' : 'pending';
+  expect(atual.status).toBe(status);
+  expect(Number(atual.expected_amount)).toBeCloseTo(Number(antigo.expected_amount), 2);
+  expect(String(atual.due_date), 'o vencimento do recebimento do mês não pode mudar').toBe(String(antigo.due_date));
+  expect(atual.termination_group_id, 'o recebimento do mês não pode ficar ligado à rescisão').toBeNull();
+  const linhas = linhasDoBreakdown(atual.breakdown).map((l: any) => String(l.description || ''));
+  expect(linhas.some((l: string) => /Proporcional|Multa Rescis/.test(l)), `linhas: ${linhas.join(' | ')}`).toBe(false);
+});
+
+Then('o Recebimento de Rescisão deve estar no mês da rescisão', async function (this: CustomWorld) {
+  const rescisao = await recebimentoDeRescisao(this);
+  const { mes, ano } = this.testData.periodoRescisao;
+  expect(rescisao.reference_month).toBe(mes);
+  expect(rescisao.reference_year).toBe(ano);
+});
+
+Then('a parte de aluguel da rescisão deve aparecer na aba {string}', async function (this: CustomWorld, aba: string) {
+  const rescisao = await recebimentoDeRescisao(this);
+  const valor = formatarValorBR(parteNasTaxas(rescisao));
+  await abrirAbaFinanceiro(this, aba);
+  const linha = this.page.locator('tr').filter({ hasText: this.tenantName! }).filter({ hasText: valor });
+  await expect(linha.first(), `a aba "${aba}" não mostra a parte de aluguel da rescisão (R$ ${valor})`).toBeVisible({ timeout: 15000 });
+});
+
+Then('a parcela do mês NÃO deve ter a etiqueta {string}', async function (this: CustomWorld, etiqueta: string) {
+  const antigo = this.testData.recebimentoDoMes;
+  if (!(await this.page.locator('#payments-search-input').isVisible().catch(() => false))) {
+    await abrirRecebimentosDoInquilino(this, antigo);
+  }
+  const linha = linhaDoRecebimento(this, antigo);
+  await expect(linha, 'a parcela do mês não aparece na página de Recebimentos').toBeVisible({ timeout: 15000 });
+  await expect(
+    linha.getByText(etiqueta, { exact: true }),
+    `a parcela do mês (R$ ${formatarValorBR(Number(antigo.expected_amount))}) está com a etiqueta "${etiqueta}", que é do Recebimento de Rescisão`
+  ).toHaveCount(0);
+});
+
+Then('deve existir a parcela de aluguel de {string}, cheia e pendente, vencendo no dia normal', async function (
+  this: CustomWorld,
+  periodo: string
+) {
+  const [mes, ano] = periodo.split('/');
+  const todos = await pagamentosDaLocacao(this);
+  const doMes = todos.filter(
+    (p: any) => (p.payment_kind ?? 'rent') === 'rent' && p.reference_month === mes && p.reference_year === ano
+  );
+  expect(doMes.length, `esperava 1 parcela de ${periodo}, achei ${doMes.length}`).toBe(1);
+  const parcela = doMes[0];
+  const dia = String(this.testData.diaVencimento).padStart(2, '0');
+  expect(parcela.status).toBe('pending');
+  expect(String(parcela.due_date)).toBe(`${ano}-${mes}-${dia}`);
+  expect(Number(parcela.expected_amount)).toBeCloseTo(Number(this.testData.aluguel) + Number(this.testData.garagem || 0), 2);
+  expect(parcela.termination_group_id).toBeNull();
 });
