@@ -250,6 +250,21 @@ interface PaymentBreakdownCardProps {
 }
 
 /**
+ * Linhas gravadas do Recebimento de Rescisão, separadas em dois grupos para a
+ * tela mostrar na ordem do Cadu (#175): primeiro o caução (`caucao=true`),
+ * depois o resto (aluguel/vaga proporcional, multa, crédito). Despesas,
+ * desconto e multa/juros por atraso têm campos próprios e ficam de fora.
+ */
+function linhasDaRescisao(linhas: any[], caucao: boolean): any[] {
+  return (linhas || []).filter((item: any) => {
+    const d = String(item?.description || "");
+    if (d.includes("Despesas") || d.includes("Desconto") || d.includes("Multa por Atraso") || d.includes("Juros por Atraso")) return false;
+    const ehCaucao = d.includes("Caução") || d.includes("Devolução");
+    return caucao ? ehCaucao : !ehCaucao;
+  });
+}
+
+/**
  * O campo "Valor de Desconto" mostra o "-" preso, colado no R$ ("-R$ 200,00").
  * O usuario digita so o numero — o sinal nunca e responsabilidade dele
  * (decisao do Cadu, 21/ago/2026). Como applyMoneyMask descarta tudo que nao e
@@ -311,21 +326,18 @@ export function PaymentBreakdownCard({
         <div className="space-y-3">
           {isTerminationPayment ? (
             <>
-              {originalBreakdown
-                .filter(item => 
-                  !item.description?.includes("Despesas") && 
-                  !item.description?.includes("Multa por Atraso") &&
-                  !item.description?.includes("Juros por Atraso")
-                )
-                .map((item, index) => (
-                  <BreakdownItem 
-                    key={index} 
-                    item={item} 
-                    isDeduction={item.type === "deduction"}
-                    igpmCorrection={igpmCorrection}
-                    formatCurrency={formatCurrency}
-                  />
-                ))}
+              {/* #175: a ordem do bloco é a do Cadu -- Caução, Despesas, Aluguel e
+                  Vaga proporcionais, Multa, Desconto. Desconto e Despesas vêm dos
+                  campos editáveis, nunca das linhas gravadas (senão contavam 2x). */}
+              {linhasDaRescisao(originalBreakdown, true).map((item, index) => (
+                <BreakdownItem
+                  key={`c-${index}`}
+                  item={item}
+                  isDeduction={item.type === "deduction"}
+                  igpmCorrection={igpmCorrection}
+                  formatCurrency={formatCurrency}
+                />
+              ))}
 
               {/* Sem asterisco (nao e obrigatorio) e sem as linhas tracejadas
                   que existiam acima e abaixo. A explicacao saiu do rodape do
@@ -354,6 +366,16 @@ export function PaymentBreakdownCard({
                   Reforma/Limpeza/Pinturas/Reparos necessários
                 </p>
               </div>
+
+              {linhasDaRescisao(originalBreakdown, false).map((item, index) => (
+                <BreakdownItem
+                  key={`r-${index}`}
+                  item={item}
+                  isDeduction={item.type === "deduction" || Number(item.amount) < 0}
+                  igpmCorrection={igpmCorrection}
+                  formatCurrency={formatCurrency}
+                />
+              ))}
 
               {/* Item 6 (28/ago/2026) escondia este campo quando o total da
                   rescisao ficava NEGATIVO. Revisto em 07/out/2026 (#119, Cadu):
@@ -412,6 +434,12 @@ export function PaymentBreakdownCard({
                   {formatCurrency(Math.abs(finalTotal))}
                 </span>
               </div>
+
+              {/* #175: legenda dos dias do aluguel/vaga proporcional da rescisão. */}
+              {(() => {
+                const legenda = legendaDoProporcional(linhasDaRescisao(originalBreakdown, false));
+                return legenda ? <p className="text-xs text-muted-foreground pt-2">{legenda}</p> : null;
+              })()}
 
 
               {/* Legenda do proporcional, tambem nesta tela. */}

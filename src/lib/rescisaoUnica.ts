@@ -157,7 +157,7 @@ export function montarRescisao(e: EntradaDaRescisao): RescisaoMontada {
   let aluguel = prop.aluguel;
   let garagem = prop.garagem;
   let nota = dias.dias > 0
-    ? `Proporcional de ${dias.dias} ${dias.dias === 1 ? "dia" : "dias"} - de ${dataBR(dias.inicio)} até ${dataBR(dias.fim)}`
+    ? `* Proporcional de ${dias.dias} ${dias.dias === 1 ? "dia" : "dias"} - de ${dataBR(dias.inicio)} até ${dataBR(dias.fim)}`
     : undefined;
 
   if (e.acao === "manter_com_credito") {
@@ -165,7 +165,7 @@ export function montarRescisao(e: EntradaDaRescisao): RescisaoMontada {
     // diferença entre o cheio e o proporcional, como crédito (negativo).
     aluguel = centavos(prop.aluguel - e.aluguelMensal);
     garagem = centavos(prop.garagem - e.garagemMensal);
-    nota = `Crédito: proporcional de ${dias.dias} dias (${dataBR(dias.inicio)} até ${dataBR(dias.fim)}) menos o aluguel do mês já pago`;
+    nota = `* Crédito: proporcional de ${dias.dias} dias (${dataBR(dias.inicio)} até ${dataBR(dias.fim)}) menos o aluguel do mês já pago`;
   }
 
   const caucao = e.caucaoCorrigido > 0 ? -centavos(e.caucaoCorrigido) : 0;
