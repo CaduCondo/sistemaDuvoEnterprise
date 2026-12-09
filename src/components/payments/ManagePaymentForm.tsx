@@ -23,6 +23,7 @@ import {
 import { useAlert } from "@/contexts/AlertContext";
 import { Camera, Paperclip, CreditCard, Edit, X, Upload, FileText, Loader2, ImageIcon, Trash2 } from "lucide-react";
 import type { Payment, Rental, Property, Tenant } from "@/types";
+import { caucaoParaMostrar } from "@/lib/caucaoDaRescisao";
 import { calculateCorrectedDeposit } from "@/services/igpmService";
 import { PaymentInfoCards } from "./PaymentInfoCards";
 import { PaymentAgreementDialog } from "./PaymentAgreementDialog";
@@ -131,15 +132,6 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [discountAmountInput, setDiscountAmountInput] = useState<string>("R$ 0,00");
   const [isTerminationPayment, setIsTerminationPayment] = useState(false);
-  /**
-   * Soma dos OUTROS recebimentos que vencem no mesmo dia que este, quando um
-   * deles e o Recebimento de Rescisao. Fecha o "VALOR TOTAL DA RESCISÃO" da
-   * tela — o inquilino costuma pagar os dois de uma vez e, sem essa soma,
-   * alguem faz a conta na mao (Historia 5 do rescisao-caucao.md).
-   * null = nao ha outro recebimento no mesmo vencimento; a linha nao aparece.
-   */
-  const [somaOutrosDoMesmoVencimento, setSomaOutrosDoMesmoVencimento] =
-    useState<number | null>(null);
   const [originalBreakdown, setOriginalBreakdown] = useState<any[]>([]);
   const [calculatedTotal, setCalculatedTotal] = useState<number>(0);
   const [igpmCorrection, setIgpmCorrection] = useState<{
@@ -153,6 +145,8 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
     // issue #115: aviso de que a correção parou no último índice cadastrado
     correcaoIncompleta?: boolean;
     ultimoIndiceUsado?: string;
+    // #167: quanto a poupança daria hoje, quando a tela mostra o valor gravado
+    calculadoPelaPoupanca?: number;
   } | null>(null);
 
   const [formData, setFormData] = useState({
@@ -354,34 +348,6 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
       const isTermination = (validatedPayment as any).payment_kind === "termination";
       setIsTerminationPayment(isTermination);
 
-      // "VALOR TOTAL DA RESCISÃO": so aparece quando existe mais de um
-      // recebimento vencendo no MESMO dia nesta locacao e um deles e o de
-      // rescisao — que e como uma rescisao fecha (o aluguel proporcional e a
-      // devolucao do caucao caem os dois na data da saida).
-      try {
-        const { data: mesmoVencimento } = await (supabase as any)
-          .from("payments")
-          .select("id, expected_amount, payment_kind")
-          .eq("rental_id", validatedPayment.rental_id)
-          .eq("due_date", validatedPayment.due_date);
-
-        const irmaos = (mesmoVencimento || []).filter(
-          (p: any) => p.id !== validatedPayment.id
-        );
-        const temRescisaoNoGrupo =
-          isTermination || irmaos.some((p: any) => p.payment_kind === "termination");
-
-        if (irmaos.length > 0 && temRescisaoNoGrupo) {
-          setSomaOutrosDoMesmoVencimento(
-            irmaos.reduce((s: number, p: any) => s + Number(p.expected_amount || 0), 0)
-          );
-        } else {
-          setSomaOutrosDoMesmoVencimento(null);
-        }
-      } catch (erro) {
-        console.warn("Nao foi possivel somar os recebimentos do mesmo vencimento:", erro);
-        setSomaOutrosDoMesmoVencimento(null);
-      }
       
       const waiveLateFee = validatedPayment.late_fee_waived || false;
       const waiveInterest = validatedPayment.interest_waived || false;
@@ -479,7 +445,19 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
                 endDate
               );
               
-              setIgpmCorrection(igpmCorrectionValue);
+              // #167: numa rescisão vale o caução GRAVADO no dia em que ela
+              // foi feita (pode ser um valor combinado pelo corretor); só o
+              // Fim de Contrato em aberto continua recalculado na hora.
+              const valorParaMostrar = caucaoParaMostrar({
+                contratoFim: !!(validatedPayment as any).contract_end,
+                gravado: (validatedPayment as any).termination_corrected_deposit,
+                recalculado: igpmCorrectionValue.correctedAmount,
+              });
+              setIgpmCorrection({
+                ...igpmCorrectionValue,
+                correctedAmount: valorParaMostrar,
+                calculadoPelaPoupanca: igpmCorrectionValue.correctedAmount,
+              });
             }
           }
         }
@@ -1421,7 +1399,6 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
           isTerminationPayment={isTerminationPayment}
           originalBreakdown={originalBreakdown}
           igpmCorrection={igpmCorrection}
-          somaOutrosDoMesmoVencimento={somaOutrosDoMesmoVencimento}
           repairExpenses={repairExpenses}
           repairExpensesInput={repairExpensesInput}
           removeLateFee={removeLateFee}
