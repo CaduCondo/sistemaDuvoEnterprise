@@ -1,4 +1,3 @@
-import { TotalDaRescisao } from "./TotalDaRescisao";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -174,6 +173,19 @@ export const BreakdownItem = memo(({ item, isDeduction, igpmCorrection, formatCu
                           </div>
                         </div>
 
+                        {/* #167: a tela mostra o caução gravado na rescisão; se a
+                            poupança de hoje daria outro número, avisa aqui
+                            para ninguém estranhar a diferença. */}
+                        {igpmCorrection.calculadoPelaPoupanca !== undefined &&
+                          Math.abs(igpmCorrection.calculadoPelaPoupanca - igpmCorrection.correctedAmount) >= 0.01 && (
+                          <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
+                            <p className="text-xs text-amber-800 dark:text-amber-200">
+                              Valor gravado na rescisão: <strong>{formatCurrency(igpmCorrection.correctedAmount)}</strong>.
+                              Pela poupança de hoje daria {formatCurrency(igpmCorrection.calculadoPelaPoupanca)}.
+                            </p>
+                          </div>
+                        )}
+
                         {/* ⚠️ issue #115: a tabela de índices da poupança é cadastrada à
                             mão mês a mês -- quando o período da correção passa do
                             último mês conhecido, a conta parava nesse mês em
@@ -231,8 +243,6 @@ interface PaymentBreakdownCardProps {
   onDiscountAmountChange?: (value: string) => void;
   paymentStatus?: string;
   paidAmount?: number;
-  /** Soma dos outros recebimentos que vencem no mesmo dia (ver ManagePaymentForm). */
-  somaOutrosDoMesmoVencimento?: number | null;
   onSaveExpensesAndDiscount?: (e: any) => void;
   isSaving?: boolean;
   payment?: any;
@@ -274,7 +284,6 @@ export function PaymentBreakdownCard({
   onDiscountAmountChange = () => {},
   paymentStatus,
   paidAmount = 0,
-  somaOutrosDoMesmoVencimento = null,
   onSaveExpensesAndDiscount,
   isSaving,
   payment,
@@ -404,14 +413,6 @@ export function PaymentBreakdownCard({
                 </span>
               </div>
 
-              {/* VALOR TOTAL DA RESCISÃO — a soma deste recebimento com os
-                  outros que vencem no mesmo dia. Numa rescisao, o aluguel
-                  proporcional e a devolucao do caucao caem os dois na data da
-                  saida e o inquilino paga tudo de uma vez; sem esta linha
-                  alguem precisa somar na mao. */}
-              {somaOutrosDoMesmoVencimento !== null && (
-                <TotalDaRescisao finalTotal={finalTotal} somaOutrosDoMesmoVencimento={somaOutrosDoMesmoVencimento} />
-              )}
 
               {/* Legenda do proporcional, tambem nesta tela. */}
               {(() => {
@@ -534,14 +535,6 @@ export function PaymentBreakdownCard({
                 </span>
               </div>
 
-              {/* VALOR TOTAL DA RESCISÃO — a soma deste recebimento com os
-                  outros que vencem no mesmo dia. Numa rescisao, o aluguel
-                  proporcional e a devolucao do caucao caem os dois na data da
-                  saida e o inquilino paga tudo de uma vez; sem esta linha
-                  alguem precisa somar na mao. */}
-              {somaOutrosDoMesmoVencimento !== null && (
-                <TotalDaRescisao finalTotal={finalTotal} somaOutrosDoMesmoVencimento={somaOutrosDoMesmoVencimento} />
-              )}
 
 
               {/* Legenda do proporcional (28/ago/2026). As linhas mostram so
