@@ -2518,6 +2518,13 @@ continua sendo corrigido na hora até a data fim.
 
 Valores negativos aparecem **em vermelho** em todas as telas e listas.
 
+> **Corrigido em 09/dez/2026 (issue #170, JD. COLOMBO APTO 08):** depois de pago, o
+> Recebimento de Rescisão com devolução aparecia **positivo e verde** na aba
+> **Recebimentos Pagos** (ex.: R$ 5.121,36), embora a tela do recebimento mostrasse
+> -R$ 5.121,36. O valor pago é gravado sem sinal (é o que saiu do caixa); agora a lista
+> e o card olham o valor esperado: se ele é negativo, o pago aparece **negativo e em
+> vermelho** (-R$ 5.121,36). Nada muda nos totais, nas taxas nem na aba Cauções.
+
 ### Multa rescisória
 
 Sempre uma das duas cláusulas do contrato — proporcional ao tempo restante,
