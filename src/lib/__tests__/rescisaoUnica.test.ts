@@ -5,6 +5,7 @@ import {
   montarRescisao,
   baseDasTaxasDaRescisao,
   totalDaRescisao,
+  comoReceita,
 } from "../rescisaoUnica";
 
 /** Issue #175 -- rescisão em um recebimento só. Exemplo do Cadu: aluguel 3.000, vaga 300, vence dia 15. */
@@ -112,4 +113,21 @@ describe("baseDasTaxasDaRescisao", () => {
 
 test("totalDaRescisao soma as quatro partes", () => {
   expect(totalDaRescisao({ caucao: -6000, despesas: 1000, baseDasTaxas: 3750, desconto: -100 })).toBe(-1350);
+});
+
+describe("comoReceita (Painel e gráficos)", () => {
+  const nova = { payment_kind: "termination", status: "paid", expected_amount: -1350, paid_amount: 1350, termination_proportional_rent: 2500, termination_proportional_garage: 250, termination_penalty: 1000 };
+  test("aluguel comum volta igual", () => {
+    const p = { payment_kind: "rent", expected_amount: 3000, paid_amount: 3000, status: "paid" };
+    expect(comoReceita(p)).toBe(p);
+  });
+  test("Rescisão única paga vira só a parte de receita", () => {
+    expect(comoReceita(nova)).toMatchObject({ expected_amount: 3750, paid_amount: 3750, status: "paid" });
+  });
+  test("Rescisão única parcial ainda não conta como recebida", () => {
+    expect(comoReceita({ ...nova, status: "partial" })).toMatchObject({ expected_amount: 3750, paid_amount: 0, status: "pending" });
+  });
+  test("Rescisão antiga fica de fora", () => {
+    expect(comoReceita({ payment_kind: "termination", status: "paid" })).toBeNull();
+  });
 });

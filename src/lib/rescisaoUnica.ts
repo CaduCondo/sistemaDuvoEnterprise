@@ -220,3 +220,17 @@ export function totalDaRescisao(p: {
 }): number {
   return centavos((Number(p.caucao) || 0) + (Number(p.despesas) || 0) + (Number(p.baseDasTaxas) || 0) + (Number(p.desconto) || 0));
 }
+
+/**
+ * Para as contas de receita (Painel, gráficos): um recebimento como ele deve
+ * ser somado. Aluguel comum volta igual; Rescisão única vira só a parte que é
+ * receita (aluguel/vaga proporcional + multa), contada como recebida só quando
+ * a Rescisão está toda paga; Rescisão antiga volta null (fica de fora, #49/#120).
+ */
+export function comoReceita<T extends Record<string, any>>(p: T): T | null {
+  if (p.payment_kind !== "termination") return p;
+  const base = baseDasTaxasDaRescisao(p);
+  if (base === null) return null;
+  const paga = p.status === "paid";
+  return { ...p, expected_amount: base, paid_amount: paga ? base : 0, status: paga ? "paid" : "pending" };
+}
