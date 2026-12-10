@@ -2785,7 +2785,7 @@ WHERE reference_month = X
 A partir de janeiro de 2027 as taxas deixam de ser porcentagem: cada mês desconta um valor fechado — **R$ 10.000,00 de Taxa Adm e R$ 4.000,00 de Taxa Ger**.
 
 Passo a passo de como fica:
-1. Em **Configurações > Taxas**, a forma de cobrança fica em **Valor fechado**, com os dois valores e o mês em que começa a valer (Janeiro/2027).
+1. Em **Configurações > Taxas**, preencha os dois valores (R$ 10.000,00 e R$ 4.000,00) e o mês em que começa a valer (Janeiro/2027), e salve. Enquanto os valores estiverem em R$ 0,00, nada muda.
 2. No **Financeiro**, os cards Taxa Adm e Taxa Ger continuam aparecendo, agora com o título "(valor fechado)". Filtrando 1 mês, mostram 10.000 e 4.000; filtrando 2 meses, 20.000 e 8.000.
 3. O valor fechado vale mesmo num mês sem recebimento e **não olha as isenções por local**.
 4. A **Receita Líquida** continua descontando as duas taxas, então os R$ 14.000,00 aparecem nos cards.
@@ -3115,8 +3115,8 @@ Centralizar configurações globais do sistema, gerenciar usuários, permissões
 - **Persistência**: Tabela `config` (chave: `management_fee_percentage`)
 
 **1.2.1 Forma de cobrança: Porcentagem ou Valor fechado (#172)**
-- Botões **Porcentagem** / **Valor fechado** no topo da aba de taxas.
-- Em **Valor fechado** aparecem: Taxa de Administração (R$ por mês), Taxa de Gerenciamento (R$ por mês) e **Vale a partir de** (mês/ano).
+- No topo da aba de taxas ficam sempre à vista (sem botão de ligar): **Taxa de Administração (R$ por mês)**, **Taxa de Gerenciamento (R$ por mês)** e **Vale a partir de** (mês/ano).
+- Com algum dos dois valores maior que zero, o valor fechado vale a partir do mês escolhido. Com os dois em R$ 0,00, tudo continua em porcentagem.
 - As porcentagens continuam na tela: valem para os meses anteriores ao início do valor fechado.
 - Gravado na tabela `configs`: `fee_mode` (`percentage`/`fixed`), `admin_fee_fixed_amount`, `management_fee_fixed_amount`, `fixed_fee_start`.
 
