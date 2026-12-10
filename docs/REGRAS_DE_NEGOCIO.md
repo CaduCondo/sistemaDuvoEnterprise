@@ -1769,6 +1769,44 @@ decidir o que fazer. Isso foi corrigido:
   (`original_end_date`), não a data da rescisão.
 - A data da assinatura é a do dia em que o contrato é gerado.
 
+### ✍️ Assinatura digital do contrato (issue #180)
+
+> Novo em **10/dez/2026**, pedido do Cadu. O sistema já está pronto para 3
+> plataformas de assinatura: **Clicksign**, **DocuSign** e **Autentique**. Só
+> uma é usada por vez, escolhida em **Configurações → Assinatura** (ver lá).
+
+**Passo a passo para mandar o contrato assinar:**
+
+1. Crie a locação normalmente. O contrato em PDF vai sozinho para os Anexos.
+2. Abra a locação (olhinho ou editar). Embaixo dos Anexos aparece o bloco
+   **"Assinatura digital do contrato"**.
+3. Clique em **Enviar para assinatura**. A janela já traz o **locador** e o(s)
+   **locatário(s)** com nome e e-mail do cadastro. Confira os e-mails, corrija
+   se precisar, e use **Incluir testemunha** se quiser testemunhas.
+4. Clique em **Enviar**. Cada pessoa recebe um e-mail da plataforma com o link
+   para assinar.
+5. O bloco mostra a situação: **Enviado** → **Assinado parcialmente** →
+   **Assinado por todos** (ou **Recusado** / **Cancelado**), e quem já assinou
+   (✅), quem falta (⏳) e quem recusou (❌).
+6. Quando todos assinam, a plataforma avisa o sistema sozinha e o **PDF
+   assinado entra nos Anexos** como "Contrato - … - ASSINADO.pdf". O link
+   **Abrir contrato assinado** aparece no bloco.
+7. Se a situação não mudar sozinha, clique em **Atualizar situação** (o sistema
+   pergunta direto para a plataforma).
+
+**Regras:**
+- Só aparece o botão se a locação **tem o contrato em PDF** nos anexos e se um
+  administrador **escolheu a plataforma** em Configurações → Assinatura.
+- Enviar e cancelar: quem pode editar locação (admin e financeiro). Ver a
+  situação: quem vê locações.
+- Um envio de cada vez: para mandar de novo, primeiro **Cancelar envio**.
+- Cada pessoa precisa de nome e sobrenome e de um e-mail válido; o mesmo e-mail
+  não pode aparecer duas vezes.
+- Com o **modo teste** ligado, a assinatura **não tem valor jurídico** (serve
+  para testar). O bloco mostra a etiqueta "teste".
+- Um envio continua na plataforma em que foi feito, mesmo se depois a escolha
+  em Configurações mudar.
+
 ## 💰 Pagamentos/Recebimentos
 
 ### Objetivo
@@ -3362,6 +3400,37 @@ WHERE reference_month = X
 - Local
 - Tipo de despesa
 - Status (pago/pendente)
+
+#### Aba "Assinatura" (issue #180, 10/dez/2026)
+
+Só **administrador**. Serve para escolher a plataforma de assinatura digital
+dos contratos (ver "Assinatura digital do contrato" em Locações).
+
+**Passo a passo:**
+
+1. Crie a conta de teste grátis na plataforma (cada cartão da aba explica onde
+   pegar o acesso: Clicksign = sandbox.clicksign.com; DocuSign = conta de
+   desenvolvedor em developers.docusign.com; Autentique = token no painel).
+2. No cartão da plataforma, cole o acesso (token ou, na DocuSign, Integration
+   Key, User ID, Account ID e chave privada RSA) e clique **Salvar acesso**.
+3. Clique **Testar conexão**. Verde = funcionando. Na DocuSign, a 1ª vez mostra
+   um link para dar o "consentimento" (abrir, entrar e aceitar).
+4. Copie o **Endereço do aviso automático** do cartão e cole no painel da
+   plataforma (Webhooks / Connect). Se a plataforma mostrar um "segredo" do
+   webhook, cole no campo de segredo e salve.
+5. Em **Provedor em uso**, escolha a plataforma, deixe o **Modo teste** como
+   quiser e clique **Salvar**.
+
+**Regras de segurança:**
+- O acesso digitado é guardado **criptografado** no servidor e **nunca volta
+  para a tela**: depois de salvo, o campo mostra só "•••• configurado". Para
+  trocar, é só digitar de novo; campo vazio mantém o que já estava.
+- **Apagar acesso** tira o acesso daquela plataforma.
+- O endereço do aviso automático tem uma chave secreta: aviso sem ela é
+  recusado. A situação nunca é tirada só do aviso: o sistema confere na própria
+  plataforma.
+- O provedor **Simulado** só existe fora da produção, para os testes
+  automáticos (não manda nada para ninguém).
 
 ---
 
