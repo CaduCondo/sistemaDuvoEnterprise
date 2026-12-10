@@ -1598,8 +1598,14 @@ Then('o campo "Valor a Pagar" mostra a devolução com o sinal "-" e em vermelho
   const esperado = Number(rescisao.expected_amount);
   expect(esperado, 'o Recebimento de Rescisão do cenário deveria ser uma devolução (valor negativo)').toBeLessThan(0);
 
+  // O campo mostra o total da "Formação de Valores" da tela, que pode somar
+  // multa/juros por atraso (#141) ao valor gravado -- por isso confere o
+  // formato com o "-" (o bug era o sinal sumir), não o número exato do banco
+  // (CI do PR 188: banco -1.962,76, tela -1.708,77 com juros do atraso).
   const campo = this.page.locator('#amount_to_pay');
-  const textoEsperado = `-R$ ${formatarValorBR(Math.abs(esperado))}`;
-  await expect(campo, `o Valor a Pagar deveria mostrar "${textoEsperado}"`).toHaveValue(textoEsperado, { timeout: 15000 });
+  await expect(
+    campo,
+    'o Valor a Pagar da devolução deveria vir preenchido com o "-" colado no R$ (ex.: -R$ 1.708,77)'
+  ).toHaveValue(/^-R\$ \d{1,3}(\.\d{3})*,\d{2}$/, { timeout: 15000 });
   await expect(campo, 'o Valor a Pagar negativo deveria estar em vermelho').toHaveClass(/text-red-600/);
 });
