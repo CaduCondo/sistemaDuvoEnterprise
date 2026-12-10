@@ -50,11 +50,15 @@ export interface RegrasDasTaxas {
 /** Monta as regras a partir da linha da tabela configs (uma leitura só para todas as telas). */
 export function regrasDaConfig(config: any, locaisIsentosAdm: string[], locaisIsentosGer: string[]): RegrasDasTaxas {
   let valorFechado: ValorFechado | null = null;
-  if (config?.fee_mode === "fixed") {
+  // Valor fechado vale quando algum dos dois valores está preenchido (> 0);
+  // não depende mais de um botão ligar/desligar (Cadu, 10/dez/2026).
+  const adm = Number(config?.admin_fee_fixed_amount) || 0;
+  const ger = Number(config?.management_fee_fixed_amount) || 0;
+  if (adm > 0 || ger > 0) {
     const [ano, mes] = String(config.fixed_fee_start || "2027-01-01").split("-").map(Number);
     valorFechado = {
-      adm: Number(config.admin_fee_fixed_amount) || 0,
-      ger: Number(config.management_fee_fixed_amount) || 0,
+      adm,
+      ger,
       inicioAno: ano || 2027,
       inicioMes: mes || 1,
     };

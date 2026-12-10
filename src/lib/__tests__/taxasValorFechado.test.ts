@@ -98,8 +98,18 @@ describe("regrasDaConfig", () => {
     expect(r.percentualAdm).toBe(6);
     expect(r.valorFechado).toEqual({ adm: 10000, ger: 4000, inicioAno: 2027, inicioMes: 1 });
   });
-  test("modo porcentagem (ou sem configuração) fica sem valor fechado", () => {
-    expect(regrasDaConfig({ fee_mode: "percentage" }, [], []).valorFechado).toBeNull();
+  test("valor preenchido vale mesmo sem fee_mode (sem botão de ligar)", () => {
+    const r = regrasDaConfig(
+      { admin_fee_fixed_amount: 10000, management_fee_fixed_amount: 4000, fixed_fee_start: "2027-01-01" },
+      [],
+      []
+    );
+    expect(r.valorFechado).toEqual({ adm: 10000, ger: 4000, inicioAno: 2027, inicioMes: 1 });
+  });
+  test("valores zerados (ou sem configuração) ficam só em porcentagem", () => {
+    expect(
+      regrasDaConfig({ fee_mode: "fixed", admin_fee_fixed_amount: 0, management_fee_fixed_amount: 0 }, [], []).valorFechado
+    ).toBeNull();
     const vazio = regrasDaConfig(null, [], []);
     expect(vazio.valorFechado).toBeNull();
     expect(vazio.percentualAdm).toBe(5);
