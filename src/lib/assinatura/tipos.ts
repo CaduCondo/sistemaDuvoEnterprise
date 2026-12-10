@@ -22,6 +22,26 @@ export const NOME_NA_TELA: Record<NomeProvedor, string> = {
   simulado: "Simulado (só para testes)",
 };
 
+/* Lista de campos usada pela tela E pelo servidor (fica aqui porque este arquivo não usa nada só-de-servidor). */
+/** Campos de cada provedor na tela (todos guardados criptografados). */
+export const CAMPOS_CREDENCIAIS: Record<Exclude<NomeProvedor, "simulado">, { campo: string; rotulo: string; multilinha?: boolean; opcional?: boolean }[]> = {
+  clicksign: [
+    { campo: "token", rotulo: "Access Token" },
+    { campo: "hmacSecret", rotulo: "HMAC SHA256 Secret do webhook", opcional: true },
+  ],
+  docusign: [
+    { campo: "integrationKey", rotulo: "Integration Key" },
+    { campo: "userId", rotulo: "API Username (User ID)" },
+    { campo: "accountId", rotulo: "API Account ID" },
+    { campo: "privateKey", rotulo: "Chave privada RSA", multilinha: true },
+    { campo: "hmacSecret", rotulo: "Chave HMAC do Connect", opcional: true },
+  ],
+  autentique: [
+    { campo: "token", rotulo: "Token da API" },
+    { campo: "hmacSecret", rotulo: "Segredo do webhook", opcional: true },
+  ],
+};
+
 /** Papel de quem assina -- vira a "qualificação" no provedor quando ele suporta. */
 export type PapelSignatario = "locador" | "locatario" | "testemunha";
 

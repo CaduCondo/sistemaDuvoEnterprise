@@ -2,7 +2,7 @@ import { criarClicksign, type CredenciaisClicksign } from "./clicksign";
 import { criarDocusign, type CredenciaisDocusign } from "./docusign";
 import { criarAutentique, type CredenciaisAutentique } from "./autentique";
 import { criarSimulado } from "./simulado";
-import { type NomeProvedor, type ProvedorAssinatura, type SituacaoEnvelope, ErroProvedorAssinatura, PROVEDORES } from "./tipos";
+import { type NomeProvedor, type ProvedorAssinatura, type SituacaoEnvelope, ErroProvedorAssinatura, PROVEDORES, CAMPOS_CREDENCIAIS } from "./tipos";
 
 export * from "./tipos";
 
@@ -21,25 +21,6 @@ export interface ConfigAssinatura {
   sandbox: boolean;
   credenciais: CredenciaisAssinatura;
 }
-
-/** Campos de cada provedor na tela (todos guardados criptografados). */
-export const CAMPOS_CREDENCIAIS: Record<Exclude<NomeProvedor, "simulado">, { campo: string; rotulo: string; multilinha?: boolean; opcional?: boolean }[]> = {
-  clicksign: [
-    { campo: "token", rotulo: "Access Token" },
-    { campo: "hmacSecret", rotulo: "HMAC SHA256 Secret do webhook", opcional: true },
-  ],
-  docusign: [
-    { campo: "integrationKey", rotulo: "Integration Key" },
-    { campo: "userId", rotulo: "API Username (User ID)" },
-    { campo: "accountId", rotulo: "API Account ID" },
-    { campo: "privateKey", rotulo: "Chave privada RSA", multilinha: true },
-    { campo: "hmacSecret", rotulo: "Chave HMAC do Connect", opcional: true },
-  ],
-  autentique: [
-    { campo: "token", rotulo: "Token da API" },
-    { campo: "hmacSecret", rotulo: "Segredo do webhook", opcional: true },
-  ],
-};
 
 export function ehProvedor(v: unknown): v is NomeProvedor {
   return typeof v === "string" && (PROVEDORES as string[]).includes(v);
