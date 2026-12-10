@@ -210,3 +210,29 @@ describe("DocuSign", () => {
     expect(interpretarDocusign("declined", [{ email: "a", status: "declined" }]).situacao).toBe("recusado");
   });
 });
+
+describe("regras do servidor", async () => {
+  const { caminhoNoBucket, validarSignatarios } = await import("../assinatura/servidor");
+
+  it("só aceita PDF do nosso bucket (não baixa endereço qualquer)", () => {
+    const base = "https://abc.supabase.co";
+    expect(caminhoNoBucket(`${base}/storage/v1/object/public/uploads/rental-attachments/1_x.pdf`, base)).toBe("rental-attachments/1_x.pdf");
+    expect(caminhoNoBucket("https://malicioso.com/x.pdf", base)).toBeNull();
+    expect(caminhoNoBucket(`${base}/storage/v1/object/public/uploads/../segredo`, base)).toBeNull();
+    expect(caminhoNoBucket("/uploads/antigo.pdf", base)).toBeNull();
+  });
+
+  it("confere quem assina: nome e sobrenome, e-mail, sem repetir", () => {
+    const ok = validarSignatarios([{ nome: " Maria  Silva ", email: "M@X.com", cpf: "529.982.247-24", papel: "locatario" }]);
+    expect(ok).toEqual([{ nome: "Maria Silva", email: "m@x.com", cpf: "52998224724", papel: "locatario" }]);
+    expect(() => validarSignatarios([])).toThrow(/pelo menos uma/);
+    expect(() => validarSignatarios([{ nome: "Maria", email: "m@x.com", papel: "locador" }])).toThrow(/nome e sobrenome/);
+    expect(() => validarSignatarios([{ nome: "Maria Silva", email: "", papel: "locador" }])).toThrow(/e-mail inválido/);
+    expect(() =>
+      validarSignatarios([
+        { nome: "A B", email: "a@x.com", papel: "locador" },
+        { nome: "C D", email: "A@x.com", papel: "testemunha" },
+      ])
+    ).toThrow(/duas vezes/);
+  });
+});
