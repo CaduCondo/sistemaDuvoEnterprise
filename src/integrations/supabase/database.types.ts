@@ -997,6 +997,8 @@ export type Database = {
           rent_due_day: number | null
           rent_value: number | null
           returned_deposit_amount: number | null
+          returned_deposit_payment_date: string | null
+          returned_deposit_pix_code: string | null
           security_deposit: number | null
           start_date: string
           status: string | null
@@ -1021,6 +1023,8 @@ export type Database = {
           rent_due_day?: number | null
           rent_value?: number | null
           returned_deposit_amount?: number | null
+          returned_deposit_payment_date?: string | null
+          returned_deposit_pix_code?: string | null
           security_deposit?: number | null
           start_date: string
           status?: string | null
@@ -1045,6 +1049,8 @@ export type Database = {
           rent_due_day?: number | null
           rent_value?: number | null
           returned_deposit_amount?: number | null
+          returned_deposit_payment_date?: string | null
+          returned_deposit_pix_code?: string | null
           security_deposit?: number | null
           start_date?: string
           status?: string | null
