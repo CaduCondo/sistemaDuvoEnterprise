@@ -39,7 +39,7 @@ Given("a locação tem corretor parceiro", async function (this: CustomWorld) {
   });
 });
 
-Given("que existe uma locação cancelada", async function (this: CustomWorld) {
+Given("que existe uma locação encerrada", async function (this: CustomWorld) {
   const rental = await this.createRental({
     property_id: this.propertyId,
     tenant_id: this.tenantId,
@@ -59,7 +59,7 @@ Given("a locação tinha caução de {float}", async function (this: CustomWorld
   expect(Number(rental.security_deposit)).toBe(amount);
 });
 
-Given("que existem locações ativas e canceladas com caução", async function (this: CustomWorld) {
+Given("que existem locações ativas e encerradas com caução", async function (this: CustomWorld) {
   await this.createRental({
     property_id: this.propertyId,
     tenant_id: this.tenantId,
@@ -697,8 +697,12 @@ Then("vejo apenas parcelas de locações ativas", async function (this: CustomWo
   const rows = await this.page.locator('tr[data-rental-status="active"]').count();
   expect(rows).toBeGreaterThan(0);
 
-  const inactiveRows = await this.page.locator('tr[data-rental-status="cancelled"], tr[data-rental-status="terminated"]').count();
-  expect(inactiveRows).toBe(0);
+  // #174: em "Ativas" só pode haver locação encerrada se a rescisão dela estiver em aberto -- e aí
+  // ela vem marcada "Encerrada · rescisão em aberto". As do cenário não têm rescisão.
+  const inactiveRows = await this.page
+    .locator('tr[data-rental-status="ended"][data-rescisao-aberta="false"], tr[data-rental-status="terminated"][data-rescisao-aberta="false"]')
+    .count();
+  expect(inactiveRows, 'locação encerrada SEM rescisão em aberto apareceu em "Ativas" (#174)').toBe(0);
 });
 
 Then("não vejo a coluna {string}", async function (this: CustomWorld, columnName: string) {
@@ -706,8 +710,9 @@ Then("não vejo a coluna {string}", async function (this: CustomWorld, columnNam
   await expect(column).not.toBeVisible();
 });
 
-Then("vejo apenas parcelas de locações canceladas", async function (this: CustomWorld) {
-  const rows = await this.page.locator('tr[data-rental-status="cancelled"], tr[data-rental-status="terminated"]').count();
+Then("vejo apenas parcelas de locações encerradas", async function (this: CustomWorld) {
+  // #174: "encerrada" = qualquer status diferente de "active" ("ended" ou o antigo "terminated").
+  const rows = await this.page.locator('tr[data-rental-status="ended"], tr[data-rental-status="terminated"]').count();
   expect(rows).toBeGreaterThan(0);
 
   const activeRows = await this.page.locator('tr[data-rental-status="active"]').count();
@@ -927,4 +932,50 @@ Then("o arquivo contém a linha de totais", async function (this: CustomWorld) {
     Number(total["Valor Parcela"]),
     "o TOTAL da coluna 'Valor Parcela' não bate com a soma das parcelas da própria planilha"
   ).toBeCloseTo(somaEsperada, 2);
+});
+
+
+// Issue #174: locação encerrada com Recebimento de Rescisão em aberto.
+Given("que existe uma locação encerrada com o Recebimento de Rescisão em aberto", async function (this: CustomWorld) {
+  const rental = await this.createRental({
+    property_id: this.propertyId,
+    tenant_id: this.tenantId,
+    start_date: "2026-01-01",
+    end_date: "2026-11-30",
+    rent_value: 1000,
+    security_deposit: 1000,
+    deposit_installments: 1,
+  });
+  this.rentalId = rental.id;
+  await this.updateRental(rental.id, { status: "ended" });
+
+  const { supabaseAdmin } = await import("../helpers/database.helper");
+  const { error } = await supabaseAdmin.from("payments").insert({
+    rental_id: rental.id,
+    due_date: "2026-11-30",
+    reference_month: 11,
+    reference_year: 2026,
+    expected_amount: -1000,
+    paid_amount: 0,
+    status: "pending",
+    payment_kind: "termination",
+    termination_corrected_deposit: -1000,
+    termination_additional_expenses: 0,
+    termination_discount: 0,
+    breakdown: [{ description: "Caução Corrigido p/ Devolução", amount: 1000, type: "deduction" }],
+  });
+  if (error) throw error;
+});
+
+Then("vejo a locação encerrada do cenário na aba Cauções", async function (this: CustomWorld) {
+  await expect(
+    this.page.locator(`tr[data-rental="${this.rentalId}"]`).first(),
+    'a locação encerrada não aparece no filtro "Encerradas" da aba Cauções (#174)'
+  ).toBeVisible({ timeout: 15000 });
+});
+
+Then("vejo a locação encerrada do cenário na aba Cauções marcada {string}", async function (this: CustomWorld, etiqueta: string) {
+  const linha = this.page.locator(`tr[data-rental="${this.rentalId}"]`).first();
+  await expect(linha, 'a locação encerrada com rescisão em aberto sumiu do filtro "Ativas" (#79)').toBeVisible({ timeout: 15000 });
+  await expect(linha.getByTestId("badge-locacao-encerrada")).toHaveText(etiqueta);
 });
