@@ -6,7 +6,8 @@
  * para o card e o histórico nunca discordarem):
  *
  *   - entram só os recebimentos pagos, parciais ou renegociados (#119);
- *   - o Recebimento de Rescisão fica de fora (é caução, não receita -- #49);
+ *   - o Recebimento de Rescisão fica de fora (é caução, não receita -- #49),
+ *     exceto, na Rescisão única (#175), o aluguel/vaga proporcional e a multa;
  *   - valores negativos ficam de fora;
  *   - taxa = valor pago x percentual da configuração (padrão 5% e 3%);
  *   - a partir do início do VALOR FECHADO (#172, jan/2027): taxa = valor
@@ -18,6 +19,8 @@
  * pelo Cadu e guardado na tabela fee_payment_history. A diferença entre os
  * dois é "viva": muda quando entram pagamentos atrasados ou correções.
  */
+
+import { baseDasTaxasDaRescisao } from "@/lib/rescisaoUnica";
 
 export type TipoTaxa = "admin" | "management";
 
@@ -90,6 +93,13 @@ export interface LinhaParaTaxa {
 
 const STATUS_QUE_CONTAM = ["paid", "partial", "renegotiated"];
 
+/**
+ * Tipo da linha que representa, nas contas das taxas e na aba Locações, a
+ * parte de uma Rescisão única (#175) que é receita: aluguel/vaga proporcional
+ * + multa. Diferente de 'termination', que continua de fora.
+ */
+export const PARTE_DA_RESCISAO_NAS_TAXAS = "rescisao_aluguel";
+
 export function arredondarCentavos(valor: number): number {
   return Math.round((valor + Number.EPSILON) * 100) / 100;
 }
@@ -104,7 +114,9 @@ export function calcularTaxas(linhas: LinhaParaTaxa[], regras: RegrasDasTaxas): 
     if (l.paymentKind === "termination") continue;
     if (!STATUS_QUE_CONTAM.includes(l.status)) continue;
     const pago = Number(l.paidAmount) || 0;
-    if (pago <= 0) continue;
+    // A parte da Rescisão única que entra nas taxas (#175) pode ser negativa:
+    // crédito de um mês já pago quando a saída foi antes do vencimento.
+    if (l.paymentKind === PARTE_DA_RESCISAO_NAS_TAXAS ? pago === 0 : pago <= 0) continue;
     const local = l.locationId ?? "";
     if (!regras.locaisIsentosAdm.includes(local)) adm += pago * taxaAdm;
     if (!regras.locaisIsentosGer.includes(local)) ger += pago * taxaGer;
@@ -150,6 +162,13 @@ export function linhasDoRecebimentoParaTaxa(recebimento: any): LinhaParaTaxa[] {
     locationId: recebimento.rentals?.properties?.location_id ?? null,
     mes: Number(recebimento.reference_month),
   };
+  // Rescisão única (#175): entra só aluguel/vaga proporcional + multa, e só
+  // quando ela estiver totalmente paga. Caução, despesas e desconto nunca.
+  const daRescisao = baseDasTaxasDaRescisao(recebimento);
+  if (daRescisao !== null) {
+    const paga = recebimento.status === "paid";
+    return [{ ...base, paymentKind: PARTE_DA_RESCISAO_NAS_TAXAS, paidAmount: paga ? daRescisao : 0, status: paga ? "paid" : "pending" }];
+  }
   const historico = Array.isArray(recebimento.partial_payments) ? recebimento.partial_payments : [];
   if (historico.length === 0) {
     return [{ paidAmount: Number(recebimento.paid_amount) || 0, status: recebimento.status, ...base }];

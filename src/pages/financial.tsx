@@ -83,7 +83,8 @@ import { formatCurrency } from "@/lib/masks";
 import { locaisVisiveis, podeVerLocal } from "@/lib/permissoesLocal";
 import { CelulaPixEmEdicao, aplicarPixNaLinha, chaveDaLinha, deveSalvarPix, linhaEstaEmEdicao, pixDaEntrada } from "@/lib/edicaoPix";
 import { tituloDoPeriodo } from "@/lib/mesesFinanceiro";
-import { calcularTaxasDoPeriodo, regrasDaConfig, usaValorFechado } from "@/lib/historicoTaxas";
+import { calcularTaxasDoPeriodo, regrasDaConfig, usaValorFechado, PARTE_DA_RESCISAO_NAS_TAXAS } from "@/lib/historicoTaxas";
+import { baseDasTaxasDaRescisao } from "@/lib/rescisaoUnica";
 import { HistoricoTaxaDialog } from "@/components/financial/HistoricoTaxaDialog";
 import { podeVerHistoricoTaxas } from "@/services/feeHistoryService";
 import { HelpDialog } from "@/components/HelpDialog";
@@ -646,6 +647,9 @@ export default function Financial() {
           termination_corrected_deposit,
           termination_additional_expenses,
           termination_discount,
+          termination_proportional_rent,
+          termination_proportional_garage,
+          termination_penalty,
           payment_method,
           installment,
           total_installments,
@@ -818,6 +822,27 @@ export default function Financial() {
           propertyId: property?.id || "",
           tenantId: tenant?.id || "",
         } as any;
+
+        // #175: da Rescisão única, só a parte que é receita (aluguel/vaga
+        // proporcional + multa) aparece aqui -- é o mesmo valor que o antigo
+        // "recebimento de aluguel da rescisão" mostrava, então os totais não
+        // mudam. Conta como recebida só quando a Rescisão está toda paga.
+        // Caução, despesas e desconto continuam só na aba Cauções.
+        const parteNasTaxas = baseDasTaxasDaRescisao(payment);
+        if (parteNasTaxas !== null) {
+          const paga = payment.status === "paid";
+          return [{
+            ...base,
+            paymentKind: PARTE_DA_RESCISAO_NAS_TAXAS,
+            expectedAmount: parteNasTaxas,
+            _billExpectedAmount: parteNasTaxas,
+            paidAmount: paga ? parteNasTaxas : 0,
+            status: paga ? "paid" : "pending",
+            breakdown: null,
+            lateFee: 0,
+            interest: 0,
+          }];
+        }
 
         // ✅ CORREÇÃO: um recebimento pago em mais de uma vez (parcial) ficava
         // sendo mostrado como 1 linha só, com o valor esperado do boleto
@@ -1035,6 +1060,9 @@ export default function Financial() {
   // Memoizar cálculo de número de parcela
   const calculatePaymentNumber = useCallback((payment: Payment, rental: Rental | undefined) => {
     const rentalData = rental || payment.rental;
+
+    // Parte da Rescisão única que é receita (#175): não é parcela.
+    if ((payment as any).paymentKind === PARTE_DA_RESCISAO_NAS_TAXAS) return "Rescisão";
 
     // Parcela de acordo de parcelamento (#119)
     if ((payment as any).paymentKind === "agreement") {
@@ -2515,7 +2543,9 @@ export default function Financial() {
                                 {/* Parc (Parcela) - MOVIDA PARA CÁ */}
                                 {isFirstOfGroup && (
                                   <TableCell className="text-center text-xs" rowSpan={span}>
-                                    {payment.paymentKind === "agreement"
+                                    {(payment.paymentKind as string) === PARTE_DA_RESCISAO_NAS_TAXAS
+                                      ? "Rescisão"
+                                      : payment.paymentKind === "agreement"
                                       ? payment.installment && payment.totalInstallments
                                         ? `Acordo ${payment.installment}/${payment.totalInstallments}`
                                         : "Entrada"

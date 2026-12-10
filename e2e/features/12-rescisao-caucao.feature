@@ -1,10 +1,10 @@
 # language: pt
 @rescisao
 @rescisao49
-Funcionalidade: Rescisão de contrato separada da devolução do caução
+Funcionalidade: Rescisão de contrato em um recebimento só
   Como responsável pela imobiliária
-  Quero que a rescisão gere dois recebimentos separados, com a multa vinda de uma cláusula do contrato
-  Para que a devolução do caução não contamine as taxas de administração e gerenciamento
+  Quero que a rescisão gere um único Recebimento de Rescisão, com a multa vinda de uma cláusula do contrato
+  Para ter um total só no acerto, sem que caução, despesas e desconto contaminem as taxas de administração e gerenciamento
 
   # ============================================================================
   # ONDE ESTÃO AS REGRAS
@@ -16,12 +16,11 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
   #
   # O QUE ESTA FEATURE PROTEGE
   #
-  #   1. Toda rescisão gera DOIS recebimentos ligados por termination_group_id
-  #      e distinguidos por `payment_kind`:
-  #         'rent'        -> aluguel proporcional + garagem + multa   (Locações, GERA taxa)
-  #         'termination' -> devolução do caução + despesas + desconto (Cauções, NÃO gera taxa)
-  #      O caução é dinheiro de terceiro; enquanto vinha grudado no aluguel,
-  #      entrava na base das taxas de adm (5%) e gerenciamento (3%).
+  #   1. Desde 09/dez/2026 (#175) toda rescisão gera UM Recebimento de
+  #      Rescisão (payment_kind 'termination') com caução, despesas, aluguel e
+  #      vaga proporcionais, multa e desconto. Só aluguel/vaga proporcional e
+  #      multa entram nas taxas (colunas termination_proportional_rent/_garage
+  #      e termination_penalty). Antes (#49) eram dois recebimentos.
   #
   #   2. `payment_kind` é a ÚNICA fonte de verdade sobre o tipo do recebimento.
   #      Já houve TRÊS defeitos por decidir isso lendo o texto de Observações.
@@ -63,16 +62,29 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
     # da multa proporcional, então está fixado de propósito.
 
   # --------------------------------------------------------------------------
-  # A separação em dois recebimentos — o coração da #49
+  # UM recebimento só — o coração da #175 (regra do Cadu de 09/dez/2026)
+  #
+  # Até 09/dez/2026 (#49) eram DOIS recebimentos (aluguel + Rescisão). Agora é
+  # um Recebimento de Rescisão só, com: Caução Corrigido p/ Devolução,
+  # Despesas Adicionais, Aluguel - Valor Proporcional, Vaga Garagem - Valor
+  # Proporcional, Multa Rescisória e Valor de Desconto. Só aluguel/vaga
+  # proporcional e multa entram nas taxas (colunas próprias no banco).
+  #
+  # Contagem dos dias (dias de calendário do último vencimento até a saída,
+  # contando só um extremo; valor do dia = aluguel / 30; vencimento dia 10):
+  #   saída 03/09 (ANTES):  10/08 a 03/09 = 24 dias -> 960,00 + 240,00
+  #   saída 10/09 (NO DIA): 0 dias
+  #   saída 25/09 (DEPOIS): 10/09 a 25/09 = 15 dias -> 600,00 + 150,00
+  # Multa proporcional ao tempo restante: (3 x 1.200,00 / 24) x 20 = 3.000,00
   # --------------------------------------------------------------------------
 
   @smoke
-  Cenário: A rescisão gera dois recebimentos separados
-    # Protege a regra central: dois registros, um em cada aba, distinguidos
-    # por payment_kind. A devolução do caução não pode aparecer em Locações.
+  Cenário: A rescisão gera um recebimento só, e a devolução do caução fica fora de Locações
     Dado que o inquilino pagou todas as parcelas de caução
+    E que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então deve existir um recebimento de aluguel na aba "Locações"
+    Então deve existir um único Recebimento de Rescisão, vencendo na data da rescisão, sem número de parcela
+    E a parte de aluguel da rescisão deve aparecer na aba "Locações"
     E deve existir um Recebimento de Rescisão na aba "Cauções"
     E a devolução do caução NÃO deve aparecer na aba "Locações"
 
@@ -81,101 +93,71 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
   # das contas (devolver caução, cobrar reforma) usa o MESMO botão "Rescisão
   # de Contrato", só que sem marcar nenhuma caixinha de multa -- e é ESTA
   # rescisão que encerra a locação e libera o imóvel, no momento certo.
-  # Antes, um serviço automático fazia isso sozinho, só pela data.
   @sistemaCompleto
   Cenário: Encerrar uma locação vencida sem multa encerra a locação e libera o imóvel
     Dado que o inquilino pagou todas as parcelas de caução
     Quando eu registrar a rescisão em "03/09/2026" sem marcar nenhuma cláusula de multa
-    Então o recebimento de aluguel da rescisão não deve ter linha de "Multa Rescisória"
+    Então o Recebimento de Rescisão não deve ter linha de "Multa Rescisória"
     E o status da locação no banco deve ser "ended"
     E o imóvel da locação deve ficar com status "available"
 
-  # ⚠️ Regra do Cadu de 14/nov/2026 (bug de produção LEMOS APTO 22). Rescisão
-  # ANTES do dia de vencimento, com o recebimento do mês PENDENTE: a própria
-  # parcela do mês é atualizada e vira PROPORCIONAL + a MULTA (o aluguel cheio
-  # sai). Passa a vencer na data da saída. Valia o contrário entre 05/out e
-  # 14/nov (só a multa era somada ao aluguel cheio).
-  #
-  #   Saída 03/09, vencimento dia 10 — ANTES do vencimento
-  #   dias do último vencimento (10/08) até a saída (03/09) = 25
-  #   aluguel proporcional:  (1.200,00 / 30) x 25 = 1.000,00
-  #   garagem proporcional:  (  300,00 / 30) x 25 =   250,00
-  #   multa proporcional ao tempo restante:
-  #     meses restantes de 03/09/2026 até 31/05/2028 = 20
-  #     (3 x 1.200,00 / 24 meses de contrato) x 20   = 3.000,00
-  #                                                   ----------
-  #   recebimento de aluguel                           4.250,00
   @sistemaCompleto
-  Cenário: Caso 3 — rescisão ANTES do vencimento com o mês PENDENTE vira proporcional mais multa
+  Cenário: Saída ANTES do vencimento com o mês PENDENTE apaga o recebimento do mês e cobra o proporcional na Rescisão
     Dado que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então a cobrança da rescisão deve ter entrado no próprio recebimento do mês, que continua "pendente"
-    E o recebimento de aluguel da rescisão deve ter valor 4250,00
-    E o recebimento de aluguel da rescisão deve detalhar "Aluguel Proporcional" com 1000,00
-    E o recebimento de aluguel da rescisão deve detalhar "Garagem Proporcional" com 250,00
-    E o recebimento de aluguel da rescisão deve detalhar "Multa Rescisória" com 3000,00
-    E o recebimento de aluguel da rescisão não deve ter a linha de aluguel cheio
-    E o recebimento de aluguel e o Recebimento de Rescisão devem vencer na data da rescisão
+    Então o recebimento de aluguel do mês não deve existir mais
+    E deve existir um único Recebimento de Rescisão, vencendo na data da rescisão, sem número de parcela
+    E o Recebimento de Rescisão deve detalhar "Aluguel - Valor Proporcional" com 960,00
+    E o Recebimento de Rescisão deve detalhar "Vaga Garagem - Valor Proporcional" com 240,00
+    E o Recebimento de Rescisão deve detalhar "Multa Rescisória" com 3000,00
+    E a parte do Recebimento de Rescisão que entra nas taxas deve ser 4200,00
 
-  # Regra do Cadu de 14/nov/2026: rescisão NO PRÓPRIO dia do vencimento — a
-  # parcela do mês continua cheia e a multa entra nela. Não há proporcional.
   @sistemaCompleto
-  Cenário: Rescisão NO dia do vencimento com o mês PENDENTE mantém a parcela cheia e soma a multa
+  Cenário: Saída NO dia do vencimento mantém o recebimento do mês e a Rescisão não tem proporcional
     Dado que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
     Quando eu registrar a rescisão em "10/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então a cobrança da rescisão deve ter entrado no próprio recebimento do mês, que continua "pendente"
-    E o recebimento de aluguel da rescisão deve detalhar "Aluguel" com 1200,00
-    E o recebimento de aluguel da rescisão deve detalhar "Garagem" com 300,00
-    E o recebimento de aluguel da rescisão não deve ter linha de "Aluguel Proporcional"
-    E o recebimento de aluguel da rescisão não deve ter linha de "Garagem Proporcional"
-    E o recebimento de aluguel e o Recebimento de Rescisão devem vencer na data da rescisão
+    Então o recebimento do mês deve continuar "pendente", intocado
+    E o Recebimento de Rescisão não deve ter linha de "Aluguel - Valor Proporcional"
+    E o Recebimento de Rescisão não deve ter linha de "Vaga Garagem - Valor Proporcional"
+    E a parte do Recebimento de Rescisão que entra nas taxas deve ser 3000,00
 
   @sistemaCompleto
-  Cenário: Caso 1 — rescisão ANTES do vencimento com o mês PAGO cria um recebimento só com a multa
+  Cenário: Saída ANTES do vencimento com o mês PAGO mantém o mês e lança o crédito na Rescisão
+    # O mês cheio já foi pago: não se apaga dinheiro recebido. A Rescisão
+    # devolve a diferença: 960,00 − 1.200,00 = −240,00 e 240,00 − 300,00 = −60,00.
     Dado que o recebimento de aluguel de "09/2026" está "pago" com valor de "1500,00"
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então o recebimento pago do mês deve continuar existindo, intocado
-    E o recebimento de aluguel da rescisão deve ser um recebimento novo
-    E o recebimento de aluguel da rescisão deve ter valor 3000,00
-    E o recebimento de aluguel da rescisão não deve ter linha de "Aluguel Proporcional"
-    E o recebimento de aluguel da rescisão não deve ter número de parcela
-    E o recebimento de aluguel e o Recebimento de Rescisão devem vencer na data da rescisão
+    Então o recebimento do mês deve continuar "pago", intocado
+    E o Recebimento de Rescisão deve detalhar "Aluguel - Valor Proporcional" com -240,00
+    E o Recebimento de Rescisão deve detalhar "Vaga Garagem - Valor Proporcional" com -60,00
+    E a parte do Recebimento de Rescisão que entra nas taxas deve ser 2700,00
 
   @sistemaCompleto
-  Cenário: Caso 2 — rescisão ANTES do vencimento com o mês PARCIAL soma a multa no recebimento do mês
+  Cenário: Saída ANTES do vencimento com o mês PARCIAL mantém o mês e lança o crédito na Rescisão
     Dado que o recebimento de aluguel de "09/2026" está "parcial" com valor de "1500,00"
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então a cobrança da rescisão deve ter entrado no próprio recebimento do mês, que continua "parcial"
-    E o recebimento de aluguel da rescisão deve ter valor 4500,00
-    E o recebimento de aluguel da rescisão não deve ter linha de "Aluguel Proporcional"
-    E o recebimento de aluguel e o Recebimento de Rescisão devem vencer na data da rescisão
+    Então o recebimento do mês deve continuar "parcial", intocado
+    E o Recebimento de Rescisão deve detalhar "Aluguel - Valor Proporcional" com -240,00
 
   @sistemaCompleto
-  Cenário: Caso 5 — rescisão DEPOIS do vencimento com o mês PARCIAL soma proporcional e multa no recebimento do mês
-    Dado que o recebimento de aluguel de "09/2026" está "parcial" com valor de "1500,00"
+  Cenário: Saída DEPOIS do vencimento com o mês PAGO mantém o mês e cobra os dias seguintes na Rescisão
+    Dado que o recebimento de aluguel de "09/2026" está "pago" com valor de "1500,00"
     Quando eu registrar a rescisão em "25/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então a cobrança da rescisão deve ter entrado no próprio recebimento do mês, que continua "parcial"
-    E o recebimento de aluguel da rescisão deve detalhar "Aluguel Proporcional" com 640,00
-    E o recebimento de aluguel da rescisão deve detalhar "Garagem Proporcional" com 160,00
-    E o recebimento de aluguel e o Recebimento de Rescisão devem vencer na data da rescisão
+    Então o recebimento do mês deve continuar "pago", intocado
+    E não deve existir outro recebimento cobrando o aluguel cheio do mês
+    E o Recebimento de Rescisão deve detalhar "Aluguel - Valor Proporcional" com 600,00
+    E o Recebimento de Rescisão deve detalhar "Vaga Garagem - Valor Proporcional" com 150,00
 
   @sistemaCompleto
   Cenário: A multa é a da cláusula de 12 meses quando é ela a escolhida
-    # Protege a decisão D1 da rodada 2: não existe multa digitada; o valor sai
-    # da cláusula marcada. Mesma locação e mesma data do cenário anterior, com
-    # a OUTRA cláusula, tem que dar OUTRO valor.
-    #
+    # Não existe multa digitada; o valor sai da cláusula marcada.
     #   mês do contrato na saída (03/09/2026, início 01/06/2026) = 4º
-    #   meses até completar 12                                   = 8
-    #   (3 x 1.200,00 / 12) x 8                                  = 2.400,00
-    #   proporcional do mês (pendente, antes do vencimento — regra
-    #   de 14/nov/2026): 25 dias = 1.000,00 + 250,00             = 1.250,00
-    #                                                              ----------
-    #   recebimento de aluguel                                     3.650,00
+    #   meses até completar 12 = 8 -> (3 x 1.200,00 / 12) x 8 = 2.400,00
+    #   + proporcional 960,00 + 240,00 = 3.600,00 na base das taxas
     Dado que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Cláusula 12 Meses"
-    Então o recebimento de aluguel da rescisão deve detalhar "Multa Rescisória" com 2400,00
-    E o recebimento de aluguel da rescisão deve ter valor 3650,00
+    Então o Recebimento de Rescisão deve detalhar "Multa Rescisória" com 2400,00
+    E a parte do Recebimento de Rescisão que entra nas taxas deve ser 3600,00
 
   @sistemaCompleto
   Cenário: Saída no 12º mês do contrato ainda paga a multa da cláusula de 12 meses
@@ -186,14 +168,12 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
     #   início 01/06/2026, saída 01/05/2027 -> faltam 1 mês para 01/06/2027
     #   (3 x 1.200,00 / 12) x 1                                  = 300,00
     Quando eu registrar a rescisão em "01/05/2027" com a cláusula "Multa Cláusula 12 Meses"
-    Então o recebimento de aluguel da rescisão deve detalhar "Multa Rescisória" com 300,00
+    Então o Recebimento de Rescisão deve detalhar "Multa Rescisória" com 300,00
 
   @sistemaCompleto
   Cenário: O diálogo de rescisão não tem campo de multa livre
-    # Protege a remoção do campo "Valor da Multa (opcional)" (rodada 2, D1).
-    # Ele existiu por um dia, criado para viabilizar um teste, e o Cadu
-    # reconsiderou: quem quiser abater a multa usa o "Valor de Desconto" do
-    # Recebimento de Rescisão, onde o abatimento fica registrado.
+    # Quem quiser abater a multa usa o "Valor de Desconto" do Recebimento de
+    # Rescisão, onde o abatimento fica registrado (rodada 2, D1).
     Quando eu abrir o diálogo de rescisão da locação
     Então devo ver as duas cláusulas de multa
     E não deve existir campo para digitar o valor da multa
@@ -203,24 +183,13 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
   # --------------------------------------------------------------------------
 
   @smoke
-  Cenário: A devolução do caução não entra na base das taxas
-    # Protege a razão de existir da #49. Quem decide o que entra na base é
-    # payment_kind: financial.tsx descarta 'termination' do cálculo das duas
-    # taxas e da aba Locações.
-    # 14/nov/2026: o mês (pendente, antes do vencimento) vira proporcional de
-    # 25 dias + a multa = 1.250,00 + 3.000,00 = 4.250,00.
+  Cenário: Caução, despesas e desconto não entram na base das taxas
+    # Só aluguel/vaga proporcional e multa: 960,00 + 240,00 + 3.000,00.
     Dado que o inquilino pagou todas as parcelas de caução
     E que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então a base de cálculo das taxas de administração e gerenciamento deve ser 4250,00
-    E a devolução do caução não deve influenciar nenhuma das duas taxas
-
-  @sistemaCompleto
-  Cenário: A multa entra na base das taxas
-    # Decisão 2 do ticket original: a multa fica no recebimento do ALUGUEL e
-    # gera taxa de adm e gerenciamento.
-    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então a multa de 3000,00 deve estar dentro da base das duas taxas
+    Então a parte do Recebimento de Rescisão que entra nas taxas deve ser 4200,00
+    E caução, despesas e desconto não devem entrar nessa parte
 
   # --------------------------------------------------------------------------
   # As parcelas que sobram
@@ -228,35 +197,32 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
 
   @sistemaCompleto
   Cenário: As parcelas posteriores à rescisão são apagadas
-    # Protege o passo 7 da rescisão: recebimentos com vencimento depois da
-    # saída deixam de existir, e a última parcela passa a ser a do mês da saída.
+    # Saída DEPOIS do vencimento: a parcela do mês fica e é a última; as dos
+    # meses seguintes deixam de existir.
     Dado que o inquilino pagou todas as parcelas de caução
     E existem recebimentos de aluguel pendentes nos meses:
       | mês | ano  |
       | 09  | 2026 |
       | 10  | 2026 |
       | 11  | 2026 |
-    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    Então não deve sobrar nenhuma parcela de aluguel com vencimento depois de "03/09/2026"
+    Quando eu registrar a rescisão em "25/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    Então não deve sobrar nenhuma parcela de aluguel com vencimento depois de "25/09/2026"
     E a última parcela de aluguel deve ser a do mês da rescisão
-    E o Recebimento de Rescisão deve estar no mesmo mês da última parcela de aluguel
+    E o Recebimento de Rescisão deve estar no mês da rescisão
 
   # --------------------------------------------------------------------------
   # A etiqueta "Rescisão" — dois defeitos já vieram daqui
   # --------------------------------------------------------------------------
 
   @sistemaCompleto
-  Cenário: A etiqueta "Rescisão" pertence ao Recebimento de Rescisão, nunca ao de aluguel
-    # Rodada 2 (item F) e rodada 3 (item 1): a etiqueta apareceu no
-    # recebimento ERRADO duas vezes, sempre pelo mesmo motivo — a decisão era
-    # tomada lendo o texto de Observações. Quem escreve "Rescisão de Contrato"
-    # ali é o recebimento de ALUGUEL; o Recebimento de Rescisão escreve
-    # "Recebimento de Rescisão". Comparar por texto acerta o registro errado.
+  Cenário: A etiqueta "Rescisão" pertence ao Recebimento de Rescisão, nunca à parcela do mês
+    # A etiqueta já apareceu no recebimento ERRADO duas vezes, por decidir
+    # lendo o texto de Observações. Quem decide é payment_kind.
     Dado que o inquilino pagou todas as parcelas de caução
-    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    E que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
+    Quando eu registrar a rescisão em "25/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     Então na página de Recebimentos o Recebimento de Rescisão deve ter a etiqueta "Rescisão"
-    E o recebimento de aluguel da rescisão NÃO deve ter a etiqueta "Rescisão"
-    E a decisão da etiqueta deve vir de payment_kind, não do texto das observações
+    E a parcela do mês NÃO deve ter a etiqueta "Rescisão"
 
   # --------------------------------------------------------------------------
   # Caução: devolve-se o que entrou, não o que foi combinado
@@ -360,70 +326,33 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
       | Garagem           |
       | Valor de Desconto |
 
-  # ⚠️ Regra do Cadu, 05/out/2026 (bug de produção LEMOS APTO 05 — o mês já
-  # estava pago e a rescisão cobrou o aluguel cheio de novo), refeita em
-  # 14/nov/2026 (LEMOS APTO 22). Na rescisão o sistema olha o recebimento do
-  # mês escolhido e a data em relação ao vencimento:
-  #   PAGO ou PARCIAL: não é mexido; nasce um recebimento novo só com o
-  #               proporcional e a multa, SEM número de parcela.
-  #   PENDENTE, ANTES do vencimento: a parcela vira proporcional + multa.
-  #   PENDENTE, NO dia do vencimento: a parcela fica cheia e a multa entra nela.
-  #   PENDENTE, DEPOIS do vencimento: a parcela continua CHEIA e nasce uma linha
-  #               nova (sem número) com proporcional + multa.
-  # Em todos, o Recebimento de Rescisão (caução) nasce sempre, sem número de
-  # parcela. Este cenário voltou para o @smoke porque é o caminho principal.
+  # #175: a tela do Recebimento de Rescisão mostra os seis campos na ordem do
+  # Cadu (09/dez/2026).
   @smoke
-  Cenário: Rescisão DEPOIS do vencimento com o mês PENDENTE mantém a parcela cheia e cria uma linha com proporcional e multa
-    # Rescisão em 25/09, DEPOIS do vencimento (dia 10): a parcela do mês fica
-    # como está (aluguel cheio, pendente) e nasce outra linha:
-    #   dias extras 10/09 a 25/09 = 16 dias
-    #   aluguel proporcional:   (1.200,00 / 30) x 16 = 640,00
-    #   garagem proporcional:   (  300,00 / 30) x 16 = 160,00
-    #   multa proporcional ao tempo restante          = 3.000,00
-    #                                                 ----------
-    #   linha nova                                      3.800,00
-    Dado que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
+  Cenário: Rescisão DEPOIS do vencimento com o mês PENDENTE mantém o mês e mostra os 6 campos na Rescisão
+    # Saída 25/09, depois do vencimento (dia 10): a parcela do mês fica
+    # como está (aluguel cheio, pendente) e a Rescisão cobra:
+    #   10/09 a 25/09 = 15 dias -> 600,00 + 150,00; multa 3.000,00
+    Dado que o inquilino pagou todas as parcelas de caução
+    E que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
     Quando eu registrar a rescisão em "25/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    E eu abrir o recebimento de aluguel da rescisão
-    Então a parcela cheia do mês deve continuar pendente, sem nenhuma cobrança da rescisão
-    E o recebimento de aluguel da rescisão deve ser um recebimento novo
-    E o recebimento de aluguel da rescisão não deve ter número de parcela
-    E o recebimento de aluguel da rescisão deve ter valor 3800,00
+    E eu abrir o Recebimento de Rescisão
+    Então o recebimento do mês deve continuar "pendente", intocado
+    E deve existir um único Recebimento de Rescisão, vencendo na data da rescisão, sem número de parcela
     E a última parcela de aluguel deve ser o recebimento do mês, como "N/N"
-    E o recebimento de aluguel e o Recebimento de Rescisão devem vencer na data da rescisão
-    E a "Formação de Valores" deve mostrar, nesta ordem:
-      | linha                |
-      | Aluguel Proporcional |
-      | Garagem Proporcional |
-      | Multa Rescisória     |
-      | Valor de Desconto    |
-
-  @sistemaCompleto
-  Cenário: Formação de Valores da rescisão quando o mês já estava PAGO (caso 4)
-    # Mesma data da anterior, mas o recebimento do mês já foi pago: ele é
-    # histórico e não se mexe. Nasce um recebimento novo só com o proporcional
-    # e a multa — o mês cheio NÃO entra de novo, e esse recebimento novo não é
-    # parcela (fica sem número). A numeração termina no mês pago.
-    Dado que o recebimento de aluguel de "09/2026" está "pago" com valor de "1500,00"
-    Quando eu registrar a rescisão em "25/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
-    E eu abrir o recebimento de aluguel da rescisão
-    Então o recebimento pago do mês deve continuar existindo, intocado
-    E não deve existir outro recebimento cobrando o aluguel cheio do mês
-    E o recebimento de aluguel da rescisão não deve ter número de parcela
-    E a última parcela de aluguel deve ser o recebimento do mês, como "N/N"
-    E o recebimento de aluguel e o Recebimento de Rescisão devem vencer na data da rescisão
-    E a "Formação de Valores" deve mostrar, nesta ordem:
-      | linha                |
-      | Aluguel Proporcional |
-      | Garagem Proporcional |
-      | Multa Rescisória     |
-      | Valor de Desconto    |
+    E a parte do Recebimento de Rescisão que entra nas taxas deve ser 3750,00
+    E a "Formação de Valores - Rescisão" deve mostrar, nesta ordem:
+      | linha                             |
+      | Caução Corrigido p/ Devolução     |
+      | Despesas Adicionais               |
+      | Aluguel - Valor Proporcional      |
+      | Vaga Garagem - Valor Proporcional |
+      | Multa Rescisória                  |
+      | Valor de Desconto                 |
 
   # --------------------------------------------------------------------------
   # Trocar a data de uma rescisão já feita (bug de produção LEMOS APTO 22,
-  # 14/nov/2026): o sistema não reconhecia a rescisão anterior e criava outra
-  # por cima — 3 rescisões e parcelas fantasmas. Agora a anterior é DESFEITA e
-  # tudo é refeito com a data nova.
+  # 14/nov/2026): a anterior é DESFEITA e tudo é refeito com a data nova.
   # --------------------------------------------------------------------------
 
   @sistemaCompleto
@@ -432,19 +361,19 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
     Quando eu registrar a rescisão em "25/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     E eu registrar de novo a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     Então só deve existir a rescisão da data "03/09/2026"
-    E o recebimento de aluguel da rescisão deve ter valor 4250,00
-    E o recebimento de aluguel da rescisão deve detalhar "Aluguel Proporcional" com 1000,00
-    E o recebimento de aluguel da rescisão deve ser o próprio recebimento do mês
+    E o recebimento de aluguel do mês não deve existir mais
+    E o Recebimento de Rescisão deve detalhar "Aluguel - Valor Proporcional" com 960,00
 
   @sistemaCompleto
-  Cenário: Trocar a data da rescisão para DEPOIS do vencimento devolve a parcela cheia e cria só uma linha nova
+  Cenário: Trocar a data da rescisão para DEPOIS do vencimento devolve a parcela do mês e deixa só uma rescisão
+    # A primeira rescisão (03/09, antes) apagou a parcela de 09/2026; a segunda
+    # (25/09, depois) precisa trazê-la de volta, cheia e pendente.
     Dado que o recebimento de aluguel de "09/2026" está "pendente" com valor de "1500,00"
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     E eu registrar de novo a rescisão em "25/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     Então só deve existir a rescisão da data "25/09/2026"
-    E a parcela cheia do mês deve continuar pendente, sem nenhuma cobrança da rescisão
-    E o recebimento de aluguel da rescisão deve ser um recebimento novo
-    E o recebimento de aluguel da rescisão deve ter valor 3800,00
+    E deve existir a parcela de aluguel de "09/2026", cheia e pendente, vencendo no dia normal
+    E o Recebimento de Rescisão deve detalhar "Aluguel - Valor Proporcional" com 600,00
 
   # --------------------------------------------------------------------------
   # As 4 colunas da aba Cauções
@@ -547,3 +476,13 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     E abro o recibo do Recebimento de Rescisão depois de pago
     Então o recibo deve listar cada parte do valor da rescisão gravada no banco
+
+  # Issue #170 (09/dez/2026, produção JD. COLOMBO APTO 08): a devolução ao inquilino é gravada
+  # com o valor pago SEM sinal (é o que saiu de fato), e a lista de Recebimentos Pagos lia só
+  # esse número -- mostrava a devolução verde e positiva, como dinheiro recebido.
+  @sistemaCompleto
+  Cenário: Devolução paga ao inquilino aparece negativa e em vermelho em Recebimentos Pagos (#170)
+    Dado que o inquilino pagou todas as parcelas de caução
+    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    E o Recebimento de Rescisão for pago como devolução ao inquilino
+    Então na aba "Recebimentos Pagos" o valor da rescisão aparece negativo e em vermelho

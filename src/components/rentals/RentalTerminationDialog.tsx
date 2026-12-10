@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { format, differenceInMonths, parseISO, differenceInDays } from "date-fns";
+import { format, differenceInMonths, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   Dialog,
@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/tooltip";
 import { calcularProporcionalAluguelEGaragem } from "@/lib/rentalCalculations";
 import { calcularMulta12Meses } from "@/lib/multaRescisoria";
+import { diasDoProporcional } from "@/lib/rescisaoUnica";
 
 interface RentalTerminationDialogProps {
   open: boolean;
@@ -236,33 +237,14 @@ export function RentalTerminationDialog({
       const garageValue = rental.hasGarage ? (rental.garageValue || 0) : 0;
       const paymentDay = rental.paymentDay || 1;
       
-      const terminationMonth = termDate.getMonth();
-      const terminationYear = termDate.getFullYear();
-      
-      // Data de vencimento do mês atual
-      const dueDateOfTerminationMonth = new Date(terminationYear, terminationMonth, paymentDay);
-      
-      let daysUsed = 0;
-      let lastPaymentDate: Date;
-      let fullMonth = 0;
-      let proportional = 0;
-      let afterDue = false;
+      // #175: a contagem de dias é a mesma do terminationService (src/lib/rescisaoUnica.ts).
+      const dias = diasDoProporcional(terminationDate, paymentDay);
+      const daysUsed = dias.dias;
+      const afterDue = dias.situacao !== "antes";
+      const fullMonth = afterDue ? monthlyRent + garageValue : 0;
+      const proportional = calcularProporcionalAluguelEGaragem(monthlyRent, garageValue, daysUsed).total;
+      const lastPaymentDate = parseISO(dias.inicio);
 
-      if (termDate >= dueDateOfTerminationMonth) {
-        afterDue = true;
-        lastPaymentDate = dueDateOfTerminationMonth;
-        fullMonth = monthlyRent + garageValue;
-        daysUsed = differenceInDays(termDate, lastPaymentDate) + 1;
-        proportional = calcularProporcionalAluguelEGaragem(monthlyRent, garageValue, daysUsed).total;
-      } else {
-        afterDue = false;
-        const previousMonth = terminationMonth === 0 ? 11 : terminationMonth - 1;
-        const previousYear = terminationMonth === 0 ? terminationYear - 1 : terminationYear;
-        lastPaymentDate = new Date(previousYear, previousMonth, paymentDay);
-        daysUsed = differenceInDays(termDate, lastPaymentDate) + 1;
-        proportional = calcularProporcionalAluguelEGaragem(monthlyRent, garageValue, daysUsed).total;
-      }
-      
       setProportionalDays(daysUsed);
       setProportionalRent(proportional);
       setFullMonthRent(fullMonth);
@@ -629,11 +611,10 @@ export function RentalTerminationDialog({
               <AlertDescription className="text-xs space-y-1">
                 <p className="font-medium">O que vai acontecer:</p>
                 <ul className="list-disc list-inside space-y-0.5 ml-2">
-                  <li>Recebimento do mês será atualizado com valores proporcionais corretos</li>
-                  <li>Se rescisão APÓS vencimento: mês cheio + dias extras desde vencimento</li>
-                  <li>Se rescisão ANTES do vencimento: proporcional desde último vencimento</li>
-                  <li>Recebimentos futuros serão excluídos</li>
-                  <li>Multa e caução serão adicionados ao recebimento</li>
+                  <li>Será criado UM Recebimento de Rescisão, vencendo na data da saída, com caução, aluguel e vaga proporcionais, multa, despesas e desconto</li>
+                  <li>Saída ANTES do vencimento: o recebimento do mês é apagado (se ainda não foi pago) e a Rescisão cobra o proporcional</li>
+                  <li>Saída NO dia ou DEPOIS do vencimento: o recebimento do mês continua e a Rescisão cobra os dias seguintes ao vencimento</li>
+                  <li>Recebimentos dos meses seguintes serão excluídos</li>
                   <li>Despesas de reforma podem ser adicionadas depois na tela de Recebimentos</li>
                 </ul>
               </AlertDescription>
