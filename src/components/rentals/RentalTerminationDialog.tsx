@@ -35,6 +35,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { calcularProporcionalAluguelEGaragem } from "@/lib/rentalCalculations";
+import { calcularMulta12Meses } from "@/lib/multaRescisoria";
 
 interface RentalTerminationDialogProps {
   open: boolean;
@@ -225,10 +226,8 @@ export function RentalTerminationDialog({
 
     try {
       const termDate = parseISO(terminationDate);
-      const startDate = parseISO(rental.startDate);
       const endDate = parseISO(dataFimDoContrato(rental));
       
-      const currentMonthFromDate = differenceInMonths(termDate, startDate) + 1;
       const remaining = Math.max(0, differenceInMonths(endDate, termDate));
 
       const monthlyRent = rental.value || 0;
@@ -277,14 +276,11 @@ export function RentalTerminationDialog({
         setPenaltyAmount(Math.round(penalty * 100) / 100);
       } 
       else if (apply12MonthsPenalty) {
-        if (currentMonthFromDate < 12) {
-          const monthsTo12th = Math.max(0, 12 - currentMonthFromDate);
-          const threeTimesRent = 3 * monthlyRent;
-          const penalty = ((threeTimesRent / 12) * monthsTo12th);
-          setPenaltyAmount(Math.round(penalty * 100) / 100);
-        } else {
-          setPenaltyAmount(0);
-        }
+        // #182: regra em src/lib/multaRescisoria.ts — antes, todo o 12º mês
+        // do contrato saía "Isento" e a multa ficava zerada.
+        setPenaltyAmount(
+          calcularMulta12Meses({ inicio: rental.startDate, saida: terminationDate, aluguel: monthlyRent }).valor
+        );
       } 
       else {
         setPenaltyAmount(0);
@@ -348,6 +344,12 @@ export function RentalTerminationDialog({
   if (!rental) return null;
 
   const monthlyRent = rental.value || 0;
+
+  // #182: "Isento" sai da DATA DE SAÍDA escolhida (não de hoje) e só depois
+  // de 12 meses completos — regra em src/lib/multaRescisoria.ts.
+  const isento12Meses =
+    !!rental?.startDate && !!terminationDate &&
+    calcularMulta12Meses({ inicio: rental.startDate, saida: terminationDate, aluguel: 0 }).isento;
 
   return (
     <TooltipProvider>
@@ -588,21 +590,21 @@ export function RentalTerminationDialog({
                 <div className="flex items-start space-x-2">
                   <Checkbox
                     id="termination-apply-12months-penalty"
-                    checked={apply12MonthsPenalty}
+                    checked={apply12MonthsPenalty && !isento12Meses}
                     onCheckedChange={(checked) => {
                       setApply12MonthsPenalty(checked as boolean);
                       if (checked) setApplyFullContractPenalty(false);
                     }}
-                    disabled={currentMonth >= 12}
+                    disabled={isento12Meses}
                   />
                   <div className="grid gap-1 leading-none">
                     <Label 
                       htmlFor="termination-apply-12months-penalty" 
-                      className={`cursor-pointer font-normal ${currentMonth >= 12 ? "opacity-50" : ""}`}
+                      className={`cursor-pointer font-normal ${isento12Meses ? "opacity-50" : ""}`}
                     >
                       Multa Cláusula 12 Meses
                     </Label>
-                    {currentMonth >= 12 ? (
+                    {isento12Meses ? (
                       <span className="text-xs text-green-600 font-medium">Isento (após 12 meses)</span>
                     ) : (
                       <p className="text-xs text-muted-foreground">
