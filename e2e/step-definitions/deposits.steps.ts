@@ -979,3 +979,65 @@ Then("vejo a locação encerrada do cenário na aba Cauções marcada {string}",
   await expect(linha, 'a locação encerrada com rescisão em aberto sumiu do filtro "Ativas" (#79)').toBeVisible({ timeout: 15000 });
   await expect(linha.getByTestId("badge-locacao-encerrada")).toHaveText(etiqueta);
 });
+
+/* ------------------------------------------------------------------ */
+/* #185 (10/dez/2026): Valor Devolvido, Data pagamento e PIX pagamento  */
+/* no canto direito da tabela de cauções.                               */
+/* ------------------------------------------------------------------ */
+
+Then(
+  "as últimas colunas da tabela de cauções são {string}, {string} e {string}",
+  async function (this: CustomWorld, c1: string, c2: string, c3: string) {
+    const cabecalhos = this.page.locator("table thead th");
+    await expect(cabecalhos.last()).toBeVisible({ timeout: 15000 });
+    const textos = (await cabecalhos.allTextContents()).map((t) => t.trim());
+    expect(textos.slice(-3), `colunas da tabela: ${textos.join(" | ")}`).toEqual([c1, c2, c3]);
+  }
+);
+
+When("informo a data de pagamento da devolução {string}", async function (this: CustomWorld, dataISO: string) {
+  const linha = linhaDaLocacaoDoCenario(this);
+  await linha.locator('[data-testid="edit-returned-deposit-date"]').click();
+  const campo = linha.locator('[data-testid="input-returned-deposit-date"]');
+  await campo.fill(dataISO);
+  await campo.press("Enter");
+  await expect(campo).toHaveCount(0, { timeout: 10000 });
+});
+
+When("informo o PIX de pagamento da devolução {string}", async function (this: CustomWorld, pix: string) {
+  const linha = linhaDaLocacaoDoCenario(this);
+  await linha.locator('[data-testid="edit-returned-deposit-pix"]').click();
+  const campo = linha.locator('[data-testid="input-returned-deposit-pix"]');
+  await campo.fill(pix);
+  await campo.press("Enter");
+  await expect(campo).toHaveCount(0, { timeout: 10000 });
+});
+
+Then(
+  "a locação guarda a devolução paga em {string} pelo PIX {string}",
+  async function (this: CustomWorld, dataISO: string, pix: string) {
+    await expect
+      .poll(async () => {
+        const r = await this.getRental(this.rentalId!);
+        return `${r.returned_deposit_payment_date} | ${r.returned_deposit_pix_code}`;
+      }, { timeout: 10000 })
+      .toBe(`${dataISO} | ${pix}`);
+  }
+);
+
+Then(
+  "depois de recarregar a aba Cauções a linha da locação mostra {string} e {string}",
+  async function (this: CustomWorld, dataTela: string, pix: string) {
+    // Abre a tela do zero (aba e filtro voltam ao padrão "Ativas").
+    await this.page.goto("/financial");
+    await this.page.waitForLoadState("domcontentloaded");
+    await this.page.getByRole("tab", { name: /parcelas de caução|cauções/i }).first().click();
+    await expect(this.page.locator('[data-testid="kpi-caucoes-esperados"]').first()).toBeVisible({ timeout: 20000 });
+    const select = this.page.locator('[data-testid="status-filter"], [id*="status-filter"]').first();
+    await select.click();
+    await this.page.getByRole("option", { name: /^Encerradas$/i }).click();
+    const linha = linhaDaLocacaoDoCenario(this);
+    await expect(linha.locator('[data-testid="edit-returned-deposit-date"]')).toHaveText(dataTela, { timeout: 15000 });
+    await expect(linha.locator('[data-testid="edit-returned-deposit-pix"]')).toHaveText(pix);
+  }
+);
