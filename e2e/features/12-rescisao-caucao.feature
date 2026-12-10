@@ -168,7 +168,7 @@ Funcionalidade: Rescisão de contrato em um recebimento só
     #   início 01/06/2026, saída 01/05/2027 -> faltam 1 mês para 01/06/2027
     #   (3 x 1.200,00 / 12) x 1                                  = 300,00
     Quando eu registrar a rescisão em "01/05/2027" com a cláusula "Multa Cláusula 12 Meses"
-    Então o recebimento de aluguel da rescisão deve detalhar "Multa Rescisória" com 300,00
+    Então o Recebimento de Rescisão deve detalhar "Multa Rescisória" com 300,00
 
   @sistemaCompleto
   Cenário: O diálogo de rescisão não tem campo de multa livre
