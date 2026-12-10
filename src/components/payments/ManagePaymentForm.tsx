@@ -42,6 +42,8 @@ import { validateAttachmentFile } from "@/lib/attachmentValidation";
 import { PaymentReceipt } from "@/components/PaymentReceipt";
 import { forceDialogCleanup } from "@/lib/forceCleanup";
 import { dataLocalISO } from "@/lib/dateLocal";
+import { valorParaCampo } from "@/lib/campoValor";
+import { valorPagoComSinal } from "@/lib/valorPago";
 
 interface BreakdownItem {
   description?: string;
@@ -488,7 +490,10 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
         // (campo obrigatório) mesmo só querendo mexer nos anexos. Agora sempre
         // mostra um valor de verdade (R$ 0,00 quando não há valor pago registrado),
         // sem alterar nenhuma outra regra de cálculo do campo.
-        amount_to_pay: formatCurrency((validatedPayment.paid_amount || 0).toFixed(2)),
+        // 10/dez/2026: devolução da rescisão (esperado negativo) reabre com o
+        // "-" e em vermelho, igual à lista (valorPagoComSinal). O valor gravado
+        // continua sem sinal; isto é só o que aparece no campo.
+        amount_to_pay: valorParaCampo(valorPagoComSinal(validatedPayment.paid_amount, validatedPayment.expected_amount), true),
         // ✅ CORREÇÃO: Observações não pode "herdar" o texto do pagamento
         // parcial anterior — isso parecia preenchimento automático errado.
         // Só reaproveita o texto salvo quando é edição de um pagamento já
@@ -625,9 +630,11 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
       setCalculatedTotal(newTotal);
       
       if (isEditMode && !isPaid) {
+        // 10/dez/2026: antes o "-" sumia aqui (formatCurrency só lê dígitos)
+        // e a devolução ao inquilino aparecia positiva no Valor a Pagar.
         setFormData(prev => ({
           ...prev,
-          amount_to_pay: formatCurrency(newTotal.toFixed(2))
+          amount_to_pay: valorParaCampo(newTotal, true)
         }));
       }
     } else if (!isTerminationPayment && isEditMode && !isPaid) {
@@ -1044,8 +1051,12 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
     try {
       setIsSubmitting(true);
 
+      // O valor pago é gravado SEM sinal (é o dinheiro que passou de fato);
+      // o sinal da devolução vem do valor esperado negativo — ver
+      // src/lib/valorPago.ts. Desde 10/dez/2026 o campo mostra "-R$ ..." na
+      // rescisão, então o sinal é tirado aqui para não gravar pago negativo.
       const userInputAmount = formData.amount_to_pay 
-        ? parseCurrency(formData.amount_to_pay)
+        ? Math.abs(parseCurrency(formData.amount_to_pay))
         : 0;
       
       let expectedTotal = 0;
