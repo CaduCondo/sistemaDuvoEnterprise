@@ -49,6 +49,41 @@ tela sem aceitar cliques até apertar F5 (issue #124). Na tela de
 Recebimentos, receber caução mostrava 2 avisos iguais seguidos — agora é um
 só. Regra técnica em `src/contexts/AlertContext.tsx`.
 
+### Campos de valor negativos (NOVO — 10/dez/2026)
+
+Todo campo de valor (R$) que a pessoa digita segue um padrão só. A conta vem
+em centavos: digitar 1-2-3-4-5 escreve R$ 123,45.
+
+**Campos que aceitam valor negativo** (decisão do Cadu, 10/dez/2026):
+
+| Tela | Campo | Quando fica negativo |
+|---|---|---|
+| Recebimento de Rescisão | Valor a Pagar | A imobiliária devolve dinheiro ao inquilino |
+| Financeiro → Cauções | Valor Devolvido | Em vez de receber, o inquilino pagou a diferença |
+| Configurações → Locais → Contas a Pagar | Valor | Estorno ou crédito na conta do local |
+| Recebimentos | Valor de Desconto | Sempre negativo: o "-" já vem preso, digita-se só o número |
+
+Passo a passo para deixar um valor negativo:
+1. Clique no campo.
+2. Digite o sinal **-** (pode ser antes ou depois do número).
+3. Digite o valor. O campo mostra, por exemplo, **-R$ 150,00**, em **vermelho**.
+4. Para voltar a positivo, apague o **-**.
+
+Como aparece: valor negativo sempre com o "-" colado no R$ (**-R$ 150,00**) e
+em vermelho, no campo e nas listas.
+
+**Campos que NÃO aceitam negativo** (o "-" é ignorado ao digitar): aluguel,
+vaga, IPTU/condomínio, caução e suas parcelas, comissões, renda do inquilino,
+taxas fixas, valor recebido de caução e Valor a Pagar de aluguel comum.
+
+Observação sobre a rescisão: o Valor a Pagar aparece **-R$ 5.121,36** quando é
+devolução, mas o valor pago continua gravado sem sinal (é o dinheiro que saiu);
+as listas mostram negativo porque o valor esperado é negativo (ver "Sinais no
+Recebimento de Rescisão").
+
+Regra técnica num lugar só: `src/lib/campoValor.ts` e o campo
+`src/components/ui/campo-valor.tsx`.
+
 ### Estrutura de Navegação
 ```
 ├── Login (página pública)
@@ -2299,6 +2334,7 @@ Quando uma locação é encerrada (rescisão), o sistema permite registrar o val
 - Editável inline no relatório financeiro (aba Cauções)
 - Valor pode ser menor que o caução original (descontos por danos, etc.)
 - Exibido em vermelho na coluna "Valor Devolvido"
+- Aceita valor negativo (digite o "-"): aparece como **-R$ 150,00** (desde 10/dez/2026)
 - Mesclado (rowspan) - um valor único por locação
 
 **Exemplo de uso:**
@@ -2547,6 +2583,10 @@ continua sendo corrigido na hora até a data fim.
 **Total positivo** = o inquilino paga.
 
 Valores negativos aparecem **em vermelho** em todas as telas e listas.
+
+Desde 10/dez/2026 o campo **Valor a Pagar** também mostra a devolução com o "-" e
+em vermelho (antes ele era preenchido sozinho sem o sinal). Ao salvar, o valor
+pago continua gravado sem sinal.
 
 > **Corrigido em 09/dez/2026 (issue #170, JD. COLOMBO APTO 08):** depois de pago, o
 > Recebimento de Rescisão com devolução aparecia **positivo e verde** na aba
