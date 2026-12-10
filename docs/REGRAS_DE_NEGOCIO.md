@@ -1483,16 +1483,12 @@ diasUtilizados = dias desde início do mês até data da rescisão
 valorProporcional = (monthly_rent / diasNoMes) * diasUtilizados
 ```
 
-**Multa Rescisória**:
-```typescript
-Se contrato < 12 meses E marca "Multa Contrato Completo":
-  multa = (monthly_rent × meses_restantes) × 0.50
-  
-Se contrato >= 12 meses E marca "Multa 12 Meses":
-  multa = monthly_rent × 3
-  
-Senão:
-  multa = 0
+**Multa Rescisória** (texto antigo corrigido em 10/dez/2026, #182 — a conta valendo é esta):
+```
+Multa Proporcional ao Tempo Restante: (3 aluguéis ÷ meses totais) × meses restantes até a data fim
+Multa Cláusula 12 Meses:             (3 aluguéis ÷ 12) × meses que faltam para completar 12
+                                     (isento só com 12 meses completos; ver "Multa rescisória" abaixo)
+Nenhuma marcada:                     multa = 0
 ```
 
 **Correção do Caução (IGPM)**:
@@ -2548,6 +2544,22 @@ ou cláusula de 12 meses. **Não existe campo de multa livre.** Desconto,
 arredondamento ou perdão da multa se fazem no campo "Valor de Desconto" do
 Recebimento de Rescisão, onde ficam registrados como desconto em vez de
 escondidos dentro da multa.
+
+**Cláusula 12 Meses — passo a passo (#182, 10/dez/2026):**
+
+1. Pegue a data de início do contrato e some 12 meses. Ex.: início 10/01/2026 → **10/01/2027**.
+2. Se a data de saída for nesse dia ou depois, a cláusula fica **"Isento (após 12 meses)"** e não há multa.
+3. Se for antes, conte quantos **meses inteiros** faltam da saída até essa data. Se faltar menos de 1 mês, conta como **1 mês**.
+4. Multa = (3 aluguéis ÷ 12) × meses que faltam.
+
+Exemplos: aluguel R$ 1.500,00, início 10/01/2026 — saída 10/12/2026 → falta 1 mês → **R$ 375,00**;
+saída 09/01/2027 → falta menos de 1 mês → **R$ 375,00**; saída 10/01/2027 → **isento**.
+Aluguel R$ 1.200,00, início 01/06/2026, saída 03/09/2026 → faltam 8 meses e 29 dias → 8 meses → **R$ 2.400,00**.
+
+> ⚠️ **Corrigido em 10/dez/2026 (#182):** antes, qualquer saída dentro do 12º mês do contrato
+> aparecia como "Isento" e a multa saía zerada (caso LEMOS APTO 04). O aviso de "Isento"
+> também olhava a data de hoje, e não a data de saída escolhida. A regra mora em
+> `src/lib/multaRescisoria.ts`.
 
 ### Pagamento atrasado: multa e juros (#141, 28/nov/2026)
 

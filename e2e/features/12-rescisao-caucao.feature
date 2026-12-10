@@ -178,6 +178,17 @@ Funcionalidade: Rescisão de contrato separada da devolução do caução
     E o recebimento de aluguel da rescisão deve ter valor 3650,00
 
   @sistemaCompleto
+  Cenário: Saída no 12º mês do contrato ainda paga a multa da cláusula de 12 meses
+    # Issue #182 (LEMOS APTO 04): saída no mesmo dia do mês em que o contrato
+    # começou, faltando 1 mês para os 12, aparecia "Isento (após 12 meses)" e
+    # a caixinha vinha desligada. Só é isento quem completou 12 meses.
+    #
+    #   início 01/06/2026, saída 01/05/2027 -> faltam 1 mês para 01/06/2027
+    #   (3 x 1.200,00 / 12) x 1                                  = 300,00
+    Quando eu registrar a rescisão em "01/05/2027" com a cláusula "Multa Cláusula 12 Meses"
+    Então o recebimento de aluguel da rescisão deve detalhar "Multa Rescisória" com 300,00
+
+  @sistemaCompleto
   Cenário: O diálogo de rescisão não tem campo de multa livre
     # Protege a remoção do campo "Valor da Multa (opcional)" (rodada 2, D1).
     # Ele existiu por um dia, criado para viabilizar um teste, e o Cadu
