@@ -24,6 +24,7 @@ import { useAlert } from "@/contexts/AlertContext";
 import { Camera, Paperclip, CreditCard, Edit, X, Upload, FileText, Loader2, ImageIcon, Trash2 } from "lucide-react";
 import type { Payment, Rental, Property, Tenant } from "@/types";
 import { caucaoParaMostrar } from "@/lib/caucaoDaRescisao";
+import { baseDasTaxasDaRescisao, totalDaRescisao } from "@/lib/rescisaoUnica";
 import { calculateCorrectedDeposit } from "@/services/igpmService";
 import { PaymentInfoCards } from "./PaymentInfoCards";
 import { PaymentAgreementDialog } from "./PaymentAgreementDialog";
@@ -608,8 +609,11 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
         });
       }
       
+      // Despesas e Desconto têm campo próprio (somados abaixo): a linha gravada
+      // deles fica de fora para não contar duas vezes (#175).
       const cleanBreakdown = workingBreakdown.filter((item: any) => 
         !item.description?.includes("Despesas") && 
+        !item.description?.includes("Desconto") && 
         !item.description?.includes("Multa por Atraso") && 
         !item.description?.includes("Juros por Atraso")
       );
@@ -948,7 +952,16 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
             const correctedDeposit = Number(payment.termination_corrected_deposit) || 0;
             const additionalExpenses = repairExpenses;
             const discount = discountAmount === 0 ? 0 : -Math.abs(discountAmount);
-            const totalRescisao = correctedDeposit + additionalExpenses + discount;
+            // #175: na Rescisão única o aluguel/vaga proporcional e a multa
+            // também fazem parte do total (colunas próprias; vazias numa
+            // Rescisão antiga, que dá 0 aqui).
+            const baseDasTaxas = baseDasTaxasDaRescisao(payment as any) ?? 0;
+            const totalRescisao = totalDaRescisao({
+              caucao: correctedDeposit,
+              despesas: additionalExpenses,
+              baseDasTaxas,
+              desconto: discount,
+            });
 
             return {
               termination_corrected_deposit: correctedDeposit,

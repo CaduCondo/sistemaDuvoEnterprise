@@ -1,3 +1,4 @@
+import { baseDasTaxasDaRescisao } from "@/lib/rescisaoUnica";
 import { supabase } from "@/integrations/supabase/client";
 import { atualizarFimDeContrato } from "./contractEndService";
 import {
@@ -37,7 +38,8 @@ function descreverRecebimento(p: any): string {
   const [ano, mes] = String(p.due_date || "").split("-");
   const mesAno = mes ? `${MESES[Number(mes) - 1]}/${ano}` : "";
   if ((p.payment_kind || "rent") === "termination") {
-    return p.contract_end ? "Fim de Contrato (devolução do caução)" : "Recebimento de Rescisão (devolução do caução)";
+    if (p.contract_end) return "Fim de Contrato (devolução do caução)";
+    return baseDasTaxasDaRescisao(p) !== null ? "Recebimento de Rescisão" : "Recebimento de Rescisão (devolução do caução)";
   }
   if (p.termination_group_id) return `Aluguel proporcional + multa da rescisão (${mesAno})`;
   if (p.contract_end) return `Proporcional de fim de contrato (${mesAno})`;
@@ -79,15 +81,19 @@ export async function carregarDebitoDaLocacao(rentalId: string): Promise<DadosDa
       const caucao = arred(Number(p.termination_corrected_deposit) || 0);
       const despesas = arred(Number(p.termination_additional_expenses) || 0);
       const desconto = arred(Number(p.termination_discount) || 0);
+      // Rescisão única (#175): aluguel/vaga proporcional e multa também são
+      // dívida do inquilino nesse mesmo recebimento (0 numa Rescisão antiga).
+      const aluguelDaRescisao = arred(baseDasTaxasDaRescisao(p) ?? 0);
+      const totalRescisao = arred(caucao + despesas + aluguelDaRescisao + desconto);
       return {
         id: p.id,
         dueDate: p.due_date,
         descricao: descreverRecebimento(p),
         tipo,
         status: p.status,
-        expectedAmount: arred(caucao + despesas + desconto),
+        expectedAmount: totalRescisao,
         paidAmount: 0,
-        saldo: arred(caucao + despesas + desconto),
+        saldo: totalRescisao,
         baseAtraso: 0,
         caucao,
         despesas,

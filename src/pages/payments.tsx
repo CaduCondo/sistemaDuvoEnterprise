@@ -1,3 +1,4 @@
+import { valorPagoComSinal } from "@/lib/valorPago";
 import { formatarPeriodo } from "@/lib/periodo";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/router";
@@ -700,7 +701,7 @@ export default function Payments() {
               ? aVal.localeCompare(bVal, 'pt-BR') 
               : bVal.localeCompare(aVal, 'pt-BR');
           case "paymentDate": aVal = a.paymentDate || ""; bVal = b.paymentDate || ""; break;
-          case "amount": aVal = a.paidAmount || 0; bVal = b.paidAmount || 0; break;
+          case "amount": aVal = valorPagoComSinal(a.paidAmount, a.expectedAmount); bVal = valorPagoComSinal(b.paidAmount, b.expectedAmount); break;
         }
         if (aVal < bVal) return sortDirectionPaid === "asc" ? -1 : 1;
         if (aVal > bVal) return sortDirectionPaid === "asc" ? 1 : -1;
@@ -873,7 +874,8 @@ export default function Payments() {
       headerClassName: "text-center", 
       className: "text-right", 
       render: (p: Payment) => {
-        const value = p.paidAmount || 0;
+        // Devolução ao inquilino aparece negativa e em vermelho (src/lib/valorPago.ts).
+        const value = valorPagoComSinal(p.paidAmount, p.expectedAmount);
         const isNegative = value < 0;
         return (
           <span className={`font-bold text-lg ${isNegative ? 'text-red-600' : 'text-green-600'}`}>

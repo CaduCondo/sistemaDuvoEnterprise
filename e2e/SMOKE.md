@@ -48,9 +48,9 @@ npx cucumber-js --config e2e/cucumber.config.cjs --tags "@caucoes and @sistemaCo
 | `6-inquilinos-crud.feature` | A tela continua respondendo depois de fechar a mensagem de sucesso | guarda o bug do commit `e386d423` (31/ago) — tela inteira travava |
 | `7-locacoes-regras.feature` | Criar locação - Garagem opcional | criar locação |
 | `10-caucoes.feature` | Marcar parcela de caução como recebida via PIX | receber caução |
-| `12-rescisao-caucao.feature` | A rescisão gera dois recebimentos separados | o coração da #49 |
-| `12-rescisao-caucao.feature` | A devolução do caução não entra na base das taxas | a razão de existir da #49 |
-| `12-rescisao-caucao.feature` | Formação de Valores da rescisão quando o mês estava PENDENTE | mexe em dinheiro: o proporcional e a multa entram no recebimento pendente do mês (regra de 05/out/2026, bug LEMOS APTO 05) |
+| `12-rescisao-caucao.feature` | A rescisão gera um recebimento só, e a devolução do caução fica fora de Locações | o coração da #175 (antes #49) |
+| `12-rescisao-caucao.feature` | Caução, despesas e desconto não entram na base das taxas | a razão de existir da #49, mantida na #175 |
+| `12-rescisao-caucao.feature` | Rescisão DEPOIS do vencimento com o mês PENDENTE mantém o mês e mostra os 6 campos na Rescisão | mexe em dinheiro: proporcional, multa e caução num recebimento só (#175) |
 | `8-pagamentos-calculos.feature` | Registrar pagamento como pago | **receber aluguel** — o momento em que o dinheiro entra (entrou em 07/dez/2026, issue #157; fecha a lacuna do #58) |
 
 O caminho crítico coberto pelo smoke, na ordem do negócio: sistema no ar →
