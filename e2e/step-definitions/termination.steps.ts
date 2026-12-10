@@ -1582,3 +1582,24 @@ Then('deve existir a parcela de aluguel de {string}, cheia e pendente, vencendo 
   expect(Number(parcela.expected_amount)).toBeCloseTo(Number(this.testData.aluguel) + Number(this.testData.garagem || 0), 2);
   expect(parcela.termination_group_id).toBeNull();
 });
+
+// ============================================================================
+// CAMPOS DE VALOR NEGATIVOS (10/dez/2026, pedido do Cadu)
+// ============================================================================
+
+/**
+ * O Valor a Pagar da rescisão é preenchido sozinho com o total. Quando o total
+ * é uma devolução ao inquilino (negativo), o "-" sumia: a máscara antiga só
+ * lia dígitos e o campo mostrava R$ 5.121,36 em preto. Agora tem que vir
+ * "-R$ 5.121,36" e em vermelho (src/lib/campoValor.ts).
+ */
+Then('o campo "Valor a Pagar" mostra a devolução com o sinal "-" e em vermelho', async function (this: CustomWorld) {
+  const rescisao = await recebimentoDeRescisao(this);
+  const esperado = Number(rescisao.expected_amount);
+  expect(esperado, 'o Recebimento de Rescisão do cenário deveria ser uma devolução (valor negativo)').toBeLessThan(0);
+
+  const campo = this.page.locator('#amount_to_pay');
+  const textoEsperado = `-R$ ${formatarValorBR(Math.abs(esperado))}`;
+  await expect(campo, `o Valor a Pagar deveria mostrar "${textoEsperado}"`).toHaveValue(textoEsperado, { timeout: 15000 });
+  await expect(campo, 'o Valor a Pagar negativo deveria estar em vermelho').toHaveClass(/text-red-600/);
+});

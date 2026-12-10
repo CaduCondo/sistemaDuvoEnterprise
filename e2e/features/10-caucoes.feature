@@ -153,6 +153,20 @@ Funcionalidade: Gestão de Cauções
     Então o valor devolvido é 900.00
     E o valor aparece em vermelho
 
+  # Campos de valor negativos (10/dez/2026, Cadu): não dava para digitar o "-"
+  # no Valor Devolvido -- a máscara jogava o sinal fora.
+  @sistemaCompleto
+  Cenário: Registrar valor devolvido negativo em locação encerrada
+    Dado que existe uma locação encerrada
+    E a locação tinha caução de 1200.00
+    Quando acesso o relatório financeiro de cauções
+    E seleciono filtro "Encerradas"
+    E clico para editar valor devolvido
+    E altero o valor para o negativo 150.00
+    E salvo a alteração
+    Então o valor devolvido é -150.00
+    E a coluna Valor Devolvido mostra "-R$ 150,00"
+
   @sistemaCompleto
   Cenário: Filtrar cauções por status de locação
     Dado que existem locações ativas e encerradas com caução
