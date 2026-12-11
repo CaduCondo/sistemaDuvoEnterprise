@@ -83,7 +83,8 @@ import { formatCurrency } from "@/lib/masks";
 import { locaisVisiveis, podeVerLocal } from "@/lib/permissoesLocal";
 import { CelulaPixEmEdicao, aplicarPixNaLinha, chaveDaLinha, deveSalvarPix, linhaEstaEmEdicao, pixDaEntrada } from "@/lib/edicaoPix";
 import { tituloDoPeriodo } from "@/lib/mesesFinanceiro";
-import { calcularTaxas } from "@/lib/historicoTaxas";
+import { calcularTaxasDoPeriodo, regrasDaConfig, usaValorFechado, PARTE_DA_RESCISAO_NAS_TAXAS } from "@/lib/historicoTaxas";
+import { baseDasTaxasDaRescisao } from "@/lib/rescisaoUnica";
 import { HistoricoTaxaDialog } from "@/components/financial/HistoricoTaxaDialog";
 import { podeVerHistoricoTaxas } from "@/services/feeHistoryService";
 import { HelpDialog } from "@/components/HelpDialog";
@@ -646,6 +647,9 @@ export default function Financial() {
           termination_corrected_deposit,
           termination_additional_expenses,
           termination_discount,
+          termination_proportional_rent,
+          termination_proportional_garage,
+          termination_penalty,
           payment_method,
           installment,
           total_installments,
@@ -818,6 +822,27 @@ export default function Financial() {
           propertyId: property?.id || "",
           tenantId: tenant?.id || "",
         } as any;
+
+        // #175: da Rescisão única, só a parte que é receita (aluguel/vaga
+        // proporcional + multa) aparece aqui -- é o mesmo valor que o antigo
+        // "recebimento de aluguel da rescisão" mostrava, então os totais não
+        // mudam. Conta como recebida só quando a Rescisão está toda paga.
+        // Caução, despesas e desconto continuam só na aba Cauções.
+        const parteNasTaxas = baseDasTaxasDaRescisao(payment);
+        if (parteNasTaxas !== null) {
+          const paga = payment.status === "paid";
+          return [{
+            ...base,
+            paymentKind: PARTE_DA_RESCISAO_NAS_TAXAS,
+            expectedAmount: parteNasTaxas,
+            _billExpectedAmount: parteNasTaxas,
+            paidAmount: paga ? parteNasTaxas : 0,
+            status: paga ? "paid" : "pending",
+            breakdown: null,
+            lateFee: 0,
+            interest: 0,
+          }];
+        }
 
         // ✅ CORREÇÃO: um recebimento pago em mais de uma vez (parcial) ficava
         // sendo mostrado como 1 linha só, com o valor esperado do boleto
@@ -1035,6 +1060,9 @@ export default function Financial() {
   // Memoizar cálculo de número de parcela
   const calculatePaymentNumber = useCallback((payment: Payment, rental: Rental | undefined) => {
     const rentalData = rental || payment.rental;
+
+    // Parte da Rescisão única que é receita (#175): não é parcela.
+    if ((payment as any).paymentKind === PARTE_DA_RESCISAO_NAS_TAXAS) return "Rescisão";
 
     // Parcela de acordo de parcelamento (#119)
     if ((payment as any).paymentKind === "agreement") {
@@ -1831,19 +1859,19 @@ export default function Financial() {
     
     // Taxas Adm e Ger: a regra mora em src/lib/historicoTaxas.ts (#156), a
     // mesma usada pelo histórico anual das taxas -- os dois nunca discordam.
-    const { taxaAdm: adminFee, taxaGer: managementFee } = calcularTaxas(
+    // Desde a #172, meses a partir do início do valor fechado (jan/2027)
+    // entram com o valor fechado do mês, mesmo sem recebimento.
+    const { taxaAdm: adminFee, taxaGer: managementFee } = calcularTaxasDoPeriodo(
       paymentsToCalculate.map((p: any) => ({
         paidAmount: p.paidAmount || 0,
         status: p.status,
         paymentKind: p.paymentKind,
         locationId: p.property?.locationId ?? null,
+        mes: Number(p.referenceMonth),
       })),
-      {
-        percentualAdm: config?.admin_fee_percentage ?? 5,
-        percentualGer: config?.management_fee_percentage ?? 3,
-        locaisIsentosAdm: exemptLocationIds,
-        locaisIsentosGer: managementFeeExemptLocationIds,
-      }
+      regrasDaConfig(config, exemptLocationIds, managementFeeExemptLocationIds),
+      filterYear,
+      filterMonths
     );
 
     const netRevenue = totalReceived - adminFee - managementFee - totalLocationExpenses;
@@ -1861,7 +1889,19 @@ export default function Financial() {
       totalPaid,
       locationExpenses: totalLocationExpenses,
     };
-  }, [locationFilteredPayments, config, exemptLocationIds, managementFeeExemptLocationIds, locationExpensesData, selectedLocationIds, getExpectedAmount, isFinancial, allowedLocationIds]);
+  }, [locationFilteredPayments, config, exemptLocationIds, managementFeeExemptLocationIds, locationExpensesData, selectedLocationIds, getExpectedAmount, isFinancial, allowedLocationIds, filterYear, filterMonths]);
+
+  // #172: rótulo dos cards de taxa -- "valor fechado" quando todos os meses
+  // do filtro já estão no período fechado; senão mostra a porcentagem.
+  const rotulosTaxas = useMemo(() => {
+    const regras = regrasDaConfig(config, [], []);
+    const fechados = filterMonths.filter((m) => usaValorFechado(regras, filterYear, m)).length;
+    if (fechados > 0 && fechados === filterMonths.length) {
+      return { adm: "Taxa Adm (valor fechado)", ger: "Taxa Ger (valor fechado)" };
+    }
+    if (fechados > 0) return { adm: "Taxa Adm (% + valor fechado)", ger: "Taxa Ger (% + valor fechado)" };
+    return { adm: `Taxa Adm (${regras.percentualAdm}%)`, ger: `Taxa Ger (${regras.percentualGer}%)` };
+  }, [config, filterMonths, filterYear]);
 
   const filteredPayments = getSortedPayments;
 
@@ -2041,7 +2081,7 @@ export default function Financial() {
                         <div className="flex items-center gap-2 mb-2">
                           <Percent className="h-5 w-5 text-orange-500 card-icon" />
                           <p className="text-sm font-medium text-muted-foreground card-title">
-                            Taxa Adm ({config?.admin_fee_percentage || 5}%)
+                            {rotulosTaxas.adm}
                           </p>
                         </div>
                         <h3 data-testid="kpi-taxa-adm" className="text-2xl font-bold text-orange-500 card-value">
@@ -2067,7 +2107,7 @@ export default function Financial() {
                         <div className="flex items-center gap-2 mb-2">
                           <Settings className="h-5 w-5 text-purple-500 card-icon" />
                           <p className="text-sm font-medium text-muted-foreground card-title">
-                            Taxa Ger ({config?.management_fee_percentage || 3}%)
+                            {rotulosTaxas.ger}
                           </p>
                         </div>
                         <h3 data-testid="kpi-taxa-ger" className="text-2xl font-bold text-purple-500 card-value">
@@ -2503,7 +2543,9 @@ export default function Financial() {
                                 {/* Parc (Parcela) - MOVIDA PARA CÁ */}
                                 {isFirstOfGroup && (
                                   <TableCell className="text-center text-xs" rowSpan={span}>
-                                    {payment.paymentKind === "agreement"
+                                    {(payment.paymentKind as string) === PARTE_DA_RESCISAO_NAS_TAXAS
+                                      ? "Rescisão"
+                                      : payment.paymentKind === "agreement"
                                       ? payment.installment && payment.totalInstallments
                                         ? `Acordo ${payment.installment}/${payment.totalInstallments}`
                                         : "Entrada"

@@ -1,3 +1,4 @@
+import { comoReceita } from "@/lib/rescisaoUnica";
 import { useEffect, useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
@@ -179,13 +180,13 @@ export function FinancialCharts({ selectedMonth, selectedYear, userId, userRole 
             // Buscar TODOS os pagamentos (não só paid) para mostrar receita esperada
             let queryAll = supabase
               .from("payments")
-              .select("expected_amount, paid_amount, status, payment_kind, rental:rentals!inner(properties!inner(location_id))")
+              .select("expected_amount, paid_amount, status, payment_kind, termination_proportional_rent, termination_proportional_garage, termination_penalty, rental:rentals!inner(properties!inner(location_id))")
               .eq("reference_month", month)
               .eq("reference_year", year);
 
             let queryPaid = supabase
               .from("payments")
-              .select("paid_amount, status, payment_kind, rental:rentals!inner(properties!inner(location_id))")
+              .select("paid_amount, status, payment_kind, termination_proportional_rent, termination_proportional_garage, termination_penalty, rental:rentals!inner(properties!inner(location_id))")
               .eq("status", "paid")
               .eq("reference_month", month)
               .eq("reference_year", year);
@@ -200,7 +201,8 @@ export function FinancialCharts({ selectedMonth, selectedYear, userId, userRole 
             // #120: Recebimento de Rescisao (devolucao de caucao) nao e
             // aluguel -- nao pode entrar nos graficos de receita, mesma
             // regra que o Financeiro ja segue desde #49.
-            const semRescisao = (rows: any[]) => rows.filter((p: any) => p.payment_kind !== "termination");
+            // #175: da Rescisão única entra só aluguel/vaga proporcional + multa.
+            const semRescisao = (rows: any[]) => rows.map((p: any) => comoReceita(p)).filter((p: any) => !!p);
 
             return {
               all: semRescisao(allPayments.data || []),

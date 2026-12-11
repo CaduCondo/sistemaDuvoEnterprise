@@ -71,7 +71,10 @@ import {
   applyCepMask,
   parsePercentageToFloat,
   formatPercentage,
-  applyPercentageMask
+  applyPercentageMask,
+  formatCurrency,
+  formatCurrencyInput,
+  parseCurrency
 } from "@/lib/masks";
 
 // Types
@@ -145,6 +148,11 @@ export default function Settings() {
   const [managementFee, setManagementFee] = useState("0,000");
   const [lateFee, setLateFee] = useState("0,000");
   const [interestRate, setInterestRate] = useState("0,000");
+  // #172: porcentagem ou valor fechado mensal (a partir de um mês)
+  const [adminFeeFixed, setAdminFeeFixed] = useState("R$ 0,00");
+  const [managementFeeFixed, setManagementFeeFixed] = useState("R$ 0,00");
+  const [fixedFeeStart, setFixedFeeStart] = useState("2027-01");
+  const [configCarregada, setConfigCarregada] = useState(false);
 
   // Locations State
   const [locations, setLocations] = useState<Location[]>([]);
@@ -262,7 +270,11 @@ export default function Settings() {
         setManagementFee(formatPercentage(data.management_fee_percentage || 0));
         setLateFee(formatPercentage(data.late_fee_percentage));
         setInterestRate(formatPercentage(data.interest_rate_percentage));
+        setAdminFeeFixed(formatCurrency(data.admin_fee_fixed_amount || 0));
+        setManagementFeeFixed(formatCurrency(data.management_fee_fixed_amount || 0));
+        setFixedFeeStart((data.fixed_fee_start || "2027-01-01").slice(0, 7));
       }
+      setConfigCarregada(true);
     } catch (error) {
       console.error("Erro ao carregar configurações:", error);
       showAlert({
@@ -296,6 +308,10 @@ export default function Settings() {
       management_fee_percentage: parsePercentageToFloat(managementFee),
       late_fee_percentage: parsePercentageToFloat(lateFee),
       interest_rate_percentage: parsePercentageToFloat(interestRate),
+      fee_mode: ((parseCurrency(adminFeeFixed) || 0) > 0 || (parseCurrency(managementFeeFixed) || 0) > 0 ? "fixed" : "percentage") as "fixed" | "percentage",
+      admin_fee_fixed_amount: parseCurrency(adminFeeFixed) || 0,
+      management_fee_fixed_amount: parseCurrency(managementFeeFixed) || 0,
+      fixed_fee_start: `${fixedFeeStart || "2027-01"}-01`,
     };
     try {
       await updateConfig(updatedConfig);
@@ -573,23 +589,9 @@ export default function Settings() {
     }
   };
 
-  useEffect(() => {
-    const loadData = async () => {
-      if (!user) return;
-      
-      try {
-        await Promise.all([
-          loadConfig(),
-          fetchLocations(),
-          fetchPaymentMethods()
-        ]);
-      } catch (err) {
-        console.error("Error loading settings data:", err);
-      }
-    };
-
-    loadData();
-  }, [user?.id]);
+  // (#172) Havia aqui uma 2ª cópia idêntica do useEffect acima: a tela
+  // carregava a configuração duas vezes e a 2ª leitura podia desfazer o que o
+  // usuário já tinha mudado (ex.: escolher "Valor fechado"). Removida.
 
   // Enquanto não sabemos o perfil (user ainda null) ou se ele não pode ver
   // Configurações, não renderiza nada da tela -- só o redirecionamento acima.
@@ -876,7 +878,50 @@ export default function Settings() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleConfigSubmit} className="space-y-6">
+                <form id="settings-fees-form" data-config-carregada={configCarregada ? "sim" : "nao"} onSubmit={handleConfigSubmit} className="space-y-6">
+                  {/* #172: valor fechado mensal. Sem botão para ligar/desligar: com
+                      valor preenchido (> 0) ele vale a partir do mês escolhido; com os
+                      dois zerados, tudo continua em porcentagem. */}
+                  <div className="space-y-3 p-4 rounded-md border border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/10">
+                    <p className="font-medium">Valor fechado por mês</p>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                      <div className="space-y-2">
+                        <Label htmlFor="adminFeeFixed">Taxa de Administração (R$ por mês)</Label>
+                        <Input
+                          id="adminFeeFixed"
+                          type="text"
+                          inputMode="numeric"
+                          value={adminFeeFixed}
+                          onChange={(e) => setAdminFeeFixed(formatCurrencyInput(e.target.value))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="managementFeeFixed">Taxa de Gerenciamento (R$ por mês)</Label>
+                        <Input
+                          id="managementFeeFixed"
+                          type="text"
+                          inputMode="numeric"
+                          value={managementFeeFixed}
+                          onChange={(e) => setManagementFeeFixed(formatCurrencyInput(e.target.value))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="fixedFeeStart">Vale a partir de</Label>
+                        <Input
+                          id="fixedFeeStart"
+                          type="month"
+                          value={fixedFeeStart}
+                          onChange={(e) => setFixedFeeStart(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      A partir desse mês, os cards do Financeiro mostram esses valores (independente do que foi recebido).
+                      Deixe os dois em R$ 0,00 para continuar só com porcentagem. Os meses anteriores usam a porcentagem abaixo.
+                    </p>
+                  </div>
+
+                  <p className="text-sm font-medium text-muted-foreground">Porcentagem (meses anteriores ao valor fechado):</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <Label htmlFor="adminFee" className="flex items-center gap-2">

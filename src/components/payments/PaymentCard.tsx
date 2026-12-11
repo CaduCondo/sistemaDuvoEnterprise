@@ -1,3 +1,4 @@
+import { valorPagoComSinal } from "@/lib/valorPago";
 import { formatarPeriodo } from "@/lib/periodo";
 import { memo, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -111,13 +112,17 @@ export const PaymentCard = memo(function PaymentCard({
   const [showAttachmentsModal, setShowAttachmentsModal] = useState(false);
   
   const isPartial = payment.status === "partial";
+
+  // Devolução ao inquilino (esperado negativo) aparece negativa e em vermelho,
+  // mesmo com o valor pago gravado sem sinal — ver src/lib/valorPago.ts.
+  const paidAmount = valorPagoComSinal(payment.paidAmount, expectedAmount);
   
   // 🔥 CORREÇÃO: Preservar sinal do expectedAmount - NÃO usar Math.abs()
   const totalExpectedAmount = expectedAmount;
   
   // 🔥 CORREÇÃO: Preservar sinal do remainingAmount
-  const remainingAmount = isPartial ? totalExpectedAmount - payment.paidAmount : totalExpectedAmount;
-  const displayAmount = isPaid ? payment.paidAmount : remainingAmount;
+  const remainingAmount = isPartial ? totalExpectedAmount - paidAmount : totalExpectedAmount;
+  const displayAmount = isPaid ? paidAmount : remainingAmount;
 
   // 🔥 CORREÇÃO: Determinar cor baseado no sinal E status - valores negativos = vermelho
   const getAmountColor = (): string => {
@@ -144,11 +149,11 @@ export const PaymentCard = memo(function PaymentCard({
   }, [displayAmount]);
 
   const formattedPaidAmount = useMemo(() => {
-    const isNegative = payment.paidAmount < 0;
-    const absValue = Math.abs(payment.paidAmount);
+    const isNegative = paidAmount < 0;
+    const absValue = Math.abs(paidAmount);
     const formatted = formatCurrency(absValue);
     return isNegative ? `- ${formatted}` : formatted;
-  }, [payment.paidAmount]);
+  }, [paidAmount]);
 
   if (viewMode === "grid") {
     return (
@@ -238,19 +243,19 @@ export const PaymentCard = memo(function PaymentCard({
             </div>
           </div>
 
-          {isPartial && payment.paidAmount !== 0 && (
+          {isPartial && paidAmount !== 0 && (
             <div className="pt-2 border-t">
               <p className="text-xs text-muted-foreground mb-1">Valor Já Pago</p>
-              <p className={`text-lg font-semibold ${payment.paidAmount < 0 ? 'text-red-600' : 'text-green-600'}`}>
+              <p className={`text-lg font-semibold ${paidAmount < 0 ? 'text-red-600' : 'text-green-600'}`}>
                 {formattedPaidAmount}
               </p>
             </div>
           )}
 
-          {!isPaid && !isPartial && payment.paidAmount !== 0 && (
+          {!isPaid && !isPartial && paidAmount !== 0 && (
             <div className="pt-2 border-t">
               <p className="text-xs text-muted-foreground mb-1">Valor Pago</p>
-              <p className={`text-lg font-semibold ${payment.paidAmount < 0 ? 'text-red-600' : 'text-yellow-600'}`}>
+              <p className={`text-lg font-semibold ${paidAmount < 0 ? 'text-red-600' : 'text-yellow-600'}`}>
                 {formattedPaidAmount}
               </p>
             </div>
@@ -386,13 +391,13 @@ export const PaymentCard = memo(function PaymentCard({
                 <p className={`text-xl sm:text-2xl font-bold ${amountColor}`}>
                   {formattedDisplayAmount}
                 </p>
-                {isPartial && payment.paidAmount !== 0 && (
-                  <p className={`text-xs font-semibold mt-1 ${payment.paidAmount < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                {isPartial && paidAmount !== 0 && (
+                  <p className={`text-xs font-semibold mt-1 ${paidAmount < 0 ? 'text-red-600' : 'text-green-600'}`}>
                     Já pago: {formattedPaidAmount}
                   </p>
                 )}
-                {!isPaid && !isPartial && payment.paidAmount !== 0 && (
-                  <p className={`text-xs font-semibold mt-1 ${payment.paidAmount < 0 ? 'text-red-600' : 'text-yellow-600'}`}>
+                {!isPaid && !isPartial && paidAmount !== 0 && (
+                  <p className={`text-xs font-semibold mt-1 ${paidAmount < 0 ? 'text-red-600' : 'text-yellow-600'}`}>
                     Pago: {formattedPaidAmount}
                   </p>
                 )}
