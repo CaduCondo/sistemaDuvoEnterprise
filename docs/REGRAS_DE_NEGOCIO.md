@@ -2634,6 +2634,27 @@ Caução Corrigido p/ Devolução, Despesas Adicionais, Desconto), e não o mode
 O sistema sabe que é recibo de rescisão pelo **tipo** do recebimento (e não lendo o texto do
 detalhamento, que já enganou antes).
 
+**Atualizado em 12/dez/2026 (#190), pedido do Cadu.** Passo a passo do que o recibo mostra:
+
+1. Título: **RECIBO DE RESCISÃO** (a janela se chama "Recibo de Rescisão"). Nada de "Recibo de
+   Aluguel", "depósito de aluguel" ou "contas de água e luz".
+2. **Quem pagou a quem** depende do VALOR TOTAL da rescisão:
+   - **Positivo** (o inquilino deve): "**Recebi de** {inquilino} a importância de R$ ...".
+     Total no fim: "Total Recebido".
+   - **Negativo** (nós devolvemos ao inquilino): "**Paguei ao(à) locatário(a)** {inquilino},
+     **que declara ter recebido**, a importância de R$ ...". Total no fim: "Total Pago ao
+     Locatário". O valor aparece **sem o "-"** no recibo — o sentido já está no texto.
+3. **Endereço do imóvel**: rua e número do Local + **complemento do imóvel da locação** (ex.:
+   APTO 03) + bairro, cidade, UF e CEP.
+4. "assinado entre as partes em": **data de início da locação**.
+5. O botão **Recibo** do **Histórico de pagamentos** (dentro do recebimento) abre esse mesmo
+   recibo de rescisão — antes ele abria o de aluguel, com "IMÓVEL NÃO INFORMADO" e "Data não
+   informada".
+
+No **Histórico de pagamentos** do recebimento, a devolução ao inquilino aparece **com o "-" e em
+vermelho** (ex.: -R$ 6.154,68). No banco o valor pago continua gravado sem sinal (#170); o sinal
+vem do valor total negativo.
+
 ### Acordo de parcelamento do débito (#119)
 
 > Novo em **07/out/2026**, a pedido do Cadu (caso real: SIGNORE APTO 21).
