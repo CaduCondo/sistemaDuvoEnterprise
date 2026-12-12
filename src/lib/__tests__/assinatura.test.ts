@@ -1,0 +1,238 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import crypto from "crypto";
+import { situacaoPelasPessoas, cpfFormatado, criarProvedor, credenciaisCompletas, ErroProvedorAssinatura } from "../assinatura";
+import { criptografar, descriptografar } from "../assinatura/cripto";
+import { hmacConfere, idsDoAviso, situacaoSimuladaDoAviso } from "../assinatura/webhook";
+import { criarClicksign, interpretarClicksign } from "../assinatura/clicksign";
+import { interpretarAutentique, criarAutentique } from "../assinatura/autentique";
+import { interpretarDocusign, montarJwtDocusign } from "../assinatura/docusign";
+
+// Issue #180: assinatura digital do contrato de locação.
+
+const env = { SIGNATURE_ENCRYPTION_KEY: "chave-de-teste" } as unknown as NodeJS.ProcessEnv;
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("situação do envelope", () => {
+  it("ninguém assinou -> enviado; um assinou -> parcial; todos -> assinado", () => {
+    expect(situacaoPelasPessoas([{ situacao: "pendente" }, { situacao: "pendente" }])).toBe("enviado");
+    expect(situacaoPelasPessoas([{ situacao: "assinou" }, { situacao: "pendente" }])).toBe("parcial");
+    expect(situacaoPelasPessoas([{ situacao: "assinou" }, { situacao: "assinou" }])).toBe("assinado");
+  });
+  it("recusa vale mais que assinatura; cancelado vale mais que tudo", () => {
+    expect(situacaoPelasPessoas([{ situacao: "assinou" }, { situacao: "recusou" }])).toBe("recusado");
+    expect(situacaoPelasPessoas([{ situacao: "assinou" }], { cancelado: true })).toBe("cancelado");
+  });
+  it("CPF formatado para a Clicksign", () => {
+    expect(cpfFormatado("52998224724")).toBe("529.982.247-24");
+    expect(cpfFormatado("123")).toBeNull();
+    expect(cpfFormatado(null)).toBeNull();
+  });
+});
+
+describe("criptografia das credenciais", () => {
+  it("guarda e abre o mesmo texto, sem deixar o token legível", () => {
+    const pacote = criptografar('{"token":"segredo-123"}', env);
+    expect(pacote).not.toContain("segredo-123");
+    expect(descriptografar(pacote, env)).toBe('{"token":"segredo-123"}');
+  });
+  it("com outra chave (ou adulterado) não abre", () => {
+    const pacote = criptografar("abc", env);
+    expect(descriptografar(pacote, { SIGNATURE_ENCRYPTION_KEY: "outra" } as any)).toBeNull();
+    expect(descriptografar(pacote.slice(0, -2) + "xx", env)).toBeNull();
+    expect(descriptografar("lixo", env)).toBeNull();
+  });
+});
+
+describe("escolha do provedor", () => {
+  it("sem provedor escolhido, explica onde configurar", () => {
+    expect(() => criarProvedor({ provedor: null, sandbox: true, credenciais: {} })).toThrow(/Configurações > Assinatura/);
+  });
+  it("simulado é recusado em produção", () => {
+    expect(() => criarProvedor({ provedor: "simulado", sandbox: true, credenciais: {} }, { env: { VERCEL_ENV: "production" } as any })).toThrow(ErroProvedorAssinatura);
+    expect(criarProvedor({ provedor: "simulado", sandbox: true, credenciais: {} }, { env: { VERCEL_ENV: "preview" } as any }).nome).toBe("simulado");
+  });
+  it("credenciais completas por provedor (HMAC é opcional)", () => {
+    expect(credenciaisCompletas("clicksign", { clicksign: { token: "x" } })).toBe(true);
+    expect(credenciaisCompletas("clicksign", {})).toBe(false);
+    expect(credenciaisCompletas("docusign", { docusign: { integrationKey: "a", userId: "b", accountId: "c" } })).toBe(false);
+  });
+  it("sem token, nem cria o provedor", () => {
+    expect(() => criarProvedor({ provedor: "autentique", sandbox: true, credenciais: {} })).toThrow(/token da Autentique/);
+  });
+});
+
+describe("aviso automático (webhook)", () => {
+  const corpo = Buffer.from('{"a":1}');
+  const h = (s: string, enc: "hex" | "base64") => crypto.createHmac("sha256", s).update(corpo).digest(enc);
+
+  it("Clicksign: Content-Hmac sha256=<hex>", () => {
+    expect(hmacConfere("clicksign", corpo, { "content-hmac": `sha256=${h("s", "hex")}` }, "s")).toBe(true);
+    expect(hmacConfere("clicksign", corpo, { "content-hmac": "sha256=errado" }, "s")).toBe(false);
+  });
+  it("Autentique: x-autentique-signature <hex>", () => {
+    expect(hmacConfere("autentique", corpo, { "x-autentique-signature": h("s", "hex") }, "s")).toBe(true);
+    expect(hmacConfere("autentique", corpo, {}, "s")).toBe(false);
+  });
+  it("DocuSign: X-DocuSign-Signature-N <base64>, basta uma bater", () => {
+    expect(hmacConfere("docusign", corpo, { "x-docusign-signature-2": h("s", "base64") }, "s")).toBe(true);
+    expect(hmacConfere("docusign", corpo, { "x-docusign-signature-1": "x" }, "s")).toBe(false);
+  });
+  it("sem segredo HMAC configurado, só a chave da URL protege", () => {
+    expect(hmacConfere("clicksign", corpo, {}, null)).toBe(true);
+  });
+  it("acha os ids citados no aviso de cada provedor", () => {
+    expect(idsDoAviso("clicksign", { document: { key: "doc1" } })).toEqual(["doc1"]);
+    expect(idsDoAviso("docusign", { event: "envelope-completed", data: { envelopeId: "env1" } })).toEqual(["env1"]);
+    expect(idsDoAviso("autentique", { event: { type: "document.finished", data: { id: "d9" } } })).toEqual(["d9"]);
+    expect(idsDoAviso("simulado", {})).toEqual([]);
+  });
+  it("simulado só aceita situações conhecidas", () => {
+    expect(situacaoSimuladaDoAviso({ situacao: "assinado" })).toBe("assinado");
+    expect(situacaoSimuladaDoAviso({ situacao: "qualquer" })).toBeNull();
+  });
+});
+
+describe("Clicksign", () => {
+  it("envia nos 5 passos: envelope, documento, signatário, 2 requisitos e ativa", async () => {
+    const chamadas: { metodo: string; url: string; corpo: any }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {
+      chamadas.push({ metodo: init.method, url, corpo: init.body ? JSON.parse(init.body) : null });
+      expect(init.headers.Authorization).toBe("tok");
+      const id = url.endsWith("/envelopes") ? "env1" : url.endsWith("/documents") ? "doc1" : url.endsWith("/signers") ? "sig1" : "x";
+      return new Response(JSON.stringify({ data: { id } }), { status: 201 });
+    }));
+    const p = criarClicksign({ token: "tok" }, true);
+    const r = await p.enviar({
+      titulo: "Contrato - Fulano",
+      nomeArquivo: "c.pdf",
+      pdf: Buffer.from("%PDF"),
+      signatarios: [{ nome: "Fulano de Tal", email: "f@x.com", cpf: "52998224724", papel: "locatario" }],
+    });
+    expect(r).toMatchObject({ envelopeId: "env1", documentoId: "doc1" });
+    expect(chamadas.map((c) => `${c.metodo} ${c.url.replace("https://sandbox.clicksign.com/api/v3", "")}`)).toEqual([
+      "POST /envelopes",
+      "POST /envelopes/env1/documents",
+      "POST /envelopes/env1/signers",
+      "POST /envelopes/env1/requirements",
+      "POST /envelopes/env1/requirements",
+      "PATCH /envelopes/env1",
+    ]);
+    expect(chamadas[1].corpo.data.attributes.content_base64).toMatch(/^data:application\/pdf;base64,/);
+    expect(chamadas[2].corpo.data.attributes.documentation).toBe("529.982.247-24");
+    expect(chamadas[3].corpo.data.attributes).toEqual({ action: "agree", role: "lessee" });
+    expect(chamadas[4].corpo.data.attributes).toEqual({ action: "provide_evidence", auth: "email" });
+    expect(chamadas[5].corpo.data.attributes.status).toBe("running");
+  });
+
+  it("produção usa app.clicksign.com", async () => {
+    const f = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    await criarClicksign({ token: "t" }, false).testarConexao();
+    expect(String((f.mock.calls[0] as any[])[0])).toMatch(/^https:\/\/app\.clicksign\.com\/api\/v3/);
+  });
+
+  it("token recusado vira mensagem simples", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+    const r = await criarClicksign({ token: "t" }, true).testarConexao();
+    expect(r.ok).toBe(false);
+    expect(r.detalhe).toMatch(/recusou o acesso/);
+  });
+
+  it("interpreta eventos: 1 de 2 assinou = parcial; envelope closed = assinado", () => {
+    const signers = [{ attributes: { email: "a@x.com" } }, { attributes: { email: "b@x.com" } }];
+    const ev = [{ attributes: { name: "sign", data: { signer: { email: "A@x.com" } } } }];
+    expect(interpretarClicksign("running", signers, ev).situacao).toBe("parcial");
+    expect(interpretarClicksign("closed", signers, []).situacao).toBe("assinado");
+    expect(interpretarClicksign("running", signers, [{ attributes: { name: "refusal", data: { user: { email: "b@x.com" } } } }]).situacao).toBe("recusado");
+  });
+});
+
+describe("Autentique", () => {
+  it("envia por upload multipart com sandbox: true", async () => {
+    let form: FormData | null = null;
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: any) => {
+      form = init.body;
+      expect(init.headers.Authorization).toBe("Bearer tk");
+      return new Response(JSON.stringify({ data: { createDocument: { id: "doc-a" } } }), { status: 200 });
+    }));
+    const r = await criarAutentique({ token: "tk" }, true).enviar({
+      titulo: "Contrato",
+      nomeArquivo: "c.pdf",
+      pdf: Buffer.from("%PDF"),
+      signatarios: [{ nome: "T", email: "t@x.com", papel: "testemunha" }],
+    });
+    expect(r.envelopeId).toBe("doc-a");
+    const ops = JSON.parse(String(form!.get("operations")));
+    expect(ops.query).toMatch(/sandbox: true/);
+    expect(ops.variables.signers[0]).toEqual({ email: "t@x.com", action: "SIGN_AS_A_WITNESS" });
+    expect(JSON.parse(String(form!.get("map")))).toEqual({ file: ["variables.file"] });
+    expect(form!.get("file")).toBeTruthy();
+  });
+
+  it("erro GraphQL vira mensagem", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ errors: [{ message: "unauthenticated" }] }), { status: 200 })));
+    const r = await criarAutentique({ token: "tk" }, true).testarConexao();
+    expect(r).toMatchObject({ ok: false });
+    expect(r.detalhe).toMatch(/unauthenticated/);
+  });
+
+  it("ignora o dono da conta (sem ação) e soma assinaturas", () => {
+    const doc = {
+      signatures: [
+        { email: "dono@x.com", action: null },
+        { email: "a@x.com", action: { name: "SIGN" }, signed: { created_at: "x" } },
+        { email: "b@x.com", action: { name: "SIGN" } },
+      ],
+    };
+    expect(interpretarAutentique(doc).situacao).toBe("parcial");
+    doc.signatures[2] = { ...doc.signatures[2], signed: { created_at: "y" } } as any;
+    expect(interpretarAutentique(doc).situacao).toBe("assinado");
+    expect(interpretarAutentique({ signatures: [{ email: "a", action: { name: "SIGN" }, rejected: {} }] }).situacao).toBe("recusado");
+  });
+});
+
+describe("DocuSign", () => {
+  it("JWT RS256 com os campos do JWT Grant, conferível com a chave pública", () => {
+    const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs1", format: "pem" }).toString();
+    const jwt = montarJwtDocusign({ integrationKey: "ik", userId: "uid", accountId: "acc", privateKey: pem }, true, 1000);
+    const [h, c, s] = jwt.split(".");
+    const corpo = JSON.parse(Buffer.from(c, "base64url").toString());
+    expect(corpo).toEqual({ iss: "ik", sub: "uid", aud: "account-d.docusign.com", iat: 1000, exp: 4600, scope: "signature impersonation" });
+    expect(crypto.createVerify("RSA-SHA256").update(`${h}.${c}`).verify(publicKey, Buffer.from(s, "base64url"))).toBe(true);
+  });
+
+  it("interpreta status: completed, voided, declined", () => {
+    expect(interpretarDocusign("completed", [{ email: "a", status: "completed" }]).situacao).toBe("assinado");
+    expect(interpretarDocusign("sent", [{ email: "a", status: "completed" }, { email: "b", status: "sent" }]).situacao).toBe("parcial");
+    expect(interpretarDocusign("voided", []).situacao).toBe("cancelado");
+    expect(interpretarDocusign("declined", [{ email: "a", status: "declined" }]).situacao).toBe("recusado");
+  });
+});
+
+describe("regras do servidor", async () => {
+  const { caminhoNoBucket, validarSignatarios } = await import("../assinatura/servidor");
+
+  it("só aceita PDF do nosso bucket (não baixa endereço qualquer)", () => {
+    const base = "https://abc.supabase.co";
+    expect(caminhoNoBucket(`${base}/storage/v1/object/public/uploads/rental-attachments/1_x.pdf`, base)).toBe("rental-attachments/1_x.pdf");
+    expect(caminhoNoBucket("https://malicioso.com/x.pdf", base)).toBeNull();
+    expect(caminhoNoBucket(`${base}/storage/v1/object/public/uploads/../segredo`, base)).toBeNull();
+    expect(caminhoNoBucket("/uploads/antigo.pdf", base)).toBeNull();
+  });
+
+  it("confere quem assina: nome e sobrenome, e-mail, sem repetir", () => {
+    const ok = validarSignatarios([{ nome: " Maria  Silva ", email: "M@X.com", cpf: "529.982.247-24", papel: "locatario" }]);
+    expect(ok).toEqual([{ nome: "Maria Silva", email: "m@x.com", cpf: "52998224724", papel: "locatario" }]);
+    expect(() => validarSignatarios([])).toThrow(/pelo menos uma/);
+    expect(() => validarSignatarios([{ nome: "Maria", email: "m@x.com", papel: "locador" }])).toThrow(/nome e sobrenome/);
+    expect(() => validarSignatarios([{ nome: "Maria Silva", email: "", papel: "locador" }])).toThrow(/e-mail inválido/);
+    expect(() =>
+      validarSignatarios([
+        { nome: "A B", email: "a@x.com", papel: "locador" },
+        { nome: "C D", email: "A@x.com", papel: "testemunha" },
+      ])
+    ).toThrow(/duas vezes/);
+  });
+});

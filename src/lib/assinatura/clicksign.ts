@@ -1,0 +1,206 @@
+import {
+  type ProvedorAssinatura,
+  type PedidoEnvio,
+  type SituacaoConsultada,
+  type SituacaoSignatario,
+  type PapelSignatario,
+  ErroProvedorAssinatura,
+  fetchComTempo,
+  lerResposta,
+  cpfFormatado,
+  situacaoPelasPessoas,
+} from "./tipos";
+
+/**
+ * Clicksign -- API v3 (envelopes), REST no padrão JSON:API (issue #180).
+ * Documentação: https://developers.clicksign.com
+ *
+ * Fluxo de envio (5 passos, todos no mesmo envelope):
+ *   1. POST /envelopes                         cria o envelope (rascunho)
+ *   2. POST /envelopes/{id}/documents          sobe o PDF (base64)
+ *   3. POST /envelopes/{id}/signers            1 vez por pessoa
+ *   4. POST /envelopes/{id}/requirements       2 por pessoa: qualificação (papel) e autenticação (e-mail)
+ *   5. PATCH /envelopes/{id} status=running    ativa -- a Clicksign manda o e-mail para cada um
+ *
+ * Autenticação: cabeçalho `Authorization: <token>` (sem "Bearer").
+ * Sandbox: sandbox.clicksign.com  |  Produção: app.clicksign.com
+ */
+
+export interface CredenciaisClicksign {
+  token: string;
+}
+
+const PAPEL_CLICKSIGN: Record<PapelSignatario, string> = {
+  locador: "lessor",
+  locatario: "lessee",
+  testemunha: "witness",
+};
+
+export function hostClicksign(sandbox: boolean): string {
+  return sandbox ? "https://sandbox.clicksign.com/api/v3" : "https://app.clicksign.com/api/v3";
+}
+
+export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): ProvedorAssinatura {
+  const base = hostClicksign(sandbox);
+  if (!cred?.token) throw new ErroProvedorAssinatura("Falta o token da Clicksign em Configurações > Assinatura.");
+
+  async function chamar(metodo: string, caminho: string, corpo?: unknown) {
+    const resp = await fetchComTempo(`${base}${caminho}`, {
+      method: metodo,
+      headers: {
+        Authorization: cred.token,
+        "Content-Type": "application/vnd.api+json",
+        Accept: "application/vnd.api+json",
+      },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    });
+    return lerResposta(resp, "Clicksign");
+  }
+
+  return {
+    nome: "clicksign",
+
+    async testarConexao() {
+      try {
+        await chamar("GET", "/envelopes?page[size]=1");
+        return { ok: true, detalhe: `Conectado à Clicksign (${sandbox ? "sandbox" : "produção"}).` };
+      } catch (e: any) {
+        return { ok: false, detalhe: e?.message || String(e) };
+      }
+    },
+
+    async enviar(pedido: PedidoEnvio) {
+      const env = await chamar("POST", "/envelopes", {
+        data: {
+          type: "envelopes",
+          attributes: {
+            name: pedido.titulo.slice(0, 100),
+            locale: "pt-BR",
+            auto_close: true,
+            remind_interval: 3,
+            block_after_refusal: true,
+            default_subject: "Contrato de locação para assinar",
+            default_message: pedido.mensagem || undefined,
+          },
+        },
+      });
+      const envelopeId: string = env?.data?.id;
+      if (!envelopeId) throw new ErroProvedorAssinatura("A Clicksign não devolveu o id do envelope.", undefined, env);
+
+      const doc = await chamar("POST", `/envelopes/${envelopeId}/documents`, {
+        data: {
+          type: "documents",
+          attributes: {
+            filename: pedido.nomeArquivo,
+            content_base64: `data:application/pdf;base64,${pedido.pdf.toString("base64")}`,
+          },
+        },
+      });
+      const documentoId: string = doc?.data?.id;
+      if (!documentoId) throw new ErroProvedorAssinatura("A Clicksign não devolveu o id do documento.", undefined, doc);
+
+      for (const s of pedido.signatarios) {
+        const cpf = cpfFormatado(s.cpf);
+        const sig = await chamar("POST", `/envelopes/${envelopeId}/signers`, {
+          data: {
+            type: "signers",
+            attributes: {
+              name: s.nome,
+              email: s.email,
+              // Sem CPF (ex.: testemunha sem cadastro) a Clicksign pede na hora de assinar.
+              has_documentation: !!cpf,
+              ...(cpf ? { documentation: cpf } : {}),
+              refusable: true,
+              communicate_events: {
+                signature_request: "email",
+                signature_reminder: "email",
+                document_signed: "email",
+              },
+            },
+          },
+        });
+        const signerId: string = sig?.data?.id;
+        const rel = {
+          document: { data: { type: "documents", id: documentoId } },
+          signer: { data: { type: "signers", id: signerId } },
+        };
+        await chamar("POST", `/envelopes/${envelopeId}/requirements`, {
+          data: { type: "requirements", attributes: { action: "agree", role: PAPEL_CLICKSIGN[s.papel] }, relationships: rel },
+        });
+        await chamar("POST", `/envelopes/${envelopeId}/requirements`, {
+          data: { type: "requirements", attributes: { action: "provide_evidence", auth: "email" }, relationships: rel },
+        });
+      }
+
+      await chamar("PATCH", `/envelopes/${envelopeId}`, {
+        data: { id: envelopeId, type: "envelopes", attributes: { status: "running" } },
+      });
+
+      return { envelopeId, documentoId, bruto: { envelope: env?.data, documento: doc?.data } };
+    },
+
+    async consultar(envelopeId, documentoId) {
+      const env = await chamar("GET", `/envelopes/${envelopeId}`);
+      const statusEnv = String(env?.data?.attributes?.status || "");
+      const sig = await chamar("GET", `/envelopes/${envelopeId}/signers`);
+      let eventos: any[] = [];
+      if (documentoId) {
+        const ev = await chamar("GET", `/envelopes/${envelopeId}/documents/${documentoId}/events`).catch(() => null);
+        eventos = Array.isArray(ev?.data) ? ev.data : [];
+      }
+      return interpretarClicksign(statusEnv, sig?.data || [], eventos);
+    },
+
+    async baixarAssinado(envelopeId, documentoId) {
+      if (!documentoId) throw new ErroProvedorAssinatura("Falta o id do documento da Clicksign.");
+      const doc = await chamar("GET", `/envelopes/${envelopeId}/documents/${documentoId}`);
+      const url = doc?.data?.links?.files?.signed;
+      if (!url) throw new ErroProvedorAssinatura("A Clicksign ainda não liberou o PDF assinado.");
+      // O link vale só 5 minutos: baixar na hora.
+      const resp = await fetchComTempo(url, {}, 60_000);
+      if (!resp.ok) throw new ErroProvedorAssinatura(`Não consegui baixar o PDF assinado da Clicksign (${resp.status}).`);
+      return Buffer.from(await resp.arrayBuffer());
+    },
+
+    async cancelar(envelopeId, _motivo) {
+      // Na v3 quem é cancelado é o documento do envelope.
+      const docs = await chamar("GET", `/envelopes/${envelopeId}/documents`);
+      for (const d of docs?.data || []) {
+        if (d?.attributes?.status === "running") {
+          await chamar("PATCH", `/envelopes/${envelopeId}/documents/${d.id}`, {
+            data: { id: d.id, type: "documents", attributes: { status: "canceled" } },
+          });
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Regra pura (testada): status do envelope + eventos do documento -> situação.
+ * A Clicksign não informa a situação por pessoa no cadastro do signatário;
+ * ela aparece nos eventos "sign" / "refusal" (e-mail em data.signer ou data.user).
+ */
+export function interpretarClicksign(statusEnvelope: string, signers: any[], eventos: any[]): SituacaoConsultada {
+  const assinaram = new Set<string>();
+  const recusaram = new Set<string>();
+  let cancelado = statusEnvelope === "canceled";
+  for (const ev of eventos) {
+    const nome = ev?.attributes?.name;
+    const d = ev?.attributes?.data || {};
+    const email = String(d?.signer?.email || d?.user?.email || "").toLowerCase();
+    if (nome === "sign" && email) assinaram.add(email);
+    if (nome === "refusal" && email) recusaram.add(email);
+    if (nome === "cancel") cancelado = true;
+  }
+  const signatarios = signers.map((s: any) => {
+    const email = String(s?.attributes?.email || "").toLowerCase();
+    const situacao: SituacaoSignatario = recusaram.has(email) ? "recusou" : assinaram.has(email) || statusEnvelope === "closed" ? "assinou" : "pendente";
+    return { email, nome: s?.attributes?.name, situacao };
+  });
+  return {
+    situacao: situacaoPelasPessoas(signatarios, { cancelado, concluido: statusEnvelope === "closed" }),
+    signatarios,
+    bruto: { statusEnvelope },
+  };
+}
