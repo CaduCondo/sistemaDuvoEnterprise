@@ -224,3 +224,19 @@ Then('devo ver só 1 cabeçalho {string} na tela', async function (this: CustomW
     `esperava 1 cabeçalho visível com "${textoTitulo}" na tela, encontrei ${visiveis} -- cabeçalho de impressão duplicado de novo?`
   ).toBe(1);
 });
+
+/**
+ * Campos de valor negativos (10/dez/2026): conta do local com valor negativo
+ * (estorno/crédito) é aceita e aparece com "-" e em vermelho na lista.
+ */
+Then('a conta {string} aparece na lista com o valor {string} em vermelho', async function (
+  this: CustomWorld,
+  descricao: string,
+  valor: string
+) {
+  const linha = this.page.locator('tbody tr').filter({ hasText: descricao });
+  await expect(linha, `não encontrei a conta "${descricao}" na lista`).toBeVisible({ timeout: 10000 });
+  const celula = linha.locator('td').filter({ hasText: valor }).first();
+  await expect(celula, `a conta "${descricao}" deveria mostrar "${valor}"`).toBeVisible();
+  await expect(celula, `o valor negativo "${valor}" deveria estar em vermelho`).toHaveClass(/text-red-600/);
+});

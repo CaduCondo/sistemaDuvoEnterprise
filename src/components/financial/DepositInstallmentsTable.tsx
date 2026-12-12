@@ -17,8 +17,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { CampoValor } from "@/components/ui/campo-valor";
 import { supabase } from "@/integrations/supabase/client";
-import { formatCurrency, parseCurrencyToNumber, formatCurrencyInput } from "@/lib/masks";
+import { formatCurrency, parseCurrencyToNumber } from "@/lib/masks";
 import { Button } from "@/components/ui/button";
 import { Download, Printer, ArrowUpDown, ArrowUp, ArrowDown, FileText, Wallet, HandCoins, TrendingUp } from "lucide-react";
 import * as XLSX from "xlsx";
@@ -1037,11 +1038,10 @@ export function DepositInstallmentsTable({
                           <TableCell className="text-right whitespace-nowrap" rowSpan={getRowSpan(rentalId)}>
                             {rental?.has_partner_broker ? (
                               editingCell?.id === installment.id && editingCell?.field === "partner_commission" ? (
-                                <Input
-                                  type="text"
+                                <CampoValor
                                   className="w-full h-9 text-right text-sm border-blue-500"
                                   value={editingValue}
-                                  onChange={(e) => setEditingValue(formatCurrencyInput(e.target.value))}
+                                  onChange={setEditingValue}
                                   onBlur={handleSaveEdit}
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter") handleSaveEdit();
@@ -1068,11 +1068,10 @@ export function DepositInstallmentsTable({
                         {shouldRenderCell(rentalId, index) && (
                           <TableCell className="text-right whitespace-nowrap" rowSpan={getRowSpan(rentalId)}>
                             {editingCell?.id === installment.id && editingCell?.field === "internal_commission" ? (
-                              <Input
-                                type="text"
+                              <CampoValor
                                 className="w-full h-9 text-right text-sm border-blue-500"
                                 value={editingValue}
-                                onChange={(e) => setEditingValue(formatCurrencyInput(e.target.value))}
+                                onChange={setEditingValue}
                                 onBlur={handleSaveEdit}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") handleSaveEdit();
@@ -1167,11 +1166,10 @@ export function DepositInstallmentsTable({
                         {/* Valor - NÃO mesclado - COM COLORAÇÃO - texto verde - edição inline */}
                         <TableCell className={`text-right font-semibold text-green-600 whitespace-nowrap ${installment.pix_code ? 'bg-green-50' : 'bg-red-50'}`}>
                           {editingCell?.id === installment.id && editingCell?.field === "amount" ? (
-                            <Input
-                              type="text"
+                            <CampoValor
                               className="w-full h-9 text-right text-sm font-semibold border-blue-500 text-green-600"
                               value={editingValue}
-                              onChange={(e) => setEditingValue(formatCurrencyInput(e.target.value))}
+                              onChange={setEditingValue}
                               onBlur={handleSaveEdit}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") handleSaveEdit();
@@ -1260,12 +1258,15 @@ export function DepositInstallmentsTable({
                         {/* Valor Devolvido - mesclado - somente para contratos cancelados - EDITÁVEL */}
                         {statusFilter !== "active" && shouldRenderCell(rentalId, index) && (
                           <TableCell className="text-right font-semibold text-red-600 whitespace-nowrap" rowSpan={getRowSpan(rentalId)}>
+                            {/* 10/dez/2026: aceita "-" (ex.: o inquilino pagou a
+                                diferença em vez de receber). A coluna continua toda
+                                vermelha (dinheiro que sai); negativo ganha o sinal. */}
                             {editingCell?.id === installment.id && editingCell?.field === "returned_deposit_amount" ? (
-                              <Input
-                                type="text"
+                              <CampoValor
+                                permiteNegativo
                                 className="w-full h-9 text-right text-sm font-semibold border-blue-500 text-red-600"
                                 value={editingValue}
-                                onChange={(e) => setEditingValue(formatCurrencyInput(e.target.value))}
+                                onChange={setEditingValue}
                                 onBlur={handleSaveEdit}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") handleSaveEdit();

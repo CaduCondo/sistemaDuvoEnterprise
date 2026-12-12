@@ -160,6 +160,17 @@ Funcionalidade: Rescisão de contrato em um recebimento só
     E a parte do Recebimento de Rescisão que entra nas taxas deve ser 3600,00
 
   @sistemaCompleto
+  Cenário: Saída no 12º mês do contrato ainda paga a multa da cláusula de 12 meses
+    # Issue #182 (LEMOS APTO 04): saída no mesmo dia do mês em que o contrato
+    # começou, faltando 1 mês para os 12, aparecia "Isento (após 12 meses)" e
+    # a caixinha vinha desligada. Só é isento quem completou 12 meses.
+    #
+    #   início 01/06/2026, saída 01/05/2027 -> faltam 1 mês para 01/06/2027
+    #   (3 x 1.200,00 / 12) x 1                                  = 300,00
+    Quando eu registrar a rescisão em "01/05/2027" com a cláusula "Multa Cláusula 12 Meses"
+    Então o Recebimento de Rescisão deve detalhar "Multa Rescisória" com 300,00
+
+  @sistemaCompleto
   Cenário: O diálogo de rescisão não tem campo de multa livre
     # Quem quiser abater a multa usa o "Valor de Desconto" do Recebimento de
     # Rescisão, onde o abatimento fica registrado (rodada 2, D1).
@@ -475,3 +486,30 @@ Funcionalidade: Rescisão de contrato em um recebimento só
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     E o Recebimento de Rescisão for pago como devolução ao inquilino
     Então na aba "Recebimentos Pagos" o valor da rescisão aparece negativo e em vermelho
+
+  # Campos de valor negativos (10/dez/2026, Cadu): o Valor a Pagar da rescisão é
+  # preenchido sozinho com o total; quando é devolução, o "-" sumia e o campo
+  # ficava preto. Agora vem com o sinal e em vermelho (o valor pago continua
+  # sendo gravado sem sinal -- ver #170).
+  @sistemaCompleto
+  Cenário: Valor a Pagar da rescisão com devolução aparece com "-" e em vermelho
+    Dado que o inquilino pagou todas as parcelas de caução
+    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    E eu abrir o Recebimento de Rescisão
+    Então o campo "Valor a Pagar" mostra a devolução com o sinal "-" e em vermelho
+
+  # Issue #190 (12/dez/2026, Cadu no DEV): o histórico de pagamentos mostrava a
+  # devolução positiva, e o botão "Recibo" do histórico abria um RECIBO DE
+  # ALUGUEL ("depósito de aluguel"), com "IMÓVEL NÃO INFORMADO" e "Data não
+  # informada". O recibo da rescisão tem título e texto próprios: valor
+  # negativo = pagamento feito por nós e recebido pelo inquilino.
+  @sistemaCompleto
+  Cenário: Devolução da rescisão aparece negativa no histórico e o recibo é de rescisão paga ao inquilino (#190)
+    Dado que o inquilino pagou todas as parcelas de caução
+    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    E o Recebimento de Rescisão for pago como devolução ao inquilino, com o pagamento no histórico
+    E eu abrir o Recebimento de Rescisão pago
+    Então o histórico de pagamentos mostra a devolução com o sinal "-" e em vermelho
+    Quando eu abrir o recibo desse pagamento no histórico
+    Então o recibo se chama "RECIBO DE RESCISÃO" e diz que nós pagamos e o inquilino recebeu
+    E o recibo mostra o endereço com o complemento do imóvel e a data de início da locação
