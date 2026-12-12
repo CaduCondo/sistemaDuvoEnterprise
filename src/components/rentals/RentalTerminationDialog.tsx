@@ -35,6 +35,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { calcularProporcionalAluguelEGaragem } from "@/lib/rentalCalculations";
+import { calcularMulta12Meses } from "@/lib/multaRescisoria";
 import { diasDoProporcional } from "@/lib/rescisaoUnica";
 import { calcularMulta12Meses } from "@/lib/multaRescisoria";
 
