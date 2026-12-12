@@ -486,3 +486,30 @@ Funcionalidade: Rescisão de contrato em um recebimento só
     Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
     E o Recebimento de Rescisão for pago como devolução ao inquilino
     Então na aba "Recebimentos Pagos" o valor da rescisão aparece negativo e em vermelho
+
+  # Campos de valor negativos (10/dez/2026, Cadu): o Valor a Pagar da rescisão é
+  # preenchido sozinho com o total; quando é devolução, o "-" sumia e o campo
+  # ficava preto. Agora vem com o sinal e em vermelho (o valor pago continua
+  # sendo gravado sem sinal -- ver #170).
+  @sistemaCompleto
+  Cenário: Valor a Pagar da rescisão com devolução aparece com "-" e em vermelho
+    Dado que o inquilino pagou todas as parcelas de caução
+    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    E eu abrir o Recebimento de Rescisão
+    Então o campo "Valor a Pagar" mostra a devolução com o sinal "-" e em vermelho
+
+  # Issue #190 (12/dez/2026, Cadu no DEV): o histórico de pagamentos mostrava a
+  # devolução positiva, e o botão "Recibo" do histórico abria um RECIBO DE
+  # ALUGUEL ("depósito de aluguel"), com "IMÓVEL NÃO INFORMADO" e "Data não
+  # informada". O recibo da rescisão tem título e texto próprios: valor
+  # negativo = pagamento feito por nós e recebido pelo inquilino.
+  @sistemaCompleto
+  Cenário: Devolução da rescisão aparece negativa no histórico e o recibo é de rescisão paga ao inquilino (#190)
+    Dado que o inquilino pagou todas as parcelas de caução
+    Quando eu registrar a rescisão em "03/09/2026" com a cláusula "Multa Proporcional ao Tempo Restante"
+    E o Recebimento de Rescisão for pago como devolução ao inquilino, com o pagamento no histórico
+    E eu abrir o Recebimento de Rescisão pago
+    Então o histórico de pagamentos mostra a devolução com o sinal "-" e em vermelho
+    Quando eu abrir o recibo desse pagamento no histórico
+    Então o recibo se chama "RECIBO DE RESCISÃO" e diz que nós pagamos e o inquilino recebeu
+    E o recibo mostra o endereço com o complemento do imóvel e a data de início da locação

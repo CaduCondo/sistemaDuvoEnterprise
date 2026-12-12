@@ -979,3 +979,23 @@ Then("vejo a locação encerrada do cenário na aba Cauções marcada {string}",
   await expect(linha, 'a locação encerrada com rescisão em aberto sumiu do filtro "Ativas" (#79)').toBeVisible({ timeout: 15000 });
   await expect(linha.getByTestId("badge-locacao-encerrada")).toHaveText(etiqueta);
 });
+
+/**
+ * Campos de valor negativos (10/dez/2026): o "Valor Devolvido" aceita o "-".
+ * Antes a máscara jogava o sinal fora e não dava para gravar negativo.
+ * Digita o "-" e os centavos tecla a tecla, como o usuário faz.
+ */
+When("altero o valor para o negativo {float}", async function (this: CustomWorld, value: number) {
+  const centavos = Math.round(value * 100).toString();
+  const input = linhaDaLocacaoDoCenario(this).locator('input[type="text"]:visible').first();
+  await input.fill("");
+  await input.pressSequentially(`-${centavos}`, { delay: 60 });
+
+  const esperado = value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  await expect(input, `o campo deveria mostrar "-R$ ${esperado}" depois de digitar "-${centavos}"`).toHaveValue(`-R$ ${esperado}`);
+});
+
+Then("a coluna Valor Devolvido mostra {string}", async function (this: CustomWorld, texto: string) {
+  const gancho = linhaDaLocacaoDoCenario(this).locator('[data-testid="edit-returned-deposit"]').first();
+  await expect(gancho, `a coluna Valor Devolvido deveria mostrar "${texto}"`).toHaveText(texto, { timeout: 10000 });
+});

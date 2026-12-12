@@ -54,3 +54,16 @@ Funcionalidade: Contas a Pagar por Local (Configurações)
     Quando abro a aba "Locais" das Configurações
     E abro as Contas a Pagar do local
     Então devo ver só 1 cabeçalho "Detalhamento das Contas do Mês" na tela
+
+  # Campos de valor negativos (10/dez/2026, Cadu): a conta do local aceita valor
+  # negativo (estorno/crédito da concessionária). Antes o "-" era ignorado e o
+  # sistema exigia valor maior que zero.
+  @sistemaCompleto
+  Cenário: Conta a pagar com valor negativo é aceita e aparece com "-" e em vermelho
+    Dado que existe um local "Local Estorno E2E"
+    Quando abro a aba "Locais" das Configurações
+    E abro as Contas a Pagar do local
+    E clico em "Nova Conta"
+    E preencho a conta a pagar com tipo "Água", valor "-120.00" e descrição "Estorno de teste E2E"
+    E clico em "Adicionar"
+    Então a conta "Estorno de teste E2E" aparece na lista com o valor "-R$ 120,00" em vermelho
