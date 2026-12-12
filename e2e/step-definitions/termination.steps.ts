@@ -1432,6 +1432,105 @@ Then('na aba {string} o valor da rescisão aparece negativo e em vermelho', asyn
 });
 
 // ============================================================================
+// HISTÓRICO E RECIBO DA RESCISÃO COM DEVOLUÇÃO (#190)
+// ============================================================================
+
+/**
+ * Preparo (direto no banco): igual ao que a tela grava ao confirmar uma
+ * devolução -- esperado NEGATIVO, pago SEM sinal e um registro no histórico
+ * (partial_payments) com o valor SEM sinal (#170).
+ */
+When('o Recebimento de Rescisão for pago como devolução ao inquilino, com o pagamento no histórico', async function (
+  this: CustomWorld
+) {
+  const rescisao = await recebimentoDeRescisao(this);
+  const esperado = Number(rescisao.expected_amount);
+  expect(esperado, 'o Recebimento de Rescisão do cenário deveria ser uma devolução (valor negativo)').toBeLessThan(0);
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const entrada = {
+    amount: Math.abs(esperado),
+    payment_date: rescisao.due_date,
+    payment_time: '10:00:00',
+    payment_method: 'pix',
+    notes: '',
+    attachments: [],
+  };
+  const { error } = await supabaseAdmin
+    .from('payments')
+    .update({ status: 'paid', paid_amount: Math.abs(esperado), payment_date: rescisao.due_date, partial_payments: [entrada] })
+    .eq('id', rescisao.id);
+  expect(error, `não consegui marcar a rescisão do cenário como paga: ${error?.message}`).toBeNull();
+  this.testData.rescisaoDevolvida = rescisao;
+});
+
+When('eu abrir o Recebimento de Rescisão pago', { timeout: 90 * 1000 }, async function (this: CustomWorld) {
+  const rescisao = this.testData.rescisaoDevolvida;
+  await abrirRecebimentosDoInquilino(this, rescisao);
+  await this.page.locator('#payments-tab-paid').click();
+  await this.page.waitForTimeout(800);
+  const linha = this.page.locator('tbody tr').filter({ hasText: this.tenantName! }).filter({ hasText: /Rescisão/ }).first();
+  await expect(linha, 'não achei a linha do Recebimento de Rescisão pago').toBeVisible({ timeout: 20000 });
+  await linha.click();
+  const dialogo = this.page.locator('#payments-manage-dialog');
+  await expect(dialogo).toBeVisible({ timeout: 15000 });
+  await expect(dialogo.getByText('Histórico de pagamentos parciais'), 'o histórico de pagamentos não apareceu').toBeVisible({
+    timeout: 20000,
+  });
+});
+
+Then('o histórico de pagamentos mostra a devolução com o sinal "-" e em vermelho', async function (this: CustomWorld) {
+  const rescisao = this.testData.rescisaoDevolvida;
+  const valor = this.page.locator('#payments-manage-dialog [data-testid="historico-parcial-valor"]').first();
+  await expect(valor).toBeVisible({ timeout: 10000 });
+  const esperado = `-R$ ${formatarValorBR(Math.abs(Number(rescisao.expected_amount)))}`;
+  await expect(valor, `o histórico deveria mostrar ${esperado}`).toHaveText(esperado);
+  await expect(valor, 'a devolução no histórico deveria estar em vermelho').toHaveClass(/text-red-600/);
+});
+
+When('eu abrir o recibo desse pagamento no histórico', async function (this: CustomWorld) {
+  await this.page.locator('#payments-manage-dialog').getByRole('button', { name: 'Recibo', exact: true }).first().click();
+  await expect(this.page.locator('#receipt-content'), 'o recibo do histórico não abriu').toBeVisible({ timeout: 15000 });
+});
+
+Then('o recibo se chama "RECIBO DE RESCISÃO" e diz que nós pagamos e o inquilino recebeu', async function (this: CustomWorld) {
+  const recibo = this.page.locator('#receipt-content');
+  await expect(recibo.locator('h1')).toHaveText('RECIBO DE RESCISÃO');
+  const texto = this.page.locator('#recibo-rescisao-texto');
+  await expect(texto).toContainText('Paguei ao(à) locatário(a)');
+  await expect(texto).toContainText(this.tenantName!);
+  await expect(texto).toContainText('que declara ter recebido');
+  const inteiro = (await recibo.innerText()).replace(/\s+/g, ' ');
+  expect(inteiro, 'o recibo de rescisão não pode falar de depósito de aluguel').not.toMatch(/dep[oó]sito de aluguel/i);
+  expect(inteiro, 'o recibo de rescisão não pode começar com "Recebi"').not.toMatch(/Recebi d/);
+  // O valor aparece SEM sinal (regra do Cadu): o sentido está no texto.
+  const valorAbs = formatarValorBR(Math.abs(Number(this.testData.rescisaoDevolvida.expected_amount)));
+  await expect(texto).toContainText(`R$ ${valorAbs}`);
+  expect(inteiro).not.toContain(`-R$ ${valorAbs}`);
+  expect(inteiro).not.toContain(`- R$ ${valorAbs}`);
+});
+
+Then('o recibo mostra o endereço com o complemento do imóvel e a data de início da locação', async function (this: CustomWorld) {
+  const { supabaseAdmin } = await import('../helpers/database.helper');
+  const rescisao = this.testData.rescisaoDevolvida;
+  const { data: locacao, error } = await supabaseAdmin
+    .from('rentals')
+    .select('start_date, properties(complement, locations(street, number))')
+    .eq('id', rescisao.rental_id)
+    .single();
+  expect(error, `não consegui ler a locação do cenário: ${error?.message}`).toBeNull();
+  const imovel: any = (locacao as any).properties;
+  const texto = this.page.locator('#recibo-rescisao-texto');
+  await expect(texto).not.toContainText('NÃO INFORMADO');
+  await expect(texto).not.toContainText('Data não informada');
+  const [ano, mes, dia] = String((locacao as any).start_date).split('-');
+  await expect(texto).toContainText(`${dia}/${mes}/${ano}`);
+  if (imovel?.locations?.street) {
+    const inicio = `${imovel.locations.street}${imovel.locations.number ? `, ${imovel.locations.number}` : ''}`;
+    await expect(texto).toContainText(imovel.complement ? `${inicio}, ${imovel.complement}` : inicio);
+  }
+});
+
+// ============================================================================
 // RESCISÃO EM UM RECEBIMENTO SÓ (#175, regra do Cadu de 09/dez/2026)
 // ============================================================================
 
