@@ -42,7 +42,7 @@ import { validateAttachmentFile } from "@/lib/attachmentValidation";
 import { PaymentReceipt } from "@/components/PaymentReceipt";
 import { forceDialogCleanup } from "@/lib/forceCleanup";
 import { dataLocalISO } from "@/lib/dateLocal";
-import { valorParaCampo } from "@/lib/campoValor";
+import { valorParaCampo, corDoValor } from "@/lib/campoValor";
 import { valorPagoComSinal } from "@/lib/valorPago";
 
 interface BreakdownItem {
@@ -207,11 +207,18 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
       paymentMethod: entry.payment_method,
       notes: entry.notes,
       attachments: (entry.attachments || []).map((a: any) => (typeof a === "string" ? a : a.url)),
-      breakdown: null,
+      // #190: o recibo precisa saber que é rescisão (tipo + Formação de
+      // Valores) e se o dinheiro foi devolvido ao inquilino (esperado < 0).
+      // Antes ia breakdown null e sem tipo: saía "RECIBO DE ALUGUEL".
+      // No aluguel comum continua sem breakdown (o da linha é o do mês todo,
+      // não o daquela parcela).
+      payment_kind: raw.payment_kind,
+      paymentKind: raw.payment_kind,
+      breakdown: raw.payment_kind === "termination" ? raw.breakdown : null,
       late_fee: 0,
       interest: 0,
       paid_amount: entry.amount,
-      expected_amount: entry.amount,
+      expected_amount: Number(raw.expected_amount) < 0 ? -Math.abs(Number(entry.amount) || 0) : entry.amount,
       discount_amount: 0,
       payment_time: entry.payment_time,
     } as any;
@@ -1383,7 +1390,16 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
           <CardContent className="space-y-2">
             {payment.partial_payments.map((entry: any, index: number) => (
               <div key={index} className="rounded-md bg-muted/50 p-3 text-sm flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="font-medium">{formatCurrency((entry.amount || 0).toFixed(2))}</span>
+                {/* #190: devolução da rescisão aparece com "-" e vermelho
+                    (pago gravado sem sinal; sinal vem do esperado, #170). */}
+                {(() => {
+                  const valor = valorPagoComSinal(entry.amount, payment?.expected_amount);
+                  return (
+                    <span className={`font-medium ${corDoValor(valor)}`} data-testid="historico-parcial-valor">
+                      {valorParaCampo(valor, true)}
+                    </span>
+                  );
+                })()}
                 <span className="text-muted-foreground">
                   {entry.payment_date}
                   {entry.payment_time ? ` às ${entry.payment_time}` : ""}

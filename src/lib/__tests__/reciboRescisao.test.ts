@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ehRecebimentoDeRescisao, itensDoReciboDeRescisao } from "../reciboRescisao";
+import { ehRecebimentoDeRescisao, itensDoReciboDeRescisao, quemPagaNaRescisao, dataDeInicioDaLocacao, idDoLocalDoImovel, montarEnderecoDoImovel } from "../reciboRescisao";
 
 // Issue #86: o recibo do Recebimento de Rescisão precisa ter o layout próprio (cada parte do
 // valor). A decisão "é rescisão?" vem do TIPO gravado (payment_kind), nunca do texto do
@@ -70,5 +70,52 @@ describe("itensDoReciboDeRescisao (#86)", () => {
     expect(itensDoReciboDeRescisao("{não é json")).toEqual([]);
     expect(itensDoReciboDeRescisao(null)).toEqual([]);
     expect(itensDoReciboDeRescisao([{ description: "X", amount: "abc", type: "addition" }])).toEqual([]);
+  });
+});
+
+// Issue #190: recibo da rescisão diz QUEM pagou a quem, mostra o endereço
+// (com o complemento do imóvel) e a data de início da locação, venha o dado
+// da tela de Recebimentos (camelCase) ou direto do banco (snake_case).
+describe("quemPagaNaRescisao (#190)", () => {
+  test("total positivo: o inquilino paga a imobiliária", () => {
+    expect(quemPagaNaRescisao(1500, 1500)).toBe("inquilino");
+  });
+  test("total negativo: a imobiliária devolve ao inquilino (pago gravado sem sinal)", () => {
+    expect(quemPagaNaRescisao(6154.68, -6154.68)).toBe("imobiliaria");
+  });
+  test("pago já com sinal negativo também é devolução", () => {
+    expect(quemPagaNaRescisao(-100, 0)).toBe("imobiliaria");
+  });
+});
+
+describe("dataDeInicioDaLocacao (#190)", () => {
+  test("lê start_date (registro do banco) e startDate (tela)", () => {
+    expect(dataDeInicioDaLocacao({ start_date: "2025-01-31" })).toBe("2025-01-31");
+    expect(dataDeInicioDaLocacao({ startDate: "2025-02-01" })).toBe("2025-02-01");
+    expect(dataDeInicioDaLocacao(null)).toBeNull();
+  });
+});
+
+describe("idDoLocalDoImovel (#190)", () => {
+  test("lê locationId, location_id ou o local embutido", () => {
+    expect(idDoLocalDoImovel({ locationId: "a" })).toBe("a");
+    expect(idDoLocalDoImovel({ location_id: "b" })).toBe("b");
+    expect(idDoLocalDoImovel({ locations: { id: "c" } })).toBe("c");
+    expect(idDoLocalDoImovel(undefined)).toBeNull();
+  });
+});
+
+describe("montarEnderecoDoImovel (#190)", () => {
+  const local = { street: "Rua Armando Barreto", number: "132", neighborhood: "Jardim Colombo", city: "São Paulo", state: "SP", zip_code: "05628-060" };
+  test("rua, número, complemento do imóvel, bairro, cidade, UF e CEP", () => {
+    expect(montarEnderecoDoImovel(local, "APTO 03")).toBe(
+      "Rua Armando Barreto, 132, APTO 03 - Jardim Colombo, São Paulo - SP - CEP 05628-060",
+    );
+  });
+  test("sem complemento", () => {
+    expect(montarEnderecoDoImovel({ street: "Rua X", number: "1" }, "")).toBe("Rua X, 1");
+  });
+  test("local sem rua não monta endereço", () => {
+    expect(montarEnderecoDoImovel({ name: "JD. COLOMBO" }, "APTO 03")).toBeNull();
   });
 });
