@@ -2317,6 +2317,10 @@ configuração:
    - Mesclado (rowspan) - um valor por locação
    - Usado para registrar quanto foi efetivamente devolvido ao inquilino
 
+5. **Data pagamento** e **PIX pagamento** da devolução (apenas locações encerradas, #185):
+   - Campos: `rentals.returned_deposit_payment_date` e `rentals.returned_deposit_pix_code`
+   - Mesma regra de exibição do Valor Devolvido (filtro ≠ "Ativas"), um valor por locação
+
 ### Valor Devolvido
 
 **Funcionalidade para locações encerradas:**
@@ -2332,6 +2336,18 @@ Quando uma locação é encerrada (rescisão), o sistema permite registrar o val
 - Exibido em vermelho na coluna "Valor Devolvido"
 - Aceita valor negativo (digite o "-"): aparece como **-R$ 150,00** (desde 10/dez/2026)
 - Mesclado (rowspan) - um valor único por locação
+
+**Onde fica (desde 10/dez/2026, #185):** as três colunas da devolução ficam no **fim da tabela** (canto direito), nesta ordem: **Valor Devolvido**, **Data pagamento** e **PIX pagamento**. Antes delas vêm as colunas da rescisão (Valor Corrigido p/ Devolução, Despesas Adicionais, Valor Desconto, Valor Total).
+
+**Passo a passo para registrar uma devolução:**
+1. Abra **Financeiro** e clique na aba **Cauções**.
+2. No filtro de status, escolha **Encerradas** (ou **Todas as Locações**).
+3. Ache a locação e, nas últimas colunas da direita:
+   - clique em **Valor Devolvido** e digite quanto foi devolvido;
+   - clique em **Data pagamento** e escolha o dia em que o dinheiro foi devolvido;
+   - clique em **PIX pagamento** e cole o código/comprovante do PIX da devolução.
+4. Aperte **Enter** (ou clique fora do campo) para salvar. **Esc** desiste da edição.
+5. A planilha do botão **Exportar Excel** também traz essas três colunas quando o filtro mostra locações encerradas.
 
 **Exemplo de uso:**
 - Caução pago: R$ 1.200,00
