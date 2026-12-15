@@ -73,3 +73,50 @@ export function itensDoReciboDeRescisao(breakdown: unknown): ItemDoRecibo[] {
   if (despesas > 0) itens.push({ description: "Despesas Adicionais", amount: despesas, type: "addition" });
   return itens;
 }
+
+// ---------------------------------------------------------------------------
+// Issue #190 (12/dez/2026, pedido do Cadu): o recibo da rescisão precisa dizer
+// QUEM pagou a quem. Valor total positivo = o inquilino pagou a imobiliária
+// ("Recebi de..."). Valor total negativo = a imobiliária devolveu dinheiro ao
+// inquilino (o texto muda; o valor aparece sem sinal no recibo).
+// O valor pago é gravado SEM sinal (convenção da #170): o sentido vem do valor
+// esperado negativo -- mesma regra de src/lib/valorPago.ts.
+// ---------------------------------------------------------------------------
+
+export type QuemPaga = "inquilino" | "imobiliaria";
+
+export function quemPagaNaRescisao(
+  paidAmount: number | null | undefined,
+  expectedAmount: number | null | undefined,
+): QuemPaga {
+  const pago = Number(paidAmount) || 0;
+  const esperado = Number(expectedAmount) || 0;
+  return pago < 0 || esperado < 0 ? "imobiliaria" : "inquilino";
+}
+
+// A tela de Recebimentos entrega a locação/imóvel com nomes "startDate" e
+// "locationId"; a tela de gerenciar o recebimento entrega o registro do banco
+// ("start_date", "location_id", "locations" embutido). Antes o recibo só lia o
+// primeiro formato e saía "IMÓVEL NÃO INFORMADO" / "Data não informada".
+
+export function dataDeInicioDaLocacao(rental: any): string | null {
+  return rental?.start_date || rental?.startDate || null;
+}
+
+export function idDoLocalDoImovel(property: any): string | null {
+  return property?.locationId || property?.location_id || property?.locations?.id || null;
+}
+
+/** "Rua, número, complemento - bairro, cidade - UF - CEP". Null sem rua. */
+export function montarEnderecoDoImovel(local: any, complemento: string | null | undefined): string | null {
+  const rua = String(local?.street || "").trim();
+  if (!rua) return null;
+  let endereco = rua;
+  if (local?.number) endereco += `, ${local.number}`;
+  if (complemento) endereco += `, ${complemento}`;
+  if (local?.neighborhood) endereco += ` - ${local.neighborhood}`;
+  if (local?.city) endereco += `, ${local.city}`;
+  if (local?.state) endereco += ` - ${local.state}`;
+  if (local?.zip_code) endereco += ` - CEP ${local.zip_code}`;
+  return endereco;
+}

@@ -49,6 +49,41 @@ tela sem aceitar cliques até apertar F5 (issue #124). Na tela de
 Recebimentos, receber caução mostrava 2 avisos iguais seguidos — agora é um
 só. Regra técnica em `src/contexts/AlertContext.tsx`.
 
+### Campos de valor negativos (NOVO — 10/dez/2026)
+
+Todo campo de valor (R$) que a pessoa digita segue um padrão só. A conta vem
+em centavos: digitar 1-2-3-4-5 escreve R$ 123,45.
+
+**Campos que aceitam valor negativo** (decisão do Cadu, 10/dez/2026):
+
+| Tela | Campo | Quando fica negativo |
+|---|---|---|
+| Recebimento de Rescisão | Valor a Pagar | A imobiliária devolve dinheiro ao inquilino |
+| Financeiro → Cauções | Valor Devolvido | Em vez de receber, o inquilino pagou a diferença |
+| Configurações → Locais → Contas a Pagar | Valor | Estorno ou crédito na conta do local |
+| Recebimentos | Valor de Desconto | Sempre negativo: o "-" já vem preso, digita-se só o número |
+
+Passo a passo para deixar um valor negativo:
+1. Clique no campo.
+2. Digite o sinal **-** (pode ser antes ou depois do número).
+3. Digite o valor. O campo mostra, por exemplo, **-R$ 150,00**, em **vermelho**.
+4. Para voltar a positivo, apague o **-**.
+
+Como aparece: valor negativo sempre com o "-" colado no R$ (**-R$ 150,00**) e
+em vermelho, no campo e nas listas.
+
+**Campos que NÃO aceitam negativo** (o "-" é ignorado ao digitar): aluguel,
+vaga, IPTU/condomínio, caução e suas parcelas, comissões, renda do inquilino,
+taxas fixas, valor recebido de caução e Valor a Pagar de aluguel comum.
+
+Observação sobre a rescisão: o Valor a Pagar aparece **-R$ 5.121,36** quando é
+devolução, mas o valor pago continua gravado sem sinal (é o dinheiro que saiu);
+as listas mostram negativo porque o valor esperado é negativo (ver "Sinais no
+Recebimento de Rescisão").
+
+Regra técnica num lugar só: `src/lib/campoValor.ts` e o campo
+`src/components/ui/campo-valor.tsx`.
+
 ### Estrutura de Navegação
 ```
 ├── Login (página pública)
@@ -1459,9 +1494,9 @@ Se security_deposit > 0 e deposit_installments > 0:
 #### 5. Rescisão de Contrato
 
 > ⚠️ **Esta seção descreve o comportamento ANTERIOR à issue #49
-> (agosto/2026), quando a rescisão gerava um recebimento só.** As regras
-> em vigor estão em [🔚 Rescisão de Contrato](#-rescisão-de-contrato),
-> mais abaixo. Em especial: hoje são **dois** recebimentos, a correção do
+> (agosto/2026).** As regras em vigor estão em
+> [🔚 Rescisão de Contrato](#-rescisão-de-contrato), mais abaixo. Em especial:
+> desde 09/dez/2026 (#175) é **um** Recebimento de Rescisão com tudo junto, a correção do
 > caução incide sobre o valor **pago** (não o contratado, como diz o item
 > 5.1 abaixo), e não existe mais campo de multa livre.
 
@@ -1483,16 +1518,12 @@ diasUtilizados = dias desde início do mês até data da rescisão
 valorProporcional = (monthly_rent / diasNoMes) * diasUtilizados
 ```
 
-**Multa Rescisória**:
-```typescript
-Se contrato < 12 meses E marca "Multa Contrato Completo":
-  multa = (monthly_rent × meses_restantes) × 0.50
-  
-Se contrato >= 12 meses E marca "Multa 12 Meses":
-  multa = monthly_rent × 3
-  
-Senão:
-  multa = 0
+**Multa Rescisória** (texto antigo corrigido em 10/dez/2026, #182 — a conta valendo é esta):
+```
+Multa Proporcional ao Tempo Restante: (3 aluguéis ÷ meses totais) × meses restantes até a data fim
+Multa Cláusula 12 Meses:             (3 aluguéis ÷ 12) × meses que faltam para completar 12
+                                     (isento só com 12 meses completos; ver "Multa rescisória" abaixo)
+Nenhuma marcada:                     multa = 0
 ```
 
 **Correção do Caução (IGPM)**:
@@ -2335,6 +2366,10 @@ configuração:
    - Mesclado (rowspan) - um valor por locação
    - Usado para registrar quanto foi efetivamente devolvido ao inquilino
 
+5. **Data pagamento** e **PIX pagamento** da devolução (apenas locações encerradas, #185):
+   - Campos: `rentals.returned_deposit_payment_date` e `rentals.returned_deposit_pix_code`
+   - Mesma regra de exibição do Valor Devolvido (filtro ≠ "Ativas"), um valor por locação
+
 ### Valor Devolvido
 
 **Funcionalidade para locações encerradas:**
@@ -2348,7 +2383,20 @@ Quando uma locação é encerrada (rescisão), o sistema permite registrar o val
 - Editável inline no relatório financeiro (aba Cauções)
 - Valor pode ser menor que o caução original (descontos por danos, etc.)
 - Exibido em vermelho na coluna "Valor Devolvido"
+- Aceita valor negativo (digite o "-"): aparece como **-R$ 150,00** (desde 10/dez/2026)
 - Mesclado (rowspan) - um valor único por locação
+
+**Onde fica (desde 10/dez/2026, #185):** as três colunas da devolução ficam no **fim da tabela** (canto direito), nesta ordem: **Valor Devolvido**, **Data pagamento** e **PIX pagamento**. Antes delas vêm as colunas da rescisão (Valor Corrigido p/ Devolução, Despesas Adicionais, Valor Desconto, Valor Total).
+
+**Passo a passo para registrar uma devolução:**
+1. Abra **Financeiro** e clique na aba **Cauções**.
+2. No filtro de status, escolha **Encerradas** (ou **Todas as Locações**).
+3. Ache a locação e, nas últimas colunas da direita:
+   - clique em **Valor Devolvido** e digite quanto foi devolvido;
+   - clique em **Data pagamento** e escolha o dia em que o dinheiro foi devolvido;
+   - clique em **PIX pagamento** e cole o código/comprovante do PIX da devolução.
+4. Aperte **Enter** (ou clique fora do campo) para salvar. **Esc** desiste da edição.
+5. A planilha do botão **Exportar Excel** também traz essas três colunas quando o filtro mostra locações encerradas.
 
 **Exemplo de uso:**
 - Caução pago: R$ 1.200,00
@@ -2438,73 +2486,81 @@ lá.
 
 ## 🔚 Rescisão de Contrato
 
-> Atualizado em **28/ago/2026** (issue #49). Antes desta entrega, a rescisão
-> gerava **um** recebimento só, misturando aluguel e devolução do caução — e
-> o caução, que é dinheiro de terceiro, entrava na base das taxas de
-> administração e gerenciamento, distorcendo todos os relatórios.
+> Atualizado em **09/dez/2026** (issue #175, pedido do Cadu). De ago/2026 (#49)
+> até 09/dez/2026 a rescisão gerava **dois** recebimentos (aluguel e Rescisão).
+> Agora gera **um só**, com tudo junto e um total só.
 
-### A regra central: dois recebimentos, nunca um
+### A regra central: um Recebimento de Rescisão só
 
-Toda rescisão gera **dois** registros ligados entre si por
-`termination_group_id`, distinguidos pela coluna `payment_kind`:
+Toda rescisão feita a partir de 09/dez/2026 gera **um** Recebimento de Rescisão
+(etiqueta "Rescisão", sem número de parcela, vencendo na **data da saída**), com
+estes campos, nesta ordem:
 
-| `payment_kind` | O quê | Onde aparece | Entra na base das taxas? |
-|---|---|---|---|
-| `rent` | aluguel proporcional + garagem proporcional + multa rescisória | Financeiro → **Locações** | **Sim** |
-| `termination` | devolução do caução + despesas adicionais + desconto | Financeiro → **Cauções** | **Não** |
+| Campo | Sinal | Entra nas taxas Adm/Ger? |
+|---|---|---|
+| Caução Corrigido p/ Devolução | negativo (sai da imobiliária) | **Não** |
+| Despesas Adicionais | positivo (cobrado do inquilino) | **Não** |
+| Aluguel - Valor Proporcional | positivo (ou negativo, se for crédito) | **Sim** |
+| Vaga Garagem - Valor Proporcional | positivo (ou negativo, se for crédito) | **Sim** |
+| Multa Rescisória | positivo | **Sim** |
+| Valor de Desconto | negativo | **Não** |
 
-> ⚠️ `payment_kind` é a **única** fonte de verdade sobre o tipo de um
-> recebimento. Já houve três defeitos causados por decidir isso lendo o
-> texto do campo Observações — o recebimento de aluguel escreve
-> "Rescisão de Contrato…" e o de rescisão escreve "Recebimento de
-> Rescisão…", então a comparação por texto acerta o registro errado.
-> Texto de observação é para o usuário ler, nunca para o sistema decidir
-> regra.
+**VALOR TOTAL** = a soma dos seis. Total negativo = a imobiliária paga o
+inquilino; aparece **negativo e em vermelho** na tela, na lista e no card.
 
-### O que acontece com o recebimento do mês da rescisão
+As três partes que entram nas taxas ficam gravadas em colunas próprias
+(`termination_proportional_rent`, `termination_proportional_garage`,
+`termination_penalty`). O sistema nunca lê o texto das linhas para decidir isso.
 
-> Regra do Cadu de **05/out/2026** (bug de produção na LEMOS APTO 05),
-> **refeita em 14/nov/2026** (bug de produção na LEMOS APTO 22).
+> ⚠️ `payment_kind` continua sendo a **única** fonte de verdade sobre o tipo de
+> um recebimento (`termination` = Rescisão). Texto de observação é para o
+> usuário ler, nunca para o sistema decidir regra.
 
-O sistema olha o recebimento **regular** de aluguel do mês escolhido na
-rescisão e compara o **dia da rescisão com o dia de vencimento**. São três
-situações (antes, no dia, depois). Exemplo: vencimento dia 15.
+### O que acontece com o recebimento do mês da saída
 
-**Com o recebimento do mês PENDENTE**
+Exemplo do Cadu: aluguel **R$ 3.000,00**, vaga **R$ 300,00**, vencimento **dia 15**.
+O aluguel que vence no dia 15 paga o período que **termina** no dia 15.
 
-| Data da rescisão | O que acontece |
-|---|---|
-| **Antes** do dia 15 (ex.: 09/11) | A própria parcela do mês **vira proporcional + multa** (o aluguel cheio sai, entra o proporcional desde o último vencimento até a saída). Passa a vencer na data da rescisão. |
-| **No dia** 15 | A parcela **continua cheia** e a **multa** é somada nela. Não há proporcional. |
-| **Depois** do dia 15 (ex.: 20/11) | A parcela **continua cheia**, no vencimento de sempre. Logo abaixo **nasce uma linha nova** (sem número de parcela) com o **proporcional** + a **multa**, vencendo na data da rescisão. |
+| Data da saída | Recebimento de 11/2026 | O que a Rescisão cobra |
+|---|---|---|
+| **Antes** do dia 15 (ex.: 10/11), mês **pendente** | É **apagado** (o aluguel não vai mais até o dia 15) | Proporcional de **26 dias** (15/10 a 10/11): R$ 2.600,00 + R$ 260,00 |
+| **Antes** do dia 15, mês já **pago** ou **parcial** | **Fica** (não se apaga dinheiro recebido) | **Crédito**: proporcional − mês cheio = −R$ 400,00 e −R$ 40,00 |
+| **No** dia 15 | **Fica**, cheio | Sem proporcional |
+| **Depois** do dia 15 (ex.: 27/11) | **Fica**, cheio, vencendo no dia 15 | Proporcional de **12 dias** (15/11 a 27/11): R$ 1.200,00 + R$ 120,00 |
 
-**Com o recebimento do mês PAGO**: não é mexido. Antes ou no dia: nasce um
-recebimento novo só com a **multa**. Depois: nasce um recebimento novo com o
-**proporcional** + a **multa**.
+Passo a passo da contagem (regra do Cadu, 09/dez/2026):
+- contar os **dias de calendário** do **último vencimento** até a **data da
+  saída**, contando **só um extremo** (é a conta de subtrair as datas);
+- **antes** do vencimento: último vencimento é o do mês anterior. 10/11 → de
+  15/10 a 10/11 = **26 dias**; 09/11 → **25 dias**;
+- **depois** do vencimento: último vencimento é o do próprio mês. 27/11 → de
+  15/11 a 27/11 = **12 dias**;
+- valor do dia = aluguel (ou vaga) ÷ 30.
 
-**Com o recebimento do mês PARCIAL**: não é mexido o que já foi pago. Antes ou
-no dia: a **multa** é somada nele. Depois: o **proporcional** + a **multa** são
-somados nele.
+> A regra mora só em `src/lib/rescisaoUnica.ts`. A rescisão do JD. COLOMBO
+> APTO 08, gravada antes com 26 dias, ficou como está (decisão do Cadu).
 
 Em **todos** os casos:
-
-- o recebimento criado ou atualizado passa a **vencer na data da rescisão**
-  (exceção: a parcela cheia dos casos "no dia" e "depois", que mantém o vencimento);
-- nasce o **Recebimento de Rescisão** (devolução do caução), também vencendo
-  na data da rescisão — **sempre**, mesmo sem caução pago (linha da devolução
-  zerada), para poder lançar despesas ou desconto;
-- o recebimento **criado** e o de Rescisão **não são parcelas** (aparecem com
-  parcela "-"); o recebimento **atualizado** continua sendo a última parcela;
+- a multa (cláusula do contrato) entra na Rescisão;
+- o Recebimento de Rescisão nasce **sempre**, mesmo sem caução pago (linha da
+  devolução zerada), para poder lançar despesas ou desconto;
 - **todas as parcelas dos meses seguintes são apagadas**;
-- só os recebimentos de **aluguel** entram na base das taxas de administração e
-  gerenciamento; o Recebimento de Rescisão (caução) **nunca** entra.
+- só as parcelas de aluguel são renumeradas (a Rescisão não é parcela).
 
-**Numeração depois da rescisão:** só as parcelas de aluguel são renumeradas, e
-o total passa a ser a quantidade delas. Exemplo: rescindido depois da 10ª
-parcela, já paga → **1/10 a 10/10**.
+### Onde a Rescisão aparece no Financeiro
 
-Se não existir recebimento regular no mês (dado antigo), o sistema cria um com
-o aluguel do mês + a cobrança da rescisão, como se estivesse pendente.
+- **Locações / Recebimentos**: aparece uma linha "Rescisão" com **só** o aluguel
+  e vaga proporcionais + multa (a parte que é receita). Ela conta como recebida
+  (e entra nas taxas) **quando a Rescisão estiver totalmente paga**.
+- **Cauções**: as colunas Caução Corrigido, Despesas, Desconto e Valor Total
+  continuam iguais.
+- **Painel** e gráficos seguem a mesma regra das Locações.
+
+### Rescisões feitas antes de 09/dez/2026
+
+Continuam como estavam: **dois** recebimentos (o de aluguel, com proporcional e
+multa, que entra nas taxas; e o de Rescisão, com caução, despesas e desconto, que
+não entra). Nada foi convertido.
 
 ### Trocar a data de uma rescisão já feita
 
@@ -2522,12 +2578,11 @@ saía zerada, porque a data fim da locação já tinha virado a data da saída a
 O sistema **desfaz a rescisão anterior por inteiro** e refaz tudo com a data
 nova, usando as mesmas regras acima:
 
-- apaga o Recebimento de Rescisão antigo e os recebimentos que só a rescisão
-  antiga tinha criado (proporcional e multa);
-- devolve a parcela que a rescisão antiga tinha alterado ao que era (tira o
-  proporcional e a multa, volta o vencimento ao dia normal);
-- se a data nova é **mais tarde**, recria as parcelas dos meses que a rescisão
-  antiga tinha apagado, até o mês da data nova;
+- apaga o Recebimento de Rescisão antigo (e, numa rescisão de antes de
+  09/dez/2026, o recebimento de proporcional e multa que ela tinha criado);
+- numa rescisão antiga, devolve a parcela que ela tinha alterado ao que era;
+- recria as parcelas que a rescisão antiga tinha apagado, até o mês da data
+  nova — inclusive a do próprio mês, se a saída anterior foi antes do vencimento;
 - no fim fica **uma rescisão só**, com a data nova.
 
 **Proteção:** se a rescisão antiga já tem algum recebimento **pago ou parcial**,
@@ -2577,7 +2632,7 @@ continua sendo corrigido na hora até a data fim.
 
 ### Sinais no Recebimento de Rescisão
 
-    Valor Total = Devolução de Caução + Despesas Adicionais + Valor Desconto
+    Valor Total = Devolução de Caução + Despesas Adicionais + Aluguel/Vaga Proporcional + Multa + Valor Desconto
 
 | Parcela | Sinal | Significado |
 |---|---|---|
@@ -2590,6 +2645,17 @@ continua sendo corrigido na hora até a data fim.
 
 Valores negativos aparecem **em vermelho** em todas as telas e listas.
 
+Desde 10/dez/2026 o campo **Valor a Pagar** também mostra a devolução com o "-" e
+em vermelho (antes ele era preenchido sozinho sem o sinal). Ao salvar, o valor
+pago continua gravado sem sinal.
+
+> **Corrigido em 09/dez/2026 (issue #170, JD. COLOMBO APTO 08):** depois de pago, o
+> Recebimento de Rescisão com devolução aparecia **positivo e verde** na aba
+> **Recebimentos Pagos** (ex.: R$ 5.121,36), embora a tela do recebimento mostrasse
+> -R$ 5.121,36. O valor pago é gravado sem sinal (é o que saiu do caixa); agora a lista
+> e o card olham o valor esperado: se ele é negativo, o pago aparece **negativo e em
+> vermelho** (-R$ 5.121,36). Nada muda nos totais, nas taxas nem na aba Cauções.
+
 ### Multa rescisória
 
 Sempre uma das duas cláusulas do contrato — proporcional ao tempo restante,
@@ -2597,6 +2663,22 @@ ou cláusula de 12 meses. **Não existe campo de multa livre.** Desconto,
 arredondamento ou perdão da multa se fazem no campo "Valor de Desconto" do
 Recebimento de Rescisão, onde ficam registrados como desconto em vez de
 escondidos dentro da multa.
+
+**Cláusula 12 Meses — passo a passo (#182, 10/dez/2026):**
+
+1. Pegue a data de início do contrato e some 12 meses. Ex.: início 10/01/2026 → **10/01/2027**.
+2. Se a data de saída for nesse dia ou depois, a cláusula fica **"Isento (após 12 meses)"** e não há multa.
+3. Se for antes, conte quantos **meses inteiros** faltam da saída até essa data. Se faltar menos de 1 mês, conta como **1 mês**.
+4. Multa = (3 aluguéis ÷ 12) × meses que faltam.
+
+Exemplos: aluguel R$ 1.500,00, início 10/01/2026 — saída 10/12/2026 → falta 1 mês → **R$ 375,00**;
+saída 09/01/2027 → falta menos de 1 mês → **R$ 375,00**; saída 10/01/2027 → **isento**.
+Aluguel R$ 1.200,00, início 01/06/2026, saída 03/09/2026 → faltam 8 meses e 29 dias → 8 meses → **R$ 2.400,00**.
+
+> ⚠️ **Corrigido em 10/dez/2026 (#182):** antes, qualquer saída dentro do 12º mês do contrato
+> aparecia como "Isento" e a multa saía zerada (caso LEMOS APTO 04). O aviso de "Isento"
+> também olhava a data de hoje, e não a data de saída escolhida. A regra mora em
+> `src/lib/multaRescisoria.ts`.
 
 ### Pagamento atrasado: multa e juros (#141, 28/nov/2026)
 
@@ -2628,6 +2710,27 @@ recibo com **cada parte do valor em uma linha** (ex.: Aluguel Proporcional, Mult
 Caução Corrigido p/ Devolução, Despesas Adicionais, Desconto), e não o modelo de aluguel comum.
 O sistema sabe que é recibo de rescisão pelo **tipo** do recebimento (e não lendo o texto do
 detalhamento, que já enganou antes).
+
+**Atualizado em 12/dez/2026 (#190), pedido do Cadu.** Passo a passo do que o recibo mostra:
+
+1. Título: **RECIBO DE RESCISÃO** (a janela se chama "Recibo de Rescisão"). Nada de "Recibo de
+   Aluguel", "depósito de aluguel" ou "contas de água e luz".
+2. **Quem pagou a quem** depende do VALOR TOTAL da rescisão:
+   - **Positivo** (o inquilino deve): "**Recebi de** {inquilino} a importância de R$ ...".
+     Total no fim: "Total Recebido".
+   - **Negativo** (nós devolvemos ao inquilino): "**Paguei ao(à) locatário(a)** {inquilino},
+     **que declara ter recebido**, a importância de R$ ...". Total no fim: "Total Pago ao
+     Locatário". O valor aparece **sem o "-"** no recibo — o sentido já está no texto.
+3. **Endereço do imóvel**: rua e número do Local + **complemento do imóvel da locação** (ex.:
+   APTO 03) + bairro, cidade, UF e CEP.
+4. "assinado entre as partes em": **data de início da locação**.
+5. O botão **Recibo** do **Histórico de pagamentos** (dentro do recebimento) abre esse mesmo
+   recibo de rescisão — antes ele abria o de aluguel, com "IMÓVEL NÃO INFORMADO" e "Data não
+   informada".
+
+No **Histórico de pagamentos** do recebimento, a devolução ao inquilino aparece **com o "-" e em
+vermelho** (ex.: -R$ 6.154,68). No banco o valor pago continua gravado sem sinal (#170); o sinal
+vem do valor total negativo.
 
 ### Acordo de parcelamento do débito (#119)
 
@@ -2834,7 +2937,7 @@ WHERE reference_month = X
 A partir de janeiro de 2027 as taxas deixam de ser porcentagem: cada mês desconta um valor fechado — **R$ 10.000,00 de Taxa Adm e R$ 4.000,00 de Taxa Ger**.
 
 Passo a passo de como fica:
-1. Em **Configurações > Taxas**, a forma de cobrança fica em **Valor fechado**, com os dois valores e o mês em que começa a valer (Janeiro/2027).
+1. Em **Configurações > Taxas**, preencha os dois valores (R$ 10.000,00 e R$ 4.000,00) e o mês em que começa a valer (Janeiro/2027), e salve. Enquanto os valores estiverem em R$ 0,00, nada muda.
 2. No **Financeiro**, os cards Taxa Adm e Taxa Ger continuam aparecendo, agora com o título "(valor fechado)". Filtrando 1 mês, mostram 10.000 e 4.000; filtrando 2 meses, 20.000 e 8.000.
 3. O valor fechado vale mesmo num mês sem recebimento e **não olha as isenções por local**.
 4. A **Receita Líquida** continua descontando as duas taxas, então os R$ 14.000,00 aparecem nos cards.
@@ -3164,8 +3267,8 @@ Centralizar configurações globais do sistema, gerenciar usuários, permissões
 - **Persistência**: Tabela `config` (chave: `management_fee_percentage`)
 
 **1.2.1 Forma de cobrança: Porcentagem ou Valor fechado (#172)**
-- Botões **Porcentagem** / **Valor fechado** no topo da aba de taxas.
-- Em **Valor fechado** aparecem: Taxa de Administração (R$ por mês), Taxa de Gerenciamento (R$ por mês) e **Vale a partir de** (mês/ano).
+- No topo da aba de taxas ficam sempre à vista (sem botão de ligar): **Taxa de Administração (R$ por mês)**, **Taxa de Gerenciamento (R$ por mês)** e **Vale a partir de** (mês/ano).
+- Com algum dos dois valores maior que zero, o valor fechado vale a partir do mês escolhido. Com os dois em R$ 0,00, tudo continua em porcentagem.
 - As porcentagens continuam na tela: valem para os meses anteriores ao início do valor fechado.
 - Gravado na tabela `configs`: `fee_mode` (`percentage`/`fixed`), `admin_fee_fixed_amount`, `management_fee_fixed_amount`, `fixed_fee_start`.
 
@@ -3753,6 +3856,9 @@ WHERE id = payment_id
 ---
 
 ### Fluxo 3: Fazer Rescisão de Contrato no 9º Mês
+
+> ⚠️ Exemplo antigo, de antes da #49. As regras em vigor (um Recebimento de
+> Rescisão só, desde 09/dez/2026) estão em [🔚 Rescisão de Contrato](#-rescisão-de-contrato).
 
 **Cenário**: Locação de 18 meses, rescisão no 9º mês (março/2026)
 

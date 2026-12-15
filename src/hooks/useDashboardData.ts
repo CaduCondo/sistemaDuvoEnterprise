@@ -1,3 +1,4 @@
+import { comoReceita } from "@/lib/rescisaoUnica";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { regrasDaConfig, usaValorFechado } from "@/lib/historicoTaxas";
 import { supabase } from "@/integrations/supabase/client";
@@ -240,6 +241,9 @@ export function useDashboardData(
                 expected_amount,
                 paid_amount,
                 payment_kind,
+                termination_proportional_rent,
+                termination_proportional_garage,
+                termination_penalty,
                 rentals!inner(
                   id,
                   properties!inner(
@@ -390,11 +394,14 @@ export function useDashboardData(
         let managementFees = 0;
         let overdueAmount = 0;
 
-        financialPaymentsData.forEach((payment: any) => {
+        financialPaymentsData.forEach((recebimento: any) => {
           // #120: Recebimento de Rescisao (devolucao de caucao) nao e
           // aluguel -- nao pode entrar no Esperado/Receita/Taxas do Painel,
-          // mesma regra que o Financeiro ja segue desde #49.
-          if (payment.payment_kind === "termination") return;
+          // mesma regra que o Financeiro ja segue desde #49. Da Rescisão
+          // única (#175) entra só aluguel/vaga proporcional + multa.
+          const payment: any = comoReceita(recebimento);
+          if (!payment) return;
+          const ehRescisao = recebimento.payment_kind === "termination";
 
           const dueDate = payment.due_date;
           const status = payment.status;
@@ -410,7 +417,8 @@ export function useDashboardData(
           if (status === 'paid' || status === 'partial' || status === 'renegotiated') {
             grossRevenue += paidAmount;
             
-            if (paidAmount > 0) {
+            // Crédito da Rescisão (negativo) também abate as taxas (#175).
+            if (paidAmount > 0 || (ehRescisao && paidAmount !== 0)) {
               const isAdminFeeExempt = locationId && exemptIds.includes(locationId);
               const isManagementFeeExempt = locationId && managementFeeExemptIds.includes(locationId);
               

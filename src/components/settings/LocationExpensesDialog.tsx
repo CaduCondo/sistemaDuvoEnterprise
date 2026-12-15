@@ -11,7 +11,9 @@ import { useToast } from "@/hooks/use-toast";
 import { Trash2, Filter, AlertTriangle, ArrowUpDown, ArrowUp, ArrowDown, Printer } from "lucide-react";
 import { LocationExpense, Location } from "@/types";
 import { locationExpenseService } from "@/services/locationExpenseService";
-import { formatCurrency, applyRealMask, parseCurrencyToNumber } from "@/lib/masks";
+import { formatCurrency, parseCurrencyToNumber } from "@/lib/masks";
+import { CampoValor } from "@/components/ui/campo-valor";
+import { corDoValor } from "@/lib/campoValor";
 
 interface LocationExpensesDialogProps {
   open: boolean;
@@ -238,10 +240,12 @@ export function LocationExpensesDialog({ open, onOpenChange, location }: Locatio
     // Converter valor com máscara para número
     const numericValue = parseCurrencyToNumber(amount);
     
-    if (!numericValue || numericValue <= 0) {
+    // Desde 10/dez/2026 aceita valor negativo (estorno/crédito); só o zero
+    // continua proibido.
+    if (!numericValue || isNaN(numericValue)) {
       toast({
         title: "Erro",
-        description: "Informe um valor válido maior que zero.",
+        description: "Informe um valor diferente de zero.",
         variant: "destructive",
       });
       return;
@@ -498,7 +502,7 @@ export function LocationExpensesDialog({ open, onOpenChange, location }: Locatio
                         <TableCell>
                           {getMonthName(expense.referenceMonth)}/{expense.referenceYear}
                         </TableCell>
-                        <TableCell className="text-right font-semibold">
+                        <TableCell className={`text-right font-semibold ${corDoValor(expense.amount)}`}>
                           {formatCurrency(expense.amount)}
                         </TableCell>
                         <TableCell className="no-print">
@@ -620,12 +624,13 @@ export function LocationExpensesDialog({ open, onOpenChange, location }: Locatio
 
               <div className="space-y-2 col-span-2">
                 <Label htmlFor="expense-value">Valor</Label>
-                <Input
+                {/* 10/dez/2026: aceita "-" para estorno/crédito na conta do
+                    local (ex.: devolução da concessionária); fica vermelho. */}
+                <CampoValor
                   id="expense-value"
-                  type="text"
+                  permiteNegativo
                   value={amount}
-                  onChange={(e) => setAmount(applyRealMask(e.target.value))}
-                  placeholder="R$ 0,00"
+                  onChange={setAmount}
                   disabled={!isEditing && !!editingExpense}
                   className="h-9"
                 />

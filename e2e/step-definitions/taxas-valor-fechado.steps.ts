@@ -56,7 +56,7 @@ When('abro Configurações na aba de taxas', async function (this: CustomWorld) 
   await this.page.goto('/settings');
   await this.page.waitForLoadState('domcontentloaded');
   await this.page.locator('#settings-tab-admin-fees').click();
-  await expect(this.page.locator('#settings-fee-mode-fixed')).toBeVisible({ timeout: 15000 });
+  await expect(this.page.locator('#adminFeeFixed')).toBeVisible({ timeout: 15000 });
   // Só mexe depois que a tela terminou de ler a configuração do banco; senão
   // a leitura chega depois e desfaz a escolha (CI do PR 177).
   await expect(this.page.locator('#settings-fees-form')).toHaveAttribute('data-config-carregada', 'sim', { timeout: 15000 });
@@ -66,7 +66,6 @@ When(
   'escolho {string} com Adm {string}, Ger {string} a partir de {string}',
   async function (this: CustomWorld, modo: string, adm: string, ger: string, inicio: string) {
     expect(modo).toBe('Valor fechado');
-    await this.page.locator('#settings-fee-mode-fixed').click();
     // O campo de dinheiro é digitado em centavos (máscara): "1000000" = R$ 10.000,00.
     await this.page.locator('#adminFeeFixed').fill(adm);
     await this.page.locator('#managementFeeFixed').fill(ger);

@@ -1,4 +1,11 @@
-import { ehRecebimentoDeRescisao, itensDoReciboDeRescisao } from "@/lib/reciboRescisao";
+import {
+  ehRecebimentoDeRescisao,
+  itensDoReciboDeRescisao,
+  quemPagaNaRescisao,
+  dataDeInicioDaLocacao,
+  idDoLocalDoImovel,
+  montarEnderecoDoImovel,
+} from "@/lib/reciboRescisao";
 import { useAssinaturaDoUsuario } from "@/hooks/useAssinaturaDoUsuario";
 import { useRef, useEffect, useState, useMemo } from "react";
 import { X, Printer, Download, Share2 } from "lucide-react";
@@ -61,6 +68,9 @@ export function PaymentReceipt({
   console.log("🔍 payment.tenant?.name:", payment.tenant?.name);
   console.log("🔥 =====================================");
 
+  const idDoLocalAtual = idDoLocalDoImovel(property);
+  const ruaDoLocalEmbutido: string | undefined = (property as any)?.locations?.street;
+
   // ✅ Buscar dados COMPLETOS do location (endereço, número, bairro, cidade, estado, CEP)
   useEffect(() => {
     const fetchLocationData = async () => {
@@ -68,7 +78,15 @@ export function PaymentReceipt({
       console.log("🔍 property:", JSON.stringify(property, null, 2));
       console.log("🔍 property?.locationId:", property?.locationId);
       
-      if (!property?.locationId) {
+      // #190: a tela de gerenciar o recebimento entrega o registro do banco
+      // (location_id / locations embutido), não o locationId da lista.
+      const localEmbutido = (property as any)?.locations;
+      if (localEmbutido?.street) {
+        setLocationData(localEmbutido);
+        return;
+      }
+      const idDoLocal = idDoLocalAtual;
+      if (!idDoLocal) {
         console.warn("⚠️ property.locationId NÃO DISPONÍVEL - não é possível buscar endereço completo");
         console.warn("⚠️ Isso significa que o endereço completo NÃO SERÁ EXIBIDO no recibo!");
         return;
@@ -80,7 +98,7 @@ export function PaymentReceipt({
         const { data, error } = await supabase
           .from("locations")
           .select("*")
-          .eq("id", property.locationId)
+          .eq("id", idDoLocal)
           .maybeSingle();
 
         console.log("📡 Resposta do Supabase:");
@@ -116,7 +134,8 @@ export function PaymentReceipt({
     };
 
     fetchLocationData();
-  }, [property?.locationId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idDoLocalAtual, ruaDoLocalEmbutido]);
 
   useEffect(() => {
     const fetchPaymentDetails = async () => {
@@ -347,7 +366,10 @@ export function PaymentReceipt({
   console.log("🔍 VERIFICAR SE DESCONTO ESTÁ NO BREAKDOWN:", breakdownItems.find(item => item.description.includes("Desconto")));
 
   // CRÍTICO: O Total Pago SEMPRE deve ser o valor digitado em "Valor a Pagar" (paid_amount)
-  const totalAmount = paidAmount;
+  // #190: na rescisão o recibo mostra o valor SEM sinal; quem pagou a quem
+  // aparece no texto (pago é gravado sem sinal; o sinal vem do esperado).
+  const quemPaga = quemPagaNaRescisao(paidAmount, expectedAmount);
+  const totalAmount = isTermination ? Math.abs(paidAmount) : paidAmount;
 
   console.log("💰 TOTAL USADO NO RECIBO (paid_amount):", totalAmount);
 
@@ -645,75 +667,11 @@ export function PaymentReceipt({
     }
     
     // ✅ Se temos locationData (dados completos do banco), montar endereço completo
+    // Formato: Rua Armando Barreto, 132, APTO 01 - Jardim Colombo, São Paulo - SP - CEP 05628-060
+    // (complemento = o do imóvel da locação; regra em src/lib/reciboRescisao.ts, #190)
     if (locationData) {
-      console.log("🏠 ✅ locationData EXISTE - montando endereço completo");
-      
-      const address = locationData.street || "";
-      const number = locationData.number || "";
       const complement = payment.property?.complement || property?.complement || "";
-      const neighborhood = locationData.neighborhood || "";
-      const city = locationData.city || "";
-      const state = locationData.state || "";
-      const zipCode = locationData.zip_code || "";
-      
-      console.log("🏠 Extraindo campos do locationData:");
-      console.log("   - street (usando como address):", address, "(vazio?", !address, ")");
-      console.log("   - number:", number, "(vazio?", !number, ")");
-      console.log("   - complement:", complement, "(vazio?", !complement, ")");
-      console.log("   - neighborhood:", neighborhood, "(vazio?", !neighborhood, ")");
-      console.log("   - city:", city, "(vazio?", !city, ")");
-      console.log("   - state:", state, "(vazio?", !state, ")");
-      console.log("   - zipCode:", zipCode, "(vazio?", !zipCode, ")");
-      
-      if (!address) {
-        console.log("❌ street VAZIO no locationData - retornando mensagem de erro");
-        console.log("🏠 ===== FIM useMemo propertyAddress =====\n");
-        return "IMÓVEL NÃO INFORMADO";
-      }
-      
-      // Formato: Rua Armando Barreto, 132, APTO 01 - Jardim Colombo, São Paulo - SP - CEP 05628-060
-      let fullAddress = `${address}`;
-      console.log("🏠 Montando endereço passo a passo:");
-      console.log("   1. Início:", fullAddress);
-      
-      if (number) {
-        fullAddress += `, ${number}`;
-        console.log("   2. Após número:", fullAddress);
-      }
-      
-      // ✅ COMPLEMENTO logo após o número
-      if (complement) {
-        fullAddress += `, ${complement}`;
-        console.log("   3. Após complemento:", fullAddress);
-      }
-      
-      // Bairro
-      if (neighborhood) {
-        fullAddress += ` - ${neighborhood}`;
-        console.log("   4. Após bairro:", fullAddress);
-      }
-      
-      // Cidade
-      if (city) {
-        fullAddress += `, ${city}`;
-        console.log("   5. Após cidade:", fullAddress);
-      }
-      
-      // Estado
-      if (state) {
-        fullAddress += ` - ${state}`;
-        console.log("   6. Após estado:", fullAddress);
-      }
-      
-      // CEP
-      if (zipCode) {
-        fullAddress += ` - CEP ${zipCode}`;
-        console.log("   7. Após CEP:", fullAddress);
-      }
-      
-      console.log("🏠 ✅ Endereço COMPLETO MONTADO:", fullAddress);
-      console.log("🏠 ===== FIM useMemo propertyAddress =====\n");
-      return fullAddress;
+      return montarEnderecoDoImovel(locationData, complement) || "IMÓVEL NÃO INFORMADO";
     }
     
     // Fallback: usar payment.property.location (apenas nome do bairro)
@@ -760,7 +718,8 @@ export function PaymentReceipt({
   }, [locationData, payment.property, property, tenant]);
 
   // ✅ CORREÇÃO 3: Data de início da locação
-  const rentalStartDate = payment.rental?.startDate || rental?.startDate || null;
+  // #190: aceita start_date (registro do banco) além de startDate (lista).
+  const rentalStartDate = dataDeInicioDaLocacao(payment.rental) || dataDeInicioDaLocacao(rental);
   const formattedStartDate = rentalStartDate 
     ? new Date(rentalStartDate + "T12:00:00").toLocaleDateString("pt-BR")
     : "Data não informada";
@@ -798,7 +757,7 @@ export function PaymentReceipt({
     const referenceYear = payment.referenceYear || new Date().getFullYear();
 
     const message = isTermination
-      ? `📄 *RECIBO DE RESCISÃO DE CONTRATO*\n\nLocatário: ${tenantName}\nValor Total: ${formatCurrency(totalAmount)}\nReferência: ${referenceMonthName} de ${referenceYear}\nImóvel: ${propertyAddress}\n\n✅ Rescisão processada e recibo gerado.`
+      ? `📄 *RECIBO DE RESCISÃO*\n\nLocatário: ${tenantName}\n${quemPaga === "imobiliaria" ? "Valor pago ao locatário" : "Valor recebido do locatário"}: ${formatCurrency(totalAmount)}\nReferência: ${referenceMonthName} de ${referenceYear}\nImóvel: ${propertyAddress}\n\n✅ Rescisão processada e recibo gerado.`
       : `📄 *RECIBO DE PAGAMENTO*\n\nLocatário: ${tenantName}\nValor Pago: ${formatCurrency(totalAmount)}\nReferência: ${referenceMonthName} de ${referenceYear}\nVencimento: ${formatDate(payment.dueDate)}\nImóvel: ${propertyAddress}\n\n✅ Pagamento confirmado e recibo gerado.`;
     
     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
@@ -894,7 +853,7 @@ export function PaymentReceipt({
           <DialogTitle className="flex items-center justify-between">
             <span className="flex items-center gap-2">
               <span>📄</span>
-              {isTermination ? "Recibo de Rescisão de Contrato" : "Recibo de Pagamento"}
+              {isTermination ? "Recibo de Rescisão" : "Recibo de Pagamento"}
             </span>
             <Button variant="ghost" size="icon" onClick={onClose}>
               <X className="h-4 w-4" />
@@ -905,7 +864,7 @@ export function PaymentReceipt({
         <div id="receipt-content" className="space-y-2 p-4 bg-white text-black">
           <div className="text-center space-y-1">
             <h1 className="text-lg font-bold">
-              {isTermination ? "RECIBO DE RESCISÃO DE CONTRATO" : "RECIBO DE ALUGUEL"}
+              {isTermination ? "RECIBO DE RESCISÃO" : "RECIBO DE ALUGUEL"}
             </h1>
             {isAcordo ? (
               <p className="text-xs text-gray-600">({descricaoAcordo})</p>
@@ -915,25 +874,47 @@ export function PaymentReceipt({
           </div>
 
           <div className="space-y-4">
-            <p className="text-justify leading-relaxed">
-              Recebi dos Srs. <strong>{tenantName}</strong>, a importância de{" "}
-              <strong>{formatCurrency(totalAmount)}</strong>{" "}
-              (<strong>{numberToWords(totalAmount)}</strong>),{" "}
-              {isAcordo ? (
-                <>
-                  referente ao acordo de parcelamento de débitos da locação (<strong>{descricaoAcordo}</strong>), tendo seu vencimento em{" "}
-                </>
-              ) : (
-                <>
-                  proveniente ao depósito de aluguel referente ao mês de{" "}
-                  <strong>{referenceMonthName} de {payment.referenceYear}</strong>, tendo seu vencimento em{" "}
-                </>
-              )}
-              <strong>{new Date(payment.dueDate + "T12:00:00").toLocaleDateString("pt-BR")}</strong>, do imóvel situado em{" "}
-              <strong>{propertyAddress}</strong>, após a apresentação dos comprovantes de depósito bancário e contas de água e luz do mês anterior pagos, sendo este vinculado ao{" "}
-              <strong>INSTRUMENTO PARTICULAR DE CONTRATO DE LOCAÇÃO PARA FIM RESIDENCIAL</strong>, assinado entre as partes em{" "}
-              <strong>{formattedStartDate}</strong>.
-            </p>
+            {isTermination ? (
+              // #190: texto próprio da rescisão, sem "depósito de aluguel" nem
+              // "contas de água e luz". O sentido do dinheiro muda o texto.
+              <p id="recibo-rescisao-texto" className="text-justify leading-relaxed">
+                {quemPaga === "imobiliaria" ? (
+                  <>
+                    Paguei ao(à) locatário(a) <strong>{tenantName}</strong>, que declara ter recebido, a importância de{" "}
+                  </>
+                ) : (
+                  <>
+                    Recebi de <strong>{tenantName}</strong> a importância de{" "}
+                  </>
+                )}
+                <strong>{formatCurrency(totalAmount)}</strong>{" "}
+                (<strong>{numberToWords(totalAmount)}</strong>), referente ao acerto de valores da{" "}
+                <strong>rescisão do contrato de locação</strong> do imóvel situado em{" "}
+                <strong>{propertyAddress}</strong>, conforme valores discriminados abaixo, sendo este vinculado ao{" "}
+                <strong>INSTRUMENTO PARTICULAR DE CONTRATO DE LOCAÇÃO PARA FIM RESIDENCIAL</strong>, assinado entre as partes em{" "}
+                <strong>{formattedStartDate}</strong>.
+              </p>
+            ) : (
+              <p className="text-justify leading-relaxed">
+                Recebi dos Srs. <strong>{tenantName}</strong>, a importância de{" "}
+                <strong>{formatCurrency(totalAmount)}</strong>{" "}
+                (<strong>{numberToWords(totalAmount)}</strong>),{" "}
+                {isAcordo ? (
+                  <>
+                    referente ao acordo de parcelamento de débitos da locação (<strong>{descricaoAcordo}</strong>), tendo seu vencimento em{" "}
+                  </>
+                ) : (
+                  <>
+                    proveniente ao depósito de aluguel referente ao mês de{" "}
+                    <strong>{referenceMonthName} de {payment.referenceYear}</strong>, tendo seu vencimento em{" "}
+                  </>
+                )}
+                <strong>{new Date(payment.dueDate + "T12:00:00").toLocaleDateString("pt-BR")}</strong>, do imóvel situado em{" "}
+                <strong>{propertyAddress}</strong>, após a apresentação dos comprovantes de depósito bancário e contas de água e luz do mês anterior pagos, sendo este vinculado ao{" "}
+                <strong>INSTRUMENTO PARTICULAR DE CONTRATO DE LOCAÇÃO PARA FIM RESIDENCIAL</strong>, assinado entre as partes em{" "}
+                <strong>{formattedStartDate}</strong>.
+              </p>
+            )}
 
             {/* Tabela de valores */}
           </div>
@@ -963,7 +944,11 @@ export function PaymentReceipt({
             )}
 
             <div className="border-t border-gray-400 mt-2 pt-2 flex justify-between font-bold text-base">
-              <span>{isTermination ? "Valor Total:" : "Total Pago:"}</span>
+              <span>
+                {isTermination
+                  ? quemPaga === "imobiliaria" ? "Total Pago ao Locatário:" : "Total Recebido:"
+                  : "Total Pago:"}
+              </span>
               <span className={totalAmount < 0 ? "text-red-600" : ""}>
                 {formatCurrency(totalAmount)}
               </span>

@@ -48,7 +48,7 @@ async function taxasDoSistema(supabase: ReturnType<typeof criarClienteSupabaseAd
   for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
     const { data, error } = await supabase
       .from("payments")
-      .select("id, paid_amount, status, payment_kind, reference_month, partial_payments, rentals!payments_rental_id_fkey(properties!rentals_property_id_fkey(location_id))")
+      .select("id, paid_amount, status, payment_kind, reference_month, partial_payments, termination_proportional_rent, termination_proportional_garage, termination_penalty, rentals!payments_rental_id_fkey(properties!rentals_property_id_fkey(location_id))")
       .eq("reference_year", String(ano))
       .order("id", { ascending: true })
       .range(inicio, inicio + TAMANHO_PAGINA - 1);
