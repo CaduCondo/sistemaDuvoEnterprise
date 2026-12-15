@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, PenLine, Copy, CheckCircle2, XCircle, PlugZap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { CAMPOS_CREDENCIAIS, NOME_NA_TELA, PROVEDORES, type NomeProvedor } from "@/lib/assinatura/tipos";
+import { CAMPOS_CREDENCIAIS, NOME_NA_TELA, PROVEDORES, PROVEDORES_NA_TELA, type NomeProvedor } from "@/lib/assinatura/tipos";
 import {
   buscarConfigAssinatura,
   salvarConfigAssinatura,
@@ -29,7 +29,7 @@ import {
 
 const AJUDA: Record<Exclude<NomeProvedor, "simulado">, string> = {
   clicksign:
-    "Crie a conta de teste em sandbox.clicksign.com. Em Configurações > API, gere o Access Token. Em Webhooks, cole o endereço abaixo e marque os eventos sign, refusal, close, auto_close e cancel; a Clicksign mostra um \"HMAC SHA256 Secret\" — cole aqui também.",
+    "Gere o Access Token da API no painel da Clicksign (conta de teste: sandbox.clicksign.com). Em Webhooks, cole o endereço abaixo e marque os eventos sign, refusal, close, auto_close e cancel; a Clicksign mostra um \"HMAC SHA256 Secret\" — cole aqui também. Atenção: o envio por WhatsApp só funciona se o plano da Clicksign incluir o WhatsApp (plano Plus ou acima); por e-mail funciona em qualquer plano com API.",
   docusign:
     "Crie a conta de desenvolvedor grátis em developers.docusign.com. Em Apps and Keys: copie Integration Key, API Username (User ID) e API Account ID, e gere um par de chaves RSA (cole a chave PRIVADA aqui). Na 1ª vez o \"Testar conexão\" mostra um link para dar o consentimento. Para o aviso automático, crie uma configuração do Connect com o endereço abaixo.",
   autentique:
@@ -99,7 +99,9 @@ export function AssinaturaSettingsTab() {
     );
   }
 
-  const opcoes = PROVEDORES.filter((p) => p !== "simulado" || resumo.simuladoPermitido);
+  // Só os provedores "na tela" (hoje Clicksign); o Simulado só fora de produção.
+  const visiveis = resumo.provedoresNaTela?.length ? resumo.provedoresNaTela : PROVEDORES_NA_TELA;
+  const opcoes = PROVEDORES.filter((p) => visiveis.includes(p) || (p === "simulado" && resumo.simuladoPermitido));
 
   return (
     <div className="space-y-4" id="assinatura-settings">
@@ -109,7 +111,7 @@ export function AssinaturaSettingsTab() {
             <PenLine className="h-5 w-5" /> Assinatura digital de contratos
           </CardTitle>
           <CardDescription>
-            Escolha a plataforma que vai receber os contratos para assinar. Os 3 provedores ficam prontos; só o escolhido é usado.
+            Escolha a plataforma que vai receber os contratos para assinar. Hoje a plataforma usada é a Clicksign.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -146,7 +148,7 @@ export function AssinaturaSettingsTab() {
         </CardContent>
       </Card>
 
-      {(Object.keys(CAMPOS_CREDENCIAIS) as Exclude<NomeProvedor, "simulado">[]).map((p) => (
+      {(Object.keys(CAMPOS_CREDENCIAIS) as Exclude<NomeProvedor, "simulado">[]).filter((p) => visiveis.includes(p)).map((p) => (
         <Card key={p} id={`assinatura-card-${p}`}>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">

@@ -95,7 +95,7 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
       await acaoAssinaturaLocacao(rentalId, { acao: "enviar", signatarios: pessoas });
       setAbrirEnvio(false);
       await carregar();
-      toast({ title: "Contrato enviado para assinatura", description: "Cada pessoa recebe um e-mail do provedor para assinar." });
+      toast({ title: "Contrato enviado para assinatura", description: "Cada pessoa recebe o link para assinar por e-mail ou WhatsApp." });
     } catch (e: any) {
       toast({ title: "Não foi possível enviar", description: e.message, variant: "destructive" });
     } finally {
@@ -170,8 +170,8 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
           </div>
           <ul className="pl-1 space-y-0.5">
             {e.signatarios.map((s) => (
-              <li key={s.email}>
-                {s.situacao === "assinou" ? "✅" : s.situacao === "recusou" ? "❌" : "⏳"} {PAPEL[s.papel]}: {s.nome} ({s.email})
+              <li key={s.email || s.telefone || s.nome}>
+                {s.situacao === "assinou" ? "✅" : s.situacao === "recusou" ? "❌" : "⏳"} {PAPEL[s.papel]}: {s.nome} ({s.canal === "whatsapp" ? `WhatsApp ${s.telefone || ""}` : s.email})
               </li>
             ))}
           </ul>
@@ -190,18 +190,33 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
             <DialogTitle>Enviar contrato para assinatura</DialogTitle>
             <DialogDescription>
               Pelo {dados.provedorNome}
-              {dados.sandbox ? " em MODO TESTE (sem valor jurídico)" : ""}. Cada pessoa recebe um e-mail para assinar. Confira nome e e-mail.
+              {dados.sandbox ? " em MODO TESTE (sem valor jurídico)" : ""}. Cada pessoa recebe o link para assinar por e-mail ou WhatsApp, como você escolher. Confira nome, e-mail ou celular.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 max-h-[50vh] overflow-y-auto">
             {pessoas.map((p, i) => (
               <div key={i} className="grid grid-cols-12 gap-2 items-end">
                 <div className="col-span-2 text-xs pb-2 font-medium">{PAPEL[p.papel]}</div>
-                <div className="col-span-4">
+                <div className="col-span-3">
                   <Input id={`assinatura-pessoa-${i}-nome`} value={p.nome} placeholder="Nome completo" onChange={(ev) => mudarPessoa(i, "nome", ev.target.value)} />
                 </div>
-                <div className="col-span-5">
-                  <Input id={`assinatura-pessoa-${i}-email`} type="email" value={p.email} placeholder="E-mail" onChange={(ev) => mudarPessoa(i, "email", ev.target.value)} />
+                <div className="col-span-2">
+                  <select
+                    id={`assinatura-pessoa-${i}-canal`}
+                    className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
+                    value={p.canal || "email"}
+                    onChange={(ev) => mudarPessoa(i, "canal", ev.target.value)}
+                  >
+                    <option value="email">E-mail</option>
+                    <option value="whatsapp">WhatsApp</option>
+                  </select>
+                </div>
+                <div className="col-span-4">
+                  {(p.canal || "email") === "whatsapp" ? (
+                    <Input id={`assinatura-pessoa-${i}-telefone`} type="tel" value={p.telefone || ""} placeholder="Celular com DDD" onChange={(ev) => mudarPessoa(i, "telefone", ev.target.value)} />
+                  ) : (
+                    <Input id={`assinatura-pessoa-${i}-email`} type="email" value={p.email} placeholder="E-mail" onChange={(ev) => mudarPessoa(i, "email", ev.target.value)} />
+                  )}
                 </div>
                 <div className="col-span-1">
                   <Button type="button" variant="ghost" size="icon" onClick={() => setPessoas((l) => l.filter((_, j) => j !== i))}>
@@ -215,7 +230,7 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
               variant="outline"
               size="sm"
               id="assinatura-add-testemunha"
-              onClick={() => setPessoas((l) => [...l, { nome: "", email: "", cpf: null, papel: "testemunha" }])}
+              onClick={() => setPessoas((l) => [...l, { nome: "", email: "", telefone: null, canal: "email", cpf: null, papel: "testemunha" }])}
             >
               <Plus className="mr-1 h-4 w-4" /> Incluir testemunha
             </Button>

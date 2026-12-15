@@ -3,6 +3,15 @@
 Passo a passo de uso: `docs/REGRAS_DE_NEGOCIO.md` (Locações → "Assinatura
 digital do contrato" e Configurações → aba "Assinatura").
 
+## Foco atual (15/dez/2026)
+
+A tela mostra só a **Clicksign** (`PROVEDORES_NA_TELA` em `tipos.ts`). DocuSign
+e Autentique seguem no código e nos testes; para exibi-los é só incluí-los
+nessa lista. Envio por **e-mail** ou **WhatsApp** por pessoa (`canal`): no
+WhatsApp vai `signature_request: whatsapp`, `phone_number` e autenticação
+`provide_evidence/whatsapp`. Planos (consulta de 15/dez/2026): API desde o
+Start; WhatsApp só no Plus/Automação; teste grátis de 14 dias com 5 documentos.
+
 ## Peças
 
 | Onde | O quê |

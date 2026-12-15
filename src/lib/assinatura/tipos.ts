@@ -15,6 +15,14 @@ export type NomeProvedor = "clicksign" | "docusign" | "autentique" | "simulado";
 
 export const PROVEDORES: NomeProvedor[] = ["clicksign", "docusign", "autentique", "simulado"];
 
+/**
+ * Provedores que APARECEM na tela. Em 15/dez/2026 o Cadu criou conta na
+ * Clicksign e o foco passou a ser ela. DocuSign e Autentique continuam
+ * prontos no código (mesma interface, com testes), só não aparecem na tela:
+ * para voltar a mostrar, é só incluir o nome aqui.
+ */
+export const PROVEDORES_NA_TELA: NomeProvedor[] = ["clicksign"];
+
 export const NOME_NA_TELA: Record<NomeProvedor, string> = {
   clicksign: "Clicksign",
   docusign: "DocuSign",
@@ -45,9 +53,16 @@ export const CAMPOS_CREDENCIAIS: Record<Exclude<NomeProvedor, "simulado">, { cam
 /** Papel de quem assina -- vira a "qualificação" no provedor quando ele suporta. */
 export type PapelSignatario = "locador" | "locatario" | "testemunha";
 
+/** Por onde a pessoa recebe o link para assinar. */
+export type CanalEnvio = "email" | "whatsapp";
+
 export interface Signatario {
   nome: string;
+  /** Obrigatório no canal e-mail; no WhatsApp é opcional. */
   email: string;
+  /** Celular (DDD + número, só dígitos ou formatado). Obrigatório no canal WhatsApp. */
+  telefone?: string | null;
+  canal?: CanalEnvio;
   /** Só números ou formatado; opcional (testemunha pode não ter). */
   cpf?: string | null;
   papel: PapelSignatario;
@@ -181,6 +196,13 @@ export async function lerResposta(resp: Response, provedor: string): Promise<any
     throw new ErroProvedorAssinatura(`${provedor} respondeu com erro ${resp.status}${motivo ? `: ${motivo}` : ""}.`, resp.status, corpo);
   }
   return corpo;
+}
+
+/** Celular brasileiro só com dígitos (DDD + número, 10 ou 11), sem o +55. Null se não for válido. */
+export function celularNacional(tel?: string | null): string | null {
+  let d = String(tel || "").replace(/\D/g, "");
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) d = d.slice(2);
+  return d.length === 10 || d.length === 11 ? d : null;
 }
 
 /** Formata CPF como 000.000.000-00 (Clicksign exige assim). */

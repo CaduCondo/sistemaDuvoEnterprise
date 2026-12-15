@@ -33,12 +33,13 @@ async function chaveDoAviso(): Promise<string> {
   return data.webhook_key;
 }
 
-Then('devo ver os cartões de {string}, {string} e {string}', async function (this: CustomWorld, a: string, b: string, c: string) {
+Then('devo ver o cartão da {string}', async function (this: CustomWorld, nome: string) {
   // A aba em si é aberta pelo passo comum de locations.steps.ts.
   await this.page.locator('#assinatura-settings').waitFor({ state: 'visible', timeout: 15000 });
-  for (const [id, nome] of [['clicksign', a], ['docusign', b], ['autentique', c]]) {
-    await expect(this.page.locator(`#assinatura-card-${id}`)).toContainText(nome);
-  }
+  await expect(this.page.locator('#assinatura-card-clicksign')).toContainText(nome);
+  // DocuSign e Autentique estão prontos no código, mas escondidos da tela.
+  await expect(this.page.locator('#assinatura-card-docusign')).toHaveCount(0);
+  await expect(this.page.locator('#assinatura-card-autentique')).toHaveCount(0);
 });
 
 Then('a configuração de assinatura vinda do servidor não traz nenhum token', async function (this: CustomWorld) {

@@ -1771,9 +1771,10 @@ decidir o que fazer. Isso foi corrigido:
 
 ### ✍️ Assinatura digital do contrato (issue #180)
 
-> Novo em **10/dez/2026**, pedido do Cadu. O sistema já está pronto para 3
-> plataformas de assinatura: **Clicksign**, **DocuSign** e **Autentique**. Só
-> uma é usada por vez, escolhida em **Configurações → Assinatura** (ver lá).
+> Novo em **10/dez/2026**, pedido do Cadu. Desde **15/dez/2026** o foco é a
+> **Clicksign** (única que aparece na tela). **DocuSign** e **Autentique**
+> continuam prontos no código e podem voltar à tela quando quisermos. A escolha
+> fica em **Configurações → Assinatura** (ver lá).
 
 **Passo a passo para mandar o contrato assinar:**
 
@@ -1781,10 +1782,12 @@ decidir o que fazer. Isso foi corrigido:
 2. Abra a locação (olhinho ou editar). Embaixo dos Anexos aparece o bloco
    **"Assinatura digital do contrato"**.
 3. Clique em **Enviar para assinatura**. A janela já traz o **locador** e o(s)
-   **locatário(s)** com nome e e-mail do cadastro. Confira os e-mails, corrija
-   se precisar, e use **Incluir testemunha** se quiser testemunhas.
-4. Clique em **Enviar**. Cada pessoa recebe um e-mail da plataforma com o link
-   para assinar.
+   **locatário(s)** com nome, e-mail e celular do cadastro. Para cada pessoa
+   escolha **E-mail** ou **WhatsApp** (no WhatsApp, o celular com DDD é
+   obrigatório e o e-mail é opcional). Corrija o que precisar e use **Incluir
+   testemunha** se quiser testemunhas.
+4. Clique em **Enviar**. Cada pessoa recebe a mensagem da Clicksign com o link
+   para assinar, no canal escolhido.
 5. O bloco mostra a situação: **Enviado** → **Assinado parcialmente** →
    **Assinado por todos** (ou **Recusado** / **Cancelado**), e quem já assinou
    (✅), quem falta (⏳) e quem recusou (❌).
@@ -1804,6 +1807,14 @@ decidir o que fazer. Isso foi corrigido:
   não pode aparecer duas vezes.
 - Com o **modo teste** ligado, a assinatura **não tem valor jurídico** (serve
   para testar). O bloco mostra a etiqueta "teste".
+- **WhatsApp**: só funciona se o plano da Clicksign incluir o WhatsApp (plano
+  **Plus** ou acima; o **Start** não tem). A assinatura em si abre por um link
+  enviado pelo WhatsApp oficial da Clicksign, só para números do Brasil. Se o
+  plano não tiver o recurso, a Clicksign recusa e o aviso aparece na tela; use
+  o canal E-mail nesse caso.
+- Quem recebe por WhatsApp sem e-mail não aparece "assinou" individualmente
+  enquanto os outros não terminam: o sistema só marca quando a Clicksign
+  encerra o envelope (todos assinaram).
 - Um envio continua na plataforma em que foi feito, mesmo se depois a escolha
   em Configurações mudar.
 
@@ -3408,13 +3419,10 @@ dos contratos (ver "Assinatura digital do contrato" em Locações).
 
 **Passo a passo:**
 
-1. Crie a conta de teste grátis na plataforma (cada cartão da aba explica onde
-   pegar o acesso: Clicksign = sandbox.clicksign.com; DocuSign = conta de
-   desenvolvedor em developers.docusign.com; Autentique = token no painel).
-2. No cartão da plataforma, cole o acesso (token ou, na DocuSign, Integration
-   Key, User ID, Account ID e chave privada RSA) e clique **Salvar acesso**.
-3. Clique **Testar conexão**. Verde = funcionando. Na DocuSign, a 1ª vez mostra
-   um link para dar o "consentimento" (abrir, entrar e aceitar).
+1. Na Clicksign, gere o **Access Token** da API (conta de teste = sandbox).
+   A integração por API já vem no plano Start; WhatsApp só do Plus em diante.
+2. No cartão da Clicksign, cole o token e clique **Salvar acesso**.
+3. Clique **Testar conexão**. Verde = funcionando.
 4. Copie o **Endereço do aviso automático** do cartão e cole no painel da
    plataforma (Webhooks / Connect). Se a plataforma mostrar um "segredo" do
    webhook, cole no campo de segredo e salve.

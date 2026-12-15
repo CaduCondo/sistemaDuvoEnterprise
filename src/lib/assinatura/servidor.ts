@@ -8,6 +8,7 @@ import {
   emProducao,
   CAMPOS_CREDENCIAIS,
   PROVEDORES,
+  PROVEDORES_NA_TELA,
   situacaoFinal,
   ErroProvedorAssinatura,
   type ConfigAssinatura,
@@ -16,6 +17,7 @@ import {
   type Signatario,
   type SituacaoEnvelope,
 } from "./index";
+import { celularNacional } from "./tipos";
 import { hmacConfere, idsDoAviso, situacaoSimuladaDoAviso } from "./webhook";
 
 /**
@@ -82,6 +84,7 @@ export function resumoParaTela(config: ConfigCompleta, origem: string) {
     credenciaisIlegiveis: config.credenciaisIlegiveis,
     webhooks,
     simuladoPermitido: !emProducao(),
+    provedoresNaTela: PROVEDORES_NA_TELA,
   };
 }
 
@@ -177,12 +180,12 @@ export async function signatariosSugeridos(rentalId: string): Promise<Signatario
   if (!loc) return [];
   const lista: Signatario[] = [];
   if (loc.landlord_user_id) {
-    const { data: u } = await db().from("system_users").select("name, email, cpf").eq("id", loc.landlord_user_id).maybeSingle();
-    if (u) lista.push({ nome: u.name || "", email: u.email || "", cpf: u.cpf || null, papel: "locador" });
+    const { data: u } = await db().from("system_users").select("name, email, cpf, phone, landlord_whatsapp").eq("id", loc.landlord_user_id).maybeSingle();
+    if (u) lista.push({ nome: u.name || "", email: u.email || "", telefone: u.landlord_whatsapp || u.phone || null, canal: "email", cpf: u.cpf || null, papel: "locador" });
   }
   for (const id of [loc.tenant_id, loc.second_tenant_id].filter(Boolean)) {
-    const { data: t } = await db().from("tenants").select("name, email, cpf, document, document_type").eq("id", id).maybeSingle();
-    if (t) lista.push({ nome: t.name || "", email: t.email || "", cpf: t.document_type === "cnpj" ? null : t.cpf || t.document || null, papel: "locatario" });
+    const { data: t } = await db().from("tenants").select("name, email, phone, cpf, document, document_type").eq("id", id).maybeSingle();
+    if (t) lista.push({ nome: t.name || "", email: t.email || "", telefone: t.phone || null, canal: "email", cpf: t.document_type === "cnpj" ? null : t.cpf || t.document || null, papel: "locatario" });
   }
   return lista;
 }
@@ -198,13 +201,18 @@ export function validarSignatarios(entrada: unknown): Signatario[] {
     const nome = String(s?.nome || "").trim().replace(/\s+/g, " ");
     const email = String(s?.email || "").trim().toLowerCase();
     const papel = ["locador", "locatario", "testemunha"].includes(s?.papel) ? s.papel : null;
+    const canal = s?.canal === "whatsapp" ? "whatsapp" : "email";
+    const celular = celularNacional(s?.telefone);
     if (nome.split(" ").length < 2) throw new ErroProvedorAssinatura(`Pessoa ${i + 1}: informe nome e sobrenome.`);
-    if (!EMAIL_OK.test(email)) throw new ErroProvedorAssinatura(`${nome}: e-mail inválido ou vazio. Corrija no cadastro ou digite aqui.`);
+    if (canal === "email" && !EMAIL_OK.test(email)) throw new ErroProvedorAssinatura(`${nome}: e-mail inválido ou vazio. Corrija no cadastro ou digite aqui.`);
+    if (email && !EMAIL_OK.test(email)) throw new ErroProvedorAssinatura(`${nome}: e-mail inválido.`);
+    if (canal === "whatsapp" && !celular) throw new ErroProvedorAssinatura(`${nome}: celular inválido. Informe DDD + número para enviar pelo WhatsApp.`);
     if (!papel) throw new ErroProvedorAssinatura(`${nome}: papel inválido.`);
-    if (vistos.has(email)) throw new ErroProvedorAssinatura(`O e-mail ${email} aparece duas vezes.`);
-    vistos.add(email);
+    const chave = email || `tel:${celular}`;
+    if (vistos.has(chave)) throw new ErroProvedorAssinatura(`${email ? `O e-mail ${email}` : `O celular de ${nome}`} aparece duas vezes.`);
+    vistos.add(chave);
     const cpf = String(s?.cpf || "").replace(/\D/g, "");
-    return { nome: nome.slice(0, 120), email, cpf: cpf.length === 11 ? cpf : null, papel };
+    return { nome: nome.slice(0, 120), email, telefone: celular, canal, cpf: cpf.length === 11 ? cpf : null, papel };
   });
 }
 

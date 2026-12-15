@@ -8,6 +8,7 @@ import {
   fetchComTempo,
   lerResposta,
   cpfFormatado,
+  celularNacional,
   situacaoPelasPessoas,
 } from "./tipos";
 
@@ -19,8 +20,8 @@ import {
  *   1. POST /envelopes                         cria o envelope (rascunho)
  *   2. POST /envelopes/{id}/documents          sobe o PDF (base64)
  *   3. POST /envelopes/{id}/signers            1 vez por pessoa
- *   4. POST /envelopes/{id}/requirements       2 por pessoa: qualificação (papel) e autenticação (e-mail)
- *   5. PATCH /envelopes/{id} status=running    ativa -- a Clicksign manda o e-mail para cada um
+ *   4. POST /envelopes/{id}/requirements       2 por pessoa: qualificação (papel) e autenticação (e-mail ou WhatsApp)
+ *   5. PATCH /envelopes/{id} status=running    ativa -- a Clicksign manda o e-mail ou WhatsApp para cada um
  *
  * Autenticação: cabeçalho `Authorization: <token>` (sem "Bearer").
  * Sandbox: sandbox.clicksign.com  |  Produção: app.clicksign.com
@@ -101,20 +102,27 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
 
       for (const s of pedido.signatarios) {
         const cpf = cpfFormatado(s.cpf);
+        const celular = celularNacional(s.telefone);
+        const porWhats = s.canal === "whatsapp";
+        if (porWhats && !celular) throw new ErroProvedorAssinatura(`${s.nome}: informe o celular com DDD para enviar pelo WhatsApp.`);
         const sig = await chamar("POST", `/envelopes/${envelopeId}/signers`, {
           data: {
             type: "signers",
             attributes: {
               name: s.nome,
-              email: s.email,
+              ...(s.email ? { email: s.email } : {}),
+              ...(celular ? { phone_number: celular } : {}),
               // Sem CPF (ex.: testemunha sem cadastro) a Clicksign pede na hora de assinar.
               has_documentation: !!cpf,
               ...(cpf ? { documentation: cpf } : {}),
               refusable: true,
               communicate_events: {
-                signature_request: "email",
-                signature_reminder: "email",
-                document_signed: "email",
+                // WhatsApp precisa do recurso liberado no plano (Plus ou acima). Sem
+                // liberação a Clicksign recusa aqui e a mensagem aparece na tela.
+                signature_request: porWhats ? "whatsapp" : "email",
+                // Lembrete só existe por e-mail; sem e-mail, desliga.
+                signature_reminder: s.email ? "email" : "none",
+                document_signed: s.email ? "email" : "whatsapp",
               },
             },
           },
@@ -127,8 +135,9 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
         await chamar("POST", `/envelopes/${envelopeId}/requirements`, {
           data: { type: "requirements", attributes: { action: "agree", role: PAPEL_CLICKSIGN[s.papel] }, relationships: rel },
         });
+        // O "token" de segurança vai pelo mesmo canal escolhido (e-mail ou WhatsApp).
         await chamar("POST", `/envelopes/${envelopeId}/requirements`, {
-          data: { type: "requirements", attributes: { action: "provide_evidence", auth: "email" }, relationships: rel },
+          data: { type: "requirements", attributes: { action: "provide_evidence", auth: porWhats ? "whatsapp" : "email" }, relationships: rel },
         });
       }
 

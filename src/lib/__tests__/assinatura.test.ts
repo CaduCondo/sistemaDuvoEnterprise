@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import crypto from "crypto";
-import { situacaoPelasPessoas, cpfFormatado, criarProvedor, credenciaisCompletas, ErroProvedorAssinatura } from "../assinatura";
+import { situacaoPelasPessoas, cpfFormatado, celularNacional, PROVEDORES_NA_TELA, criarProvedor, credenciaisCompletas, ErroProvedorAssinatura } from "../assinatura";
 import { criptografar, descriptografar } from "../assinatura/cripto";
 import { hmacConfere, idsDoAviso, situacaoSimuladaDoAviso } from "../assinatura/webhook";
 import { criarClicksign, interpretarClicksign } from "../assinatura/clicksign";
@@ -125,6 +125,36 @@ describe("Clicksign", () => {
     expect(chamadas[5].corpo.data.attributes.status).toBe("running");
   });
 
+  it("envio por WhatsApp: celular sem +55, canal whatsapp e token pelo WhatsApp", async () => {
+    const chamadas: { url: string; corpo: any }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {
+      chamadas.push({ url, corpo: init.body ? JSON.parse(init.body) : null });
+      return new Response(JSON.stringify({ data: { id: "i" } }), { status: 201 });
+    }));
+    await criarClicksign({ token: "tok" }, true).enviar({
+      titulo: "C",
+      nomeArquivo: "c.pdf",
+      pdf: Buffer.from("%PDF"),
+      signatarios: [{ nome: "Maria Silva", email: "", telefone: "+55 (11) 98765-4321", canal: "whatsapp", papel: "locatario" }],
+    });
+    const signer = chamadas.find((c) => c.url.endsWith("/signers"))!.corpo.data.attributes;
+    expect(signer.phone_number).toBe("11987654321");
+    expect(signer.email).toBeUndefined();
+    expect(signer.communicate_events).toEqual({ signature_request: "whatsapp", signature_reminder: "none", document_signed: "whatsapp" });
+    const reqs = chamadas.filter((c) => c.url.endsWith("/requirements")).map((c) => c.corpo.data.attributes);
+    expect(reqs[1]).toEqual({ action: "provide_evidence", auth: "whatsapp" });
+  });
+
+  it("WhatsApp sem celular válido não envia nada", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { id: "i" } }), { status: 201 })));
+    await expect(
+      criarClicksign({ token: "tok" }, true).enviar({
+        titulo: "C", nomeArquivo: "c.pdf", pdf: Buffer.from("%PDF"),
+        signatarios: [{ nome: "Maria Silva", email: "m@x.com", telefone: "123", canal: "whatsapp", papel: "locatario" }],
+      })
+    ).rejects.toThrow(/celular/);
+  });
+
   it("produção usa app.clicksign.com", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", f);
@@ -222,9 +252,27 @@ describe("regras do servidor", async () => {
     expect(caminhoNoBucket("/uploads/antigo.pdf", base)).toBeNull();
   });
 
+  it("celular brasileiro: aceita com ou sem +55, recusa o que não é celular", () => {
+    expect(celularNacional("+55 (11) 98765-4321")).toBe("11987654321");
+    expect(celularNacional("1132165498")).toBe("1132165498");
+    expect(celularNacional("98765")).toBeNull();
+    expect(celularNacional(null)).toBeNull();
+  });
+
+  it("hoje só a Clicksign aparece na tela; os outros continuam prontos no código", () => {
+    expect(PROVEDORES_NA_TELA).toEqual(["clicksign"]);
+  });
+
+  it("WhatsApp: e-mail é opcional, mas o celular é obrigatório", () => {
+    const ok = validarSignatarios([{ nome: "Maria Silva", email: "", telefone: "(11) 98765-4321", canal: "whatsapp", papel: "locatario" }]);
+    expect(ok[0]).toMatchObject({ canal: "whatsapp", telefone: "11987654321", email: "" });
+    expect(() => validarSignatarios([{ nome: "Maria Silva", email: "m@x.com", telefone: "", canal: "whatsapp", papel: "locatario" }])).toThrow(/celular inválido/);
+    expect(() => validarSignatarios([{ nome: "Maria Silva", email: "", canal: "email", papel: "locatario" }])).toThrow(/e-mail inválido/);
+  });
+
   it("confere quem assina: nome e sobrenome, e-mail, sem repetir", () => {
     const ok = validarSignatarios([{ nome: " Maria  Silva ", email: "M@X.com", cpf: "529.982.247-24", papel: "locatario" }]);
-    expect(ok).toEqual([{ nome: "Maria Silva", email: "m@x.com", cpf: "52998224724", papel: "locatario" }]);
+    expect(ok).toEqual([{ nome: "Maria Silva", email: "m@x.com", telefone: null, canal: "email", cpf: "52998224724", papel: "locatario" }]);
     expect(() => validarSignatarios([])).toThrow(/pelo menos uma/);
     expect(() => validarSignatarios([{ nome: "Maria", email: "m@x.com", papel: "locador" }])).toThrow(/nome e sobrenome/);
     expect(() => validarSignatarios([{ nome: "Maria Silva", email: "", papel: "locador" }])).toThrow(/e-mail inválido/);

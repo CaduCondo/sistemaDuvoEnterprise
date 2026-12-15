@@ -5,17 +5,18 @@ Funcionalidade: Assinatura digital do contrato de locação (issue #180)
   Quero mandar o contrato da locação para uma plataforma de assinatura digital
   Para que locador e inquilinos assinem sem papel e o contrato assinado volte para os anexos
 
-  # Os 3 provedores (Clicksign, DocuSign, Autentique) ficam prontos; o Cadu
-  # escolhe 1 em Configurações > Assinatura. Os testes NUNCA mudam essa escolha
+  # Foco na Clicksign (15/dez/2026, o Cadu criou a conta). DocuSign e Autentique
+  # continuam prontos no código, só não aparecem na tela. O envio pode ser por
+  # e-mail ou WhatsApp (WhatsApp exige plano Plus ou acima na Clicksign). Os testes NUNCA mudam essa escolha
   # (ela é do Cadu, mesmo no DEV): usam o provedor SIMULADO direto no envio
   # que o próprio teste cria, e o aviso automático (webhook) do simulado.
 
   @sistemaCompleto
-  Cenário: A aba Assinatura mostra os 3 provedores sem revelar nenhum token
+  Cenário: A aba Assinatura mostra a Clicksign sem revelar nenhum token
     Dado que fiz login como "admin"
     E estou na página "/settings"
     Quando abro a aba "Assinatura" das Configurações
-    Então devo ver os cartões de "Clicksign", "DocuSign" e "Autentique"
+    Então devo ver o cartão da "Clicksign"
     E a configuração de assinatura vinda do servidor não traz nenhum token
 
   @sistemaCompleto

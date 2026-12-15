@@ -1,5 +1,5 @@
 import { getSessionToken } from "./authService";
-import type { NomeProvedor, PapelSignatario, SituacaoEnvelope } from "@/lib/assinatura/tipos";
+import type { CanalEnvio, NomeProvedor, PapelSignatario, SituacaoEnvelope } from "@/lib/assinatura/tipos";
 
 /**
  * Assinatura digital (issue #180) -- lado da tela. Tudo passa pelas rotas de
@@ -25,6 +25,7 @@ export interface ResumoConfigAssinatura {
   credenciaisIlegiveis: boolean;
   webhooks: Record<NomeProvedor, string>;
   simuladoPermitido: boolean;
+  provedoresNaTela: NomeProvedor[];
 }
 
 export const buscarConfigAssinatura = (): Promise<ResumoConfigAssinatura> => chamar("/api/assinatura/configuracao");
@@ -42,6 +43,8 @@ export const testarConexaoAssinatura = (provedor: NomeProvedor): Promise<{ ok: b
 export interface SignatarioTela {
   nome: string;
   email: string;
+  telefone?: string | null;
+  canal?: CanalEnvio;
   cpf?: string | null;
   papel: PapelSignatario;
   situacao?: "pendente" | "assinou" | "recusou";
