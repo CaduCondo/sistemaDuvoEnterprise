@@ -49,6 +49,41 @@ tela sem aceitar cliques até apertar F5 (issue #124). Na tela de
 Recebimentos, receber caução mostrava 2 avisos iguais seguidos — agora é um
 só. Regra técnica em `src/contexts/AlertContext.tsx`.
 
+### Campos de valor negativos (NOVO — 10/dez/2026)
+
+Todo campo de valor (R$) que a pessoa digita segue um padrão só. A conta vem
+em centavos: digitar 1-2-3-4-5 escreve R$ 123,45.
+
+**Campos que aceitam valor negativo** (decisão do Cadu, 10/dez/2026):
+
+| Tela | Campo | Quando fica negativo |
+|---|---|---|
+| Recebimento de Rescisão | Valor a Pagar | A imobiliária devolve dinheiro ao inquilino |
+| Financeiro → Cauções | Valor Devolvido | Em vez de receber, o inquilino pagou a diferença |
+| Configurações → Locais → Contas a Pagar | Valor | Estorno ou crédito na conta do local |
+| Recebimentos | Valor de Desconto | Sempre negativo: o "-" já vem preso, digita-se só o número |
+
+Passo a passo para deixar um valor negativo:
+1. Clique no campo.
+2. Digite o sinal **-** (pode ser antes ou depois do número).
+3. Digite o valor. O campo mostra, por exemplo, **-R$ 150,00**, em **vermelho**.
+4. Para voltar a positivo, apague o **-**.
+
+Como aparece: valor negativo sempre com o "-" colado no R$ (**-R$ 150,00**) e
+em vermelho, no campo e nas listas.
+
+**Campos que NÃO aceitam negativo** (o "-" é ignorado ao digitar): aluguel,
+vaga, IPTU/condomínio, caução e suas parcelas, comissões, renda do inquilino,
+taxas fixas, valor recebido de caução e Valor a Pagar de aluguel comum.
+
+Observação sobre a rescisão: o Valor a Pagar aparece **-R$ 5.121,36** quando é
+devolução, mas o valor pago continua gravado sem sinal (é o dinheiro que saiu);
+as listas mostram negativo porque o valor esperado é negativo (ver "Sinais no
+Recebimento de Rescisão").
+
+Regra técnica num lugar só: `src/lib/campoValor.ts` e o campo
+`src/components/ui/campo-valor.tsx`.
+
 ### Estrutura de Navegação
 ```
 ├── Login (página pública)
@@ -1765,6 +1800,55 @@ decidir o que fazer. Isso foi corrigido:
   (`original_end_date`), não a data da rescisão.
 - A data da assinatura é a do dia em que o contrato é gerado.
 
+### ✍️ Assinatura digital do contrato (issue #180)
+
+> Novo em **10/dez/2026**, pedido do Cadu. Desde **15/dez/2026** o foco é a
+> **Clicksign** (única que aparece na tela). **DocuSign** e **Autentique**
+> continuam prontos no código e podem voltar à tela quando quisermos. A escolha
+> fica em **Configurações → Assinatura** (ver lá).
+
+**Passo a passo para mandar o contrato assinar:**
+
+1. Crie a locação normalmente. O contrato em PDF vai sozinho para os Anexos.
+2. Abra a locação (olhinho ou editar). Embaixo dos Anexos aparece o bloco
+   **"Assinatura digital do contrato"**.
+3. Clique em **Enviar para assinatura**. A janela já traz o **locador** e o(s)
+   **locatário(s)** com nome, e-mail e celular do cadastro. Para cada pessoa
+   escolha **E-mail** ou **WhatsApp** (no WhatsApp, o celular com DDD é
+   obrigatório e o e-mail é opcional). Corrija o que precisar e use **Incluir
+   testemunha** se quiser testemunhas.
+4. Clique em **Enviar**. Cada pessoa recebe a mensagem da Clicksign com o link
+   para assinar, no canal escolhido.
+5. O bloco mostra a situação: **Enviado** → **Assinado parcialmente** →
+   **Assinado por todos** (ou **Recusado** / **Cancelado**), e quem já assinou
+   (✅), quem falta (⏳) e quem recusou (❌).
+6. Quando todos assinam, a plataforma avisa o sistema sozinha e o **PDF
+   assinado entra nos Anexos** como "Contrato - … - ASSINADO.pdf". O link
+   **Abrir contrato assinado** aparece no bloco.
+7. Se a situação não mudar sozinha, clique em **Atualizar situação** (o sistema
+   pergunta direto para a plataforma).
+
+**Regras:**
+- Só aparece o botão se a locação **tem o contrato em PDF** nos anexos e se um
+  administrador **escolheu a plataforma** em Configurações → Assinatura.
+- Enviar e cancelar: quem pode editar locação (admin e financeiro). Ver a
+  situação: quem vê locações.
+- Um envio de cada vez: para mandar de novo, primeiro **Cancelar envio**.
+- Cada pessoa precisa de nome e sobrenome e de um e-mail válido; o mesmo e-mail
+  não pode aparecer duas vezes.
+- Com o **modo teste** ligado, a assinatura **não tem valor jurídico** (serve
+  para testar). O bloco mostra a etiqueta "teste".
+- **WhatsApp**: só funciona se o plano da Clicksign incluir o WhatsApp (plano
+  **Plus** ou acima; o **Start** não tem). A assinatura em si abre por um link
+  enviado pelo WhatsApp oficial da Clicksign, só para números do Brasil. Se o
+  plano não tiver o recurso, a Clicksign recusa e o aviso aparece na tela; use
+  o canal E-mail nesse caso.
+- Quem recebe por WhatsApp sem e-mail não aparece "assinou" individualmente
+  enquanto os outros não terminam: o sistema só marca quando a Clicksign
+  encerra o envelope (todos assinaram).
+- Um envio continua na plataforma em que foi feito, mesmo se depois a escolha
+  em Configurações mudar.
+
 ## 💰 Pagamentos/Recebimentos
 
 ### Objetivo
@@ -2282,6 +2366,10 @@ configuração:
    - Mesclado (rowspan) - um valor por locação
    - Usado para registrar quanto foi efetivamente devolvido ao inquilino
 
+5. **Data pagamento** e **PIX pagamento** da devolução (apenas locações encerradas, #185):
+   - Campos: `rentals.returned_deposit_payment_date` e `rentals.returned_deposit_pix_code`
+   - Mesma regra de exibição do Valor Devolvido (filtro ≠ "Ativas"), um valor por locação
+
 ### Valor Devolvido
 
 **Funcionalidade para locações encerradas:**
@@ -2295,7 +2383,20 @@ Quando uma locação é encerrada (rescisão), o sistema permite registrar o val
 - Editável inline no relatório financeiro (aba Cauções)
 - Valor pode ser menor que o caução original (descontos por danos, etc.)
 - Exibido em vermelho na coluna "Valor Devolvido"
+- Aceita valor negativo (digite o "-"): aparece como **-R$ 150,00** (desde 10/dez/2026)
 - Mesclado (rowspan) - um valor único por locação
+
+**Onde fica (desde 10/dez/2026, #185):** as três colunas da devolução ficam no **fim da tabela** (canto direito), nesta ordem: **Valor Devolvido**, **Data pagamento** e **PIX pagamento**. Antes delas vêm as colunas da rescisão (Valor Corrigido p/ Devolução, Despesas Adicionais, Valor Desconto, Valor Total).
+
+**Passo a passo para registrar uma devolução:**
+1. Abra **Financeiro** e clique na aba **Cauções**.
+2. No filtro de status, escolha **Encerradas** (ou **Todas as Locações**).
+3. Ache a locação e, nas últimas colunas da direita:
+   - clique em **Valor Devolvido** e digite quanto foi devolvido;
+   - clique em **Data pagamento** e escolha o dia em que o dinheiro foi devolvido;
+   - clique em **PIX pagamento** e cole o código/comprovante do PIX da devolução.
+4. Aperte **Enter** (ou clique fora do campo) para salvar. **Esc** desiste da edição.
+5. A planilha do botão **Exportar Excel** também traz essas três colunas quando o filtro mostra locações encerradas.
 
 **Exemplo de uso:**
 - Caução pago: R$ 1.200,00
@@ -2544,6 +2645,10 @@ continua sendo corrigido na hora até a data fim.
 
 Valores negativos aparecem **em vermelho** em todas as telas e listas.
 
+Desde 10/dez/2026 o campo **Valor a Pagar** também mostra a devolução com o "-" e
+em vermelho (antes ele era preenchido sozinho sem o sinal). Ao salvar, o valor
+pago continua gravado sem sinal.
+
 > **Corrigido em 09/dez/2026 (issue #170, JD. COLOMBO APTO 08):** depois de pago, o
 > Recebimento de Rescisão com devolução aparecia **positivo e verde** na aba
 > **Recebimentos Pagos** (ex.: R$ 5.121,36), embora a tela do recebimento mostrasse
@@ -2605,6 +2710,35 @@ recibo com **cada parte do valor em uma linha** (ex.: Aluguel Proporcional, Mult
 Caução Corrigido p/ Devolução, Despesas Adicionais, Desconto), e não o modelo de aluguel comum.
 O sistema sabe que é recibo de rescisão pelo **tipo** do recebimento (e não lendo o texto do
 detalhamento, que já enganou antes).
+
+**Atualizado em 12/dez/2026 (#190), pedido do Cadu.** Passo a passo do que o recibo mostra:
+
+1. Título: **RECIBO DE RESCISÃO** (a janela se chama "Recibo de Rescisão"). Nada de "Recibo de
+   Aluguel", "depósito de aluguel" ou "contas de água e luz".
+2. **Quem pagou a quem** depende do VALOR TOTAL da rescisão:
+   - **Positivo** (o inquilino deve): "**Recebi de** {inquilino} a importância de R$ ...".
+     Total no fim: "Total Recebido".
+   - **Negativo** (nós devolvemos ao inquilino): "**Paguei ao(à) locatário(a)** {inquilino},
+     **que declara ter recebido**, a importância de R$ ...". Total no fim: "Total Pago ao
+     Locatário". O valor aparece **sem o "-"** no recibo — o sentido já está no texto.
+3. **Endereço do imóvel**: rua e número do Local + **complemento do imóvel da locação** (ex.:
+   APTO 03) + bairro, cidade, UF e CEP.
+4. "assinado entre as partes em": **data de início da locação**.
+5. O botão **Recibo** do **Histórico de pagamentos** (dentro do recebimento) abre esse mesmo
+   recibo de rescisão — antes ele abria o de aluguel, com "IMÓVEL NÃO INFORMADO" e "Data não
+   informada".
+
+No **Histórico de pagamentos** do recebimento, a devolução ao inquilino aparece **com o "-" e em
+vermelho** (ex.: -R$ 6.154,68). No banco o valor pago continua gravado sem sinal (#170); o sinal
+vem do valor total negativo.
+
+**Testes automáticos da rescisão (15/dez/2026).** A matriz `src/lib/__tests__/rescisaoMatriz.test.ts`
+confere, com valores calculados à mão, todas as combinações: saída antes / no dia / depois do
+vencimento (dias de calendário, valor do dia = aluguel ÷ 30), sem multa / multa de 12 meses / multa
+de contrato completo, com e sem garagem, e total positivo (o inquilino nos paga: "Recebi de",
+"Total Recebido") ou negativo (nós pagamos: "Paguei ao(à) locatário(a)", "Total Pago ao Locatário").
+A conta da multa de contrato completo saiu da tela e foi para `src/lib/multaRescisoria.ts` (mesma
+conta de antes: 3 aluguéis ÷ meses do contrato × meses inteiros que faltam).
 
 ### Acordo de parcelamento do débito (#119)
 
@@ -3388,6 +3522,34 @@ WHERE reference_month = X
 - Local
 - Tipo de despesa
 - Status (pago/pendente)
+
+#### Aba "Assinatura" (issue #180, 10/dez/2026)
+
+Só **administrador**. Serve para escolher a plataforma de assinatura digital
+dos contratos (ver "Assinatura digital do contrato" em Locações).
+
+**Passo a passo:**
+
+1. Na Clicksign, gere o **Access Token** da API (conta de teste = sandbox).
+   A integração por API já vem no plano Start; WhatsApp só do Plus em diante.
+2. No cartão da Clicksign, cole o token e clique **Salvar acesso**.
+3. Clique **Testar conexão**. Verde = funcionando.
+4. Copie o **Endereço do aviso automático** do cartão e cole no painel da
+   plataforma (Webhooks / Connect). Se a plataforma mostrar um "segredo" do
+   webhook, cole no campo de segredo e salve.
+5. Em **Provedor em uso**, escolha a plataforma, deixe o **Modo teste** como
+   quiser e clique **Salvar**.
+
+**Regras de segurança:**
+- O acesso digitado é guardado **criptografado** no servidor e **nunca volta
+  para a tela**: depois de salvo, o campo mostra só "•••• configurado". Para
+  trocar, é só digitar de novo; campo vazio mantém o que já estava.
+- **Apagar acesso** tira o acesso daquela plataforma.
+- O endereço do aviso automático tem uma chave secreta: aviso sem ela é
+  recusado. A situação nunca é tirada só do aviso: o sistema confere na própria
+  plataforma.
+- O provedor **Simulado** só existe fora da produção, para os testes
+  automáticos (não manda nada para ninguém).
 
 ---
 

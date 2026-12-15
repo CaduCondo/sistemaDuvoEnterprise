@@ -25,7 +25,7 @@ export interface Attachment {
   name: string;
   url: string;
   type: string;
-  category: "contract" | "deposit" | "other";
+  category: "contract" | "contract_signed" | "deposit" | "other";
   uploadedAt: string;
 }
 

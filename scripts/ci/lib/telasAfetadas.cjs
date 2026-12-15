@@ -16,7 +16,7 @@
 const REGRAS = [
   { trechos: ["payment", "pagament", "recebiment", "calculopagamento", "edicaopix"], tags: ["@pagamentos"] },
   { trechos: ["paymentagreement", "acordo", "agreement"], tags: ["@acordo"] },
-  { trechos: ["rental", "locac", "ajustevencimento", "periodo.ts"], tags: ["@locacoes"] },
+  { trechos: ["rental", "locac", "ajustevencimento", "periodo.ts", "assinatura"], tags: ["@locacoes"] },
   { trechos: ["contrato", "rentalcontract"], tags: ["@contrato"] },
   { trechos: ["tenant", "inquilin", "consultacredito", "creditcheck", "credit-check", "documentofiscal"], tags: ["@inquilinos"] },
   { trechos: ["propert", "imove", "propertycode"], tags: ["@imoveis"] },

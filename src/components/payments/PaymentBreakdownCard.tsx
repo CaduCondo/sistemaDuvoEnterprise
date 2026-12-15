@@ -399,7 +399,7 @@ export function PaymentBreakdownCard({
                     />
                   ) : (
                     <span className="font-medium text-right text-red-600">
-                      {discountAmount > 0 ? "- " : ""}
+                      {discountAmount > 0 ? "-" : ""}
                       {formatCurrency(discountAmount)}
                     </span>
                   )}

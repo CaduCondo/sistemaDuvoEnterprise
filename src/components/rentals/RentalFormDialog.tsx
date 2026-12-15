@@ -23,6 +23,7 @@ import { AttachmentViewer } from "@/components/AttachmentViewer";
 import { AttachmentUploadButton } from "@/components/attachments/AttachmentUploadButton";
 import { montarContrato } from "@/lib/contrato/montarContrato";
 import { ContratoLocacaoDialog } from "@/components/rentals/ContratoLocacaoDialog";
+import { AssinaturaContratoSection } from "@/components/rentals/AssinaturaContratoSection";
 import { DepositPaymentDialog } from "@/components/rentals/DepositPaymentDialog";
 import { useRentalForm } from "@/hooks/useRentalForm";
 import { supabase } from "@/integrations/supabase/client";
@@ -1295,6 +1296,18 @@ export const RentalFormDialog = memo(function RentalFormDialog({
               />
             )}
           </div>
+
+          {/* Assinatura digital do contrato (issue #180) -- só com a locação já salva. */}
+          {rental?.id && (
+            <AssinaturaContratoSection
+              rentalId={rental.id}
+              onAnexoAssinado={(anexo) =>
+                // O PDF assinado entra nos anexos pelo servidor; aqui só garante que
+                // ele está na lista do formulário, para não sumir se a locação for salva.
+                setAttachments((lista) => (lista.some((a) => a.id === anexo.id) ? lista : [...lista, anexo]))
+              }
+            />
+          )}
 
           <DialogFooter>
             {isViewMode && !isEditing ? (

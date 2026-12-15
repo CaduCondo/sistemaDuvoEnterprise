@@ -35,8 +35,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { calcularProporcionalAluguelEGaragem } from "@/lib/rentalCalculations";
-import { calcularMulta12Meses } from "@/lib/multaRescisoria";
 import { diasDoProporcional } from "@/lib/rescisaoUnica";
+import { calcularMulta12Meses, calcularMultaContratoCompleto } from "@/lib/multaRescisoria";
 
 interface RentalTerminationDialogProps {
   open: boolean;
@@ -253,9 +253,15 @@ export function RentalTerminationDialog({
 
       // Cálculo de multas
       if (applyFullContractPenalty && remaining > 0) {
-        const threeTimesRent = 3 * monthlyRent;
-        const penalty = ((threeTimesRent / totalMonths) * remaining);
-        setPenaltyAmount(Math.round(penalty * 100) / 100);
+        // Regra em src/lib/multaRescisoria.ts (testada na matriz de rescisão).
+        setPenaltyAmount(
+          calcularMultaContratoCompleto({
+            inicio: rental.startDate,
+            fim: dataFimDoContrato(rental),
+            saida: terminationDate,
+            aluguel: monthlyRent,
+          }).valor
+        );
       } 
       else if (apply12MonthsPenalty) {
         // #182: regra em src/lib/multaRescisoria.ts — antes, todo o 12º mês
