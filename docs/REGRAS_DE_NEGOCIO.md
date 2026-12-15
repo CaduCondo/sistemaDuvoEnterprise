@@ -1800,6 +1800,55 @@ decidir o que fazer. Isso foi corrigido:
   (`original_end_date`), não a data da rescisão.
 - A data da assinatura é a do dia em que o contrato é gerado.
 
+### ✍️ Assinatura digital do contrato (issue #180)
+
+> Novo em **10/dez/2026**, pedido do Cadu. Desde **15/dez/2026** o foco é a
+> **Clicksign** (única que aparece na tela). **DocuSign** e **Autentique**
+> continuam prontos no código e podem voltar à tela quando quisermos. A escolha
+> fica em **Configurações → Assinatura** (ver lá).
+
+**Passo a passo para mandar o contrato assinar:**
+
+1. Crie a locação normalmente. O contrato em PDF vai sozinho para os Anexos.
+2. Abra a locação (olhinho ou editar). Embaixo dos Anexos aparece o bloco
+   **"Assinatura digital do contrato"**.
+3. Clique em **Enviar para assinatura**. A janela já traz o **locador** e o(s)
+   **locatário(s)** com nome, e-mail e celular do cadastro. Para cada pessoa
+   escolha **E-mail** ou **WhatsApp** (no WhatsApp, o celular com DDD é
+   obrigatório e o e-mail é opcional). Corrija o que precisar e use **Incluir
+   testemunha** se quiser testemunhas.
+4. Clique em **Enviar**. Cada pessoa recebe a mensagem da Clicksign com o link
+   para assinar, no canal escolhido.
+5. O bloco mostra a situação: **Enviado** → **Assinado parcialmente** →
+   **Assinado por todos** (ou **Recusado** / **Cancelado**), e quem já assinou
+   (✅), quem falta (⏳) e quem recusou (❌).
+6. Quando todos assinam, a plataforma avisa o sistema sozinha e o **PDF
+   assinado entra nos Anexos** como "Contrato - … - ASSINADO.pdf". O link
+   **Abrir contrato assinado** aparece no bloco.
+7. Se a situação não mudar sozinha, clique em **Atualizar situação** (o sistema
+   pergunta direto para a plataforma).
+
+**Regras:**
+- Só aparece o botão se a locação **tem o contrato em PDF** nos anexos e se um
+  administrador **escolheu a plataforma** em Configurações → Assinatura.
+- Enviar e cancelar: quem pode editar locação (admin e financeiro). Ver a
+  situação: quem vê locações.
+- Um envio de cada vez: para mandar de novo, primeiro **Cancelar envio**.
+- Cada pessoa precisa de nome e sobrenome e de um e-mail válido; o mesmo e-mail
+  não pode aparecer duas vezes.
+- Com o **modo teste** ligado, a assinatura **não tem valor jurídico** (serve
+  para testar). O bloco mostra a etiqueta "teste".
+- **WhatsApp**: só funciona se o plano da Clicksign incluir o WhatsApp (plano
+  **Plus** ou acima; o **Start** não tem). A assinatura em si abre por um link
+  enviado pelo WhatsApp oficial da Clicksign, só para números do Brasil. Se o
+  plano não tiver o recurso, a Clicksign recusa e o aviso aparece na tela; use
+  o canal E-mail nesse caso.
+- Quem recebe por WhatsApp sem e-mail não aparece "assinou" individualmente
+  enquanto os outros não terminam: o sistema só marca quando a Clicksign
+  encerra o envelope (todos assinaram).
+- Um envio continua na plataforma em que foi feito, mesmo se depois a escolha
+  em Configurações mudar.
+
 ## 💰 Pagamentos/Recebimentos
 
 ### Objetivo
@@ -3473,6 +3522,34 @@ WHERE reference_month = X
 - Local
 - Tipo de despesa
 - Status (pago/pendente)
+
+#### Aba "Assinatura" (issue #180, 10/dez/2026)
+
+Só **administrador**. Serve para escolher a plataforma de assinatura digital
+dos contratos (ver "Assinatura digital do contrato" em Locações).
+
+**Passo a passo:**
+
+1. Na Clicksign, gere o **Access Token** da API (conta de teste = sandbox).
+   A integração por API já vem no plano Start; WhatsApp só do Plus em diante.
+2. No cartão da Clicksign, cole o token e clique **Salvar acesso**.
+3. Clique **Testar conexão**. Verde = funcionando.
+4. Copie o **Endereço do aviso automático** do cartão e cole no painel da
+   plataforma (Webhooks / Connect). Se a plataforma mostrar um "segredo" do
+   webhook, cole no campo de segredo e salve.
+5. Em **Provedor em uso**, escolha a plataforma, deixe o **Modo teste** como
+   quiser e clique **Salvar**.
+
+**Regras de segurança:**
+- O acesso digitado é guardado **criptografado** no servidor e **nunca volta
+  para a tela**: depois de salvo, o campo mostra só "•••• configurado". Para
+  trocar, é só digitar de novo; campo vazio mantém o que já estava.
+- **Apagar acesso** tira o acesso daquela plataforma.
+- O endereço do aviso automático tem uma chave secreta: aviso sem ela é
+  recusado. A situação nunca é tirada só do aviso: o sistema confere na própria
+  plataforma.
+- O provedor **Simulado** só existe fora da produção, para os testes
+  automáticos (não manda nada para ninguém).
 
 ---
 
