@@ -35,6 +35,9 @@ interface RentalWithReturnedDeposit {
   has_partner_broker: boolean;
   status: string;
   returned_deposit_amount?: number;
+  // #185: data e PIX do pagamento da devolução da caução (um por locação).
+  returned_deposit_payment_date?: string | null;
+  returned_deposit_pix_code?: string | null;
   deposit_payment_date?: string;
   deposit_installment2_payment_date?: string;
   deposit_installment3_payment_date?: string;
@@ -137,6 +140,8 @@ export function DepositInstallmentsTable({
             has_partner_broker,
             status,
             returned_deposit_amount,
+            returned_deposit_payment_date,
+            returned_deposit_pix_code,
             tenant:tenants!rentals_tenant_id_fkey(name),
             property:properties(
               complement,
@@ -291,6 +296,10 @@ export function DepositInstallmentsTable({
       setEditingValue(formatCurrency(installment.amount || 0));
     } else if (field === "returned_deposit_amount") {
       setEditingValue(formatCurrency(installment.rental?.returned_deposit_amount || 0));
+    } else if (field === "returned_deposit_payment_date") {
+      setEditingValue(installment.rental?.returned_deposit_payment_date || "");
+    } else if (field === "returned_deposit_pix_code") {
+      setEditingValue(installment.rental?.returned_deposit_pix_code || "");
     }
   }, []);
 
@@ -312,6 +321,27 @@ export function DepositInstallmentsTable({
           toast({
             title: "Erro ao salvar",
             description: "Não foi possível atualizar o valor devolvido.",
+            variant: "destructive",
+          });
+          return;
+        }
+      } else if (
+        editingCell.field === "returned_deposit_payment_date" ||
+        editingCell.field === "returned_deposit_pix_code"
+      ) {
+        // #185: data e PIX da devolução moram na locação (rentals), como o
+        // Valor Devolvido. Campo vazio grava "nada" (null), não texto vazio.
+        const texto = editingValue.trim();
+        const { error: updateRentalError } = await supabase
+          .from("rentals")
+          .update({ [editingCell.field]: texto === "" ? null : texto })
+          .eq("id", editingCell.rentalId);
+
+        if (updateRentalError) {
+          console.error("Erro ao atualizar dados da devolução:", updateRentalError);
+          toast({
+            title: "Erro ao salvar",
+            description: "Não foi possível atualizar os dados da devolução.",
             variant: "destructive",
           });
           return;
@@ -588,6 +618,14 @@ export function DepositInstallmentsTable({
       "Data Pagamento": inst.payment_date || "-",
       "Valor Parcela": inst.amount || 0,
       "Código PIX": inst.pix_code || "-",
+      // #185: devolução da caução no fim, só quando a lista mostra encerradas.
+      ...(statusFilter !== "active"
+        ? {
+            "Valor Devolvido": inst.rental?.status !== "active" ? Number(inst.rental?.returned_deposit_amount || 0) : 0,
+            "Data pagamento (devolução)": inst.rental?.returned_deposit_payment_date || "-",
+            "PIX pagamento (devolução)": inst.rental?.returned_deposit_pix_code || "-",
+          }
+        : {}),
     }));
 
     if (excelData.length > 0) {
@@ -604,6 +642,9 @@ export function DepositInstallmentsTable({
         "Data Pagamento": "",
         "Valor Parcela": visibleData.reduce((soma, inst) => soma + Number(inst.amount || 0), 0),
         "Código PIX": "",
+        ...(statusFilter !== "active"
+          ? { "Valor Devolvido": "", "Data pagamento (devolução)": "", "PIX pagamento (devolução)": "" }
+          : {}),
       });
     }
 
@@ -618,7 +659,7 @@ export function DepositInstallmentsTable({
       title: "Sucesso",
       description: "Planilha exportada com sucesso!",
     });
-  }, [visibleData, totaisDoRodape, toast]);
+  }, [visibleData, totaisDoRodape, statusFilter, toast]);
 
   // Calcular rowSpan para cada linha (para mesclar células da mesma locação)
   const rowSpanMap = useMemo(() => {
@@ -896,16 +937,23 @@ export function DepositInstallmentsTable({
                     <TableHead className="text-center font-semibold">Data Pagamento</TableHead>
                     <TableHead className="text-center font-semibold">Valor Recebido</TableHead>
                     <TableHead className="text-center font-semibold">Código PIX</TableHead>
-                    {statusFilter !== "active" && (
-                      <TableHead className="text-center font-semibold">Valor Devolvido</TableHead>
-                    )}
-                    {/* As 4 colunas da rescisao ficam no FIM da tabela, depois do
-                        Codigo PIX (28/ago/2026). Estavam no meio, separando as
-                        colunas de caucao das de comissao. */}
+                    {/* As 4 colunas da rescisao ficam depois do Codigo PIX
+                        (28/ago/2026). Estavam no meio, separando as colunas de
+                        caucao das de comissao. */}
                     <TableHead className="text-center font-semibold">Valor Corrigido p/ Devolução</TableHead>
                     <TableHead className="text-center font-semibold">Despesas Adicionais</TableHead>
                     <TableHead className="text-center font-semibold">Valor Desconto</TableHead>
                     <TableHead className="text-center font-semibold">Valor Total</TableHead>
+                    {/* #185 (10/dez/2026): a devolucao da caucao fecha a tabela, no
+                        canto direito: quanto foi devolvido, quando e por qual PIX.
+                        So aparece quando o filtro mostra locacoes encerradas. */}
+                    {statusFilter !== "active" && (
+                      <>
+                        <TableHead className="text-center font-semibold">Valor Devolvido</TableHead>
+                        <TableHead className="text-center font-semibold">Data pagamento</TableHead>
+                        <TableHead className="text-center font-semibold">PIX pagamento</TableHead>
+                      </>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1165,41 +1213,8 @@ export function DepositInstallmentsTable({
                           )}
                         </TableCell>
 
-                        {/* Valor Devolvido - mesclado - somente para contratos cancelados - EDITÁVEL */}
-                        {statusFilter !== "active" && shouldRenderCell(rentalId, index) && (
-                          <TableCell className="text-right font-semibold text-red-600 whitespace-nowrap" rowSpan={getRowSpan(rentalId)}>
-                            {/* 10/dez/2026: aceita "-" (ex.: o inquilino pagou a
-                                diferença em vez de receber). A coluna continua toda
-                                vermelha (dinheiro que sai); negativo ganha o sinal. */}
-                            {editingCell?.id === installment.id && editingCell?.field === "returned_deposit_amount" ? (
-                              <CampoValor
-                                permiteNegativo
-                                className="w-full h-9 text-right text-sm font-semibold border-blue-500 text-red-600"
-                                value={editingValue}
-                                onChange={setEditingValue}
-                                onBlur={handleSaveEdit}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") handleSaveEdit();
-                                  if (e.key === "Escape") handleCancelEdit();
-                                }}
-                                autoFocus
-                              />
-                            ) : (
-                              <span
-                                className="cursor-pointer hover:bg-blue-50 px-3 py-2 rounded block text-right"
-                                data-testid="edit-returned-deposit"
-                                onClick={() => handleStartEdit(installment, "returned_deposit_amount")}
-                              >
-                                {rental?.status !== "active" && rental?.returned_deposit_amount 
-                                  ? formatCurrency(rental.returned_deposit_amount)
-                                  : "-"}
-                              </span>
-                            )}
-                          </TableCell>
-                        )}
-
                         {/* As 4 colunas da rescisão (#49) — no FIM da tabela, depois do
-                            Código PIX e do Valor Devolvido. Mescladas por locação,
+                            Código PIX. Mescladas por locação,
                             vazias enquanto não houver rescisão. */}
                         {shouldRenderCell(rentalId, index) && (() => {
                           const rescisao = terminationByRental[rentalId];
@@ -1240,6 +1255,98 @@ export function DepositInstallmentsTable({
                           );
                         })()}
 
+                        {/* Valor Devolvido - mesclado - somente para contratos cancelados - EDITÁVEL */}
+                        {statusFilter !== "active" && shouldRenderCell(rentalId, index) && (
+                          <TableCell className="text-right font-semibold text-red-600 whitespace-nowrap" rowSpan={getRowSpan(rentalId)}>
+                            {/* 10/dez/2026: aceita "-" (ex.: o inquilino pagou a
+                                diferença em vez de receber). A coluna continua toda
+                                vermelha (dinheiro que sai); negativo ganha o sinal. */}
+                            {editingCell?.id === installment.id && editingCell?.field === "returned_deposit_amount" ? (
+                              <CampoValor
+                                permiteNegativo
+                                className="w-full h-9 text-right text-sm font-semibold border-blue-500 text-red-600"
+                                value={editingValue}
+                                onChange={setEditingValue}
+                                onBlur={handleSaveEdit}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") handleSaveEdit();
+                                  if (e.key === "Escape") handleCancelEdit();
+                                }}
+                                autoFocus
+                              />
+                            ) : (
+                              <span
+                                className="cursor-pointer hover:bg-blue-50 px-3 py-2 rounded block text-right"
+                                data-testid="edit-returned-deposit"
+                                onClick={() => handleStartEdit(installment, "returned_deposit_amount")}
+                              >
+                                {rental?.status !== "active" && rental?.returned_deposit_amount 
+                                  ? formatCurrency(rental.returned_deposit_amount)
+                                  : "-"}
+                              </span>
+                            )}
+                          </TableCell>
+                        )}
+
+                        {/* #185: Data pagamento e PIX pagamento da devolução - mesclados
+                            por locação, editáveis (gravam na locação). */}
+                        {statusFilter !== "active" && shouldRenderCell(rentalId, index) && (
+                          <TableCell className="text-center whitespace-nowrap" rowSpan={getRowSpan(rentalId)}>
+                            {editingCell?.id === installment.id && editingCell?.field === "returned_deposit_payment_date" ? (
+                              <Input
+                                type="date"
+                                className="w-full h-9 text-center text-sm border-blue-500"
+                                data-testid="input-returned-deposit-date"
+                                value={editingValue}
+                                onChange={(e) => setEditingValue(e.target.value)}
+                                onBlur={handleSaveEdit}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") handleSaveEdit();
+                                  if (e.key === "Escape") handleCancelEdit();
+                                }}
+                                autoFocus
+                              />
+                            ) : (
+                              <span
+                                className="cursor-pointer hover:bg-blue-50 px-3 py-2 rounded block text-center"
+                                data-testid="edit-returned-deposit-date"
+                                onClick={() => handleStartEdit(installment, "returned_deposit_payment_date")}
+                              >
+                                {rental?.returned_deposit_payment_date
+                                  ? new Date(rental.returned_deposit_payment_date + "T12:00:00").toLocaleDateString("pt-BR")
+                                  : "-"}
+                              </span>
+                            )}
+                          </TableCell>
+                        )}
+                        {statusFilter !== "active" && shouldRenderCell(rentalId, index) && (
+                          <TableCell className="text-center text-xs" rowSpan={getRowSpan(rentalId)}>
+                            {editingCell?.id === installment.id && editingCell?.field === "returned_deposit_pix_code" ? (
+                              <Input
+                                type="text"
+                                className="w-full h-9 text-center text-xs border-blue-500"
+                                data-testid="input-returned-deposit-pix"
+                                value={editingValue}
+                                onChange={(e) => setEditingValue(e.target.value)}
+                                onBlur={handleSaveEdit}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") handleSaveEdit();
+                                  if (e.key === "Escape") handleCancelEdit();
+                                }}
+                                autoFocus
+                              />
+                            ) : (
+                              <span
+                                className="cursor-pointer hover:bg-blue-50 px-3 py-2 rounded block text-center"
+                                data-testid="edit-returned-deposit-pix"
+                                onClick={() => handleStartEdit(installment, "returned_deposit_pix_code")}
+                              >
+                                {rental?.returned_deposit_pix_code || "-"}
+                              </span>
+                            )}
+                          </TableCell>
+                        )}
+
                       </TableRow>
                     );
                   })}
@@ -1265,7 +1372,6 @@ export function DepositInstallmentsTable({
                         {formatCurrency(totaisDoRodape.totalRecebido)}
                       </TableCell>
                       <TableCell />
-                      {statusFilter !== "active" && <TableCell />}
                       <TableCell className={`text-right whitespace-nowrap ${totaisDoRodape.totalCorrigido < 0 ? "text-red-600" : ""}`}>
                         {formatCurrency(totaisDoRodape.totalCorrigido)}
                       </TableCell>
@@ -1278,6 +1384,8 @@ export function DepositInstallmentsTable({
                       <TableCell className={`text-right whitespace-nowrap ${totaisDoRodape.totalRescisao < 0 ? "text-red-600" : ""}`}>
                         {formatCurrency(totaisDoRodape.totalRescisao)}
                       </TableCell>
+                      {/* #185: Valor Devolvido / Data pagamento / PIX pagamento */}
+                      {statusFilter !== "active" && <TableCell colSpan={3} />}
                     </TableRow>
                   )}
                 </TableBody>
