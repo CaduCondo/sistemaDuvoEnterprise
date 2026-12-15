@@ -55,6 +55,13 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
+    if (resp.status === 503) {
+      // A própria Clicksign documenta: 503 costuma ser o recurso "envelopes" ainda não ativado na conta.
+      throw new ErroProvedorAssinatura(
+        "A Clicksign respondeu 503: o recurso de envelopes (API v3) pode não estar ativado nesta conta. Peça a ativação para ajuda@clicksign.com.",
+        503
+      );
+    }
     return lerResposta(resp, "Clicksign");
   }
 

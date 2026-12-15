@@ -162,6 +162,23 @@ describe("Clicksign", () => {
     expect(String((f.mock.calls[0] as any[])[0])).toMatch(/^https:\/\/app\.clicksign\.com\/api\/v3/);
   });
 
+  it("503 explica que o recurso de envelopes pode não estar ativado", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    const r = await criarClicksign({ token: "t" }, true).testarConexao();
+    expect(r.ok).toBe(false);
+    expect(r.detalhe).toMatch(/ativado.*ajuda@clicksign\.com/);
+  });
+
+  it("modo teste usa o sandbox e o token vai no cabeçalho, sem Bearer e fora da URL", async () => {
+    const f = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    await criarClicksign({ token: "TOKEN-X" }, true).testarConexao();
+    const [url, init] = f.mock.calls[0] as unknown as [string, any];
+    expect(url.startsWith("https://sandbox.clicksign.com/api/v3/envelopes")).toBe(true);
+    expect(url).not.toContain("TOKEN-X");
+    expect(init.headers.Authorization).toBe("TOKEN-X");
+  });
+
   it("token recusado vira mensagem simples", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
     const r = await criarClicksign({ token: "t" }, true).testarConexao();
