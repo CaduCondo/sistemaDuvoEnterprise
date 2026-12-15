@@ -2667,6 +2667,14 @@ No **Histórico de pagamentos** do recebimento, a devolução ao inquilino apare
 vermelho** (ex.: -R$ 6.154,68). No banco o valor pago continua gravado sem sinal (#170); o sinal
 vem do valor total negativo.
 
+**Testes automáticos da rescisão (15/dez/2026).** A matriz `src/lib/__tests__/rescisaoMatriz.test.ts`
+confere, com valores calculados à mão, todas as combinações: saída antes / no dia / depois do
+vencimento (dias de calendário, valor do dia = aluguel ÷ 30), sem multa / multa de 12 meses / multa
+de contrato completo, com e sem garagem, e total positivo (o inquilino nos paga: "Recebi de",
+"Total Recebido") ou negativo (nós pagamos: "Paguei ao(à) locatário(a)", "Total Pago ao Locatário").
+A conta da multa de contrato completo saiu da tela e foi para `src/lib/multaRescisoria.ts` (mesma
+conta de antes: 3 aluguéis ÷ meses do contrato × meses inteiros que faltam).
+
 ### Acordo de parcelamento do débito (#119)
 
 > Novo em **07/out/2026**, a pedido do Cadu (caso real: SIGNORE APTO 21).

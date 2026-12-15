@@ -94,6 +94,29 @@ export function quemPagaNaRescisao(
   return pago < 0 || esperado < 0 ? "imobiliaria" : "inquilino";
 }
 
+/**
+ * Frases do Recibo de Rescisão conforme quem paga a quem (#190). A tela só
+ * monta o resto do texto; a parte que muda com o sinal mora aqui, testada.
+ */
+export function frasesDoReciboDeRescisao(quemPaga: QuemPaga): {
+  /** Texto antes e depois do nome do inquilino (o nome vai em negrito na tela). */
+  antesDoNome: string;
+  depoisDoNome: string;
+  rotuloDoTotal: string;
+} {
+  return quemPaga === "imobiliaria"
+    ? {
+        antesDoNome: "Paguei ao(à) locatário(a) ",
+        depoisDoNome: ", que declara ter recebido, a importância de",
+        rotuloDoTotal: "Total Pago ao Locatário:",
+      }
+    : {
+        antesDoNome: "Recebi de ",
+        depoisDoNome: " a importância de",
+        rotuloDoTotal: "Total Recebido:",
+      };
+}
+
 // A tela de Recebimentos entrega a locação/imóvel com nomes "startDate" e
 // "locationId"; a tela de gerenciar o recebimento entrega o registro do banco
 // ("start_date", "location_id", "locations" embutido). Antes o recibo só lia o

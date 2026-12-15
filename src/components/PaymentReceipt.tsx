@@ -2,6 +2,7 @@ import {
   ehRecebimentoDeRescisao,
   itensDoReciboDeRescisao,
   quemPagaNaRescisao,
+  frasesDoReciboDeRescisao,
   dataDeInicioDaLocacao,
   idDoLocalDoImovel,
   montarEnderecoDoImovel,
@@ -369,6 +370,7 @@ export function PaymentReceipt({
   // #190: na rescisão o recibo mostra o valor SEM sinal; quem pagou a quem
   // aparece no texto (pago é gravado sem sinal; o sinal vem do esperado).
   const quemPaga = quemPagaNaRescisao(paidAmount, expectedAmount);
+  const frasesRecibo = frasesDoReciboDeRescisao(quemPaga);
   const totalAmount = isTermination ? Math.abs(paidAmount) : paidAmount;
 
   console.log("💰 TOTAL USADO NO RECIBO (paid_amount):", totalAmount);
@@ -878,15 +880,7 @@ export function PaymentReceipt({
               // #190: texto próprio da rescisão, sem "depósito de aluguel" nem
               // "contas de água e luz". O sentido do dinheiro muda o texto.
               <p id="recibo-rescisao-texto" className="text-justify leading-relaxed">
-                {quemPaga === "imobiliaria" ? (
-                  <>
-                    Paguei ao(à) locatário(a) <strong>{tenantName}</strong>, que declara ter recebido, a importância de{" "}
-                  </>
-                ) : (
-                  <>
-                    Recebi de <strong>{tenantName}</strong> a importância de{" "}
-                  </>
-                )}
+                {frasesRecibo.antesDoNome}<strong>{tenantName}</strong>{frasesRecibo.depoisDoNome}{" "}
                 <strong>{formatCurrency(totalAmount)}</strong>{" "}
                 (<strong>{numberToWords(totalAmount)}</strong>), referente ao acerto de valores da{" "}
                 <strong>rescisão do contrato de locação</strong> do imóvel situado em{" "}
@@ -946,7 +940,7 @@ export function PaymentReceipt({
             <div className="border-t border-gray-400 mt-2 pt-2 flex justify-between font-bold text-base">
               <span>
                 {isTermination
-                  ? quemPaga === "imobiliaria" ? "Total Pago ao Locatário:" : "Total Recebido:"
+                  ? frasesRecibo.rotuloDoTotal
                   : "Total Pago:"}
               </span>
               <span className={totalAmount < 0 ? "text-red-600" : ""}>
