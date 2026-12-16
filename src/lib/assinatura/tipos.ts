@@ -106,11 +106,22 @@ export interface PedidoEnvio {
   mensagem?: string;
 }
 
+/** Resultado do "disparar a solicitação de assinatura" (e-mail/WhatsApp para cada pessoa). */
+export interface ResultadoNotificacao {
+  ok: boolean;
+  /** Texto pronto para a tela, em português simples. */
+  mensagem: string;
+  notificados?: number;
+  total?: number;
+}
+
 export interface ResultadoEnvio {
   /** Id do envelope/documento no provedor -- é por ele que reconsultamos. */
   envelopeId: string;
   /** Id do documento dentro do envelope (Clicksign tem os dois). */
   documentoId?: string | null;
+  /** Se o provedor precisa de um passo à parte para avisar as pessoas (Clicksign), o resultado dele. */
+  notificacao?: ResultadoNotificacao;
   /** Resposta crua, guardada para investigar problema depois. */
   bruto?: unknown;
 }
@@ -130,6 +141,8 @@ export interface ProvedorAssinatura {
   /** PDF final, com as assinaturas. Só chamar quando a situação for "assinado". */
   baixarAssinado(envelopeId: string, documentoId?: string | null): Promise<Buffer>;
   cancelar(envelopeId: string, motivo: string): Promise<void>;
+  /** (Re)dispara o aviso para quem ainda não assinou. Só existe nos provedores em que o envio não avisa sozinho. */
+  notificar?(envelopeId: string, mensagem?: string): Promise<ResultadoNotificacao>;
 }
 
 /**

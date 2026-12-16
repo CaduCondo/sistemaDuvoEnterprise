@@ -11,6 +11,7 @@ import {
   enviarContrato,
   atualizarEnvioPorId,
   cancelarEnvio,
+  notificarEnvio,
   envioParaTela,
 } from "@/lib/assinatura/servidor";
 
@@ -19,6 +20,7 @@ import {
  *   GET                               -> envios, se tem contrato, provedor configurado e signatários sugeridos
  *   POST { acao: "enviar", signatarios, mensagem? }
  *   POST { acao: "atualizar", envioId }   (botão "Atualizar situação")
+ *   POST { acao: "notificar", envioId }   (botão "Reenviar notificação")
  *   POST { acao: "cancelar", envioId }
  * Ver: qualquer perfil que vê locações. Enviar/cancelar: quem pode editar locação.
  */
@@ -66,6 +68,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       envio = await enviarContrato({ rentalId, signatarios: req.body?.signatarios, mensagem: req.body?.mensagem, userId: sessao.userId, userName: u?.name ?? null });
     } else if (acao === "atualizar") {
       envio = await atualizarEnvioPorId(rentalId, String(req.body?.envioId || ""));
+    } else if (acao === "notificar") {
+      envio = await notificarEnvio(rentalId, String(req.body?.envioId || ""));
     } else if (acao === "cancelar") {
       envio = await cancelarEnvio(rentalId, String(req.body?.envioId || ""));
     } else {
