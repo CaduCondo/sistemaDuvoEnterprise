@@ -506,7 +506,7 @@ export function PaymentReceipt({
         jsPDF: { unit: "in", format: "letter", orientation: "portrait" }
       };
 
-      await html2pdf().set(opt).from(element).save();
+      await html2pdf().set(opt as any).from(element).save();
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
     } finally {

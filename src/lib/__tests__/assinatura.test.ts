@@ -206,6 +206,51 @@ describe("Clicksign", () => {
     expect(corpos[1].data.attributes).toEqual({ message: "Outra" });
   });
 
+  it("link por e-mail e WhatsApp no aviso do documento assinado; sem WhatsApp no plano tenta de novo só com e-mail", async () => {
+    const signers: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {
+      if (url.endsWith("/signers")) {
+        const c = JSON.parse(init.body).data.attributes.communicate_events;
+        signers.push(c);
+        if (c.document_signed === "whatsapp") return new Response(JSON.stringify({ errors: [{ detail: "whatsapp nao habilitado" }] }), { status: 422 });
+      }
+      return new Response(JSON.stringify({ data: { id: "i", attributes: { summary: [{ notified: true }] } } }), { status: 201 });
+    }));
+    const r = await criarClicksign({ token: "t" }, true).enviar({
+      titulo: "C", nomeArquivo: "c.pdf", pdf: Buffer.from("%PDF"),
+      signatarios: [{ nome: "Maria Silva", email: "m@x.com", telefone: "11987654321", papel: "locatario" }],
+    });
+    expect(signers[0]).toEqual({ signature_request: "email", signature_reminder: "email", document_signed: "whatsapp" });
+    expect(signers[1]).toEqual({ signature_request: "email", signature_reminder: "email", document_signed: "email" });
+    expect(r.notificacao?.mensagem).toMatch(/WhatsApp não foi usado para Maria Silva/);
+  });
+
+  it("contrato com testemunhas: dados entram nos espaços 1) e 2); sem testemunha ficam em branco", async () => {
+    const { gerarContratoResidencial } = await import("../contrato/contratoResidencial");
+    const L = { nome: "Carlos D'Uvo", cpf: "529.982.247-25", rg: "1", endereco: "Rua A, 1", cidade: "São Paulo", banco: "B", agencia: "1", operacao: "013", conta: "1", pix: "p", whatsapp: "11987654321" };
+    const T = { nome: "Maria Silva", sexo: "F" as const, estadoCivil: "solteiro", profissao: "x", rg: "2", cpf: "529.982.247-25", tipoDocumento: "cpf", endereco: "Rua B, 2" };
+    const base = {
+      locador: L, locatario: T, locatario2: { ...T, nome: "Joana Souza" },
+      imovel: { endereco: "Rua C, 3", cidadeUf: "São Paulo/SP", quartos: 1, banheiros: 1 },
+      locacao: { inicio: "2027-01-01", termino: "2028-01-01", aluguel: 2500, diaVencimento: 5, primeiroVencimento: "2027-01-05", caucao: 2500, parcelasCaucao: 1 },
+      dataAssinatura: "2026-12-16",
+    };
+    const sem = gerarContratoResidencial(base as any);
+    expect(sem.html).toContain("1) Nome / CPF");
+    expect(sem.html).toContain("2) Nome / CPF");
+    const com = gerarContratoResidencial({
+      ...base,
+      testemunhas: [
+        { nome: "Joao Souza", cpf: "529.982.247-25", email: "j@x.com", whatsapp: "(11) 98765-4321" },
+        { nome: "Ana Lima", cpf: "111.444.777-35", email: "a@x.com", whatsapp: "(21) 91234-5678" },
+      ],
+    } as any);
+    expect(com.html).toContain("<b>Joao Souza</b> / CPF: 529.982.247-25");
+    expect(com.html).toContain("E-mail: a@x.com");
+    expect(com.html).toContain("WhatsApp: (21) 91234-5678");
+    expect(com.html).not.toContain("Nome / CPF");
+  });
+
   it("envio por WhatsApp: celular sem +55, canal whatsapp e token pelo WhatsApp", async () => {
     const chamadas: { url: string; corpo: any }[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {
@@ -402,12 +447,19 @@ describe("regras do servidor", async () => {
     expect(() => validarSignatarios([{ nome: "Maria Silva", email: "", canal: "email", papel: "locatario" }])).toThrow(/e-mail inválido/);
   });
 
-  it("CPF com dígitos errados é barrado ANTES de ir para a Clicksign, dizendo de quem é", () => {
-    expect(() => validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "322.194.553-81", papel: "locatario" }])).toThrow(/Debora Pires: CPF inválido/);
-    expect(() => validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "123", papel: "locatario" }])).toThrow(/CPF inválido/);
-    // CPF vazio continua permitido (a pessoa informa ao assinar) e válido passa só com dígitos
+  it("locador/inquilino: CPF do cadastro com dígitos errados NÃO trava o envio, só não é enviado", () => {
+    expect(validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "322.194.553-81", papel: "locatario" }])[0].cpf).toBeNull();
     expect(validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "", papel: "locatario" }])[0].cpf).toBeNull();
     expect(validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "529.982.247-25", papel: "locatario" }])[0].cpf).toBe("52998224725");
+  });
+
+  it("testemunha: nome, e-mail, WhatsApp e CPF válidos são obrigatórios", () => {
+    const base = { nome: "Joao Souza", email: "j@x.com", telefone: "(11) 98765-4321", cpf: "529.982.247-25", papel: "testemunha" as const };
+    expect(validarSignatarios([base])[0]).toMatchObject({ papel: "testemunha", cpf: "52998224725", telefone: "11987654321" });
+    expect(() => validarSignatarios([{ ...base, telefone: "" }])).toThrow(/testemunha.*WhatsApp/);
+    expect(() => validarSignatarios([{ ...base, cpf: "" }])).toThrow(/testemunha.*CPF válido/);
+    expect(() => validarSignatarios([{ ...base, cpf: "529.982.247-24" }])).toThrow(/CPF válido/);
+    expect(() => validarSignatarios([{ ...base, email: "" }])).toThrow(/e-mail/);
   });
 
   it("confere quem assina: nome e sobrenome, e-mail, sem repetir", () => {

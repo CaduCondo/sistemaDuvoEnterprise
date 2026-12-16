@@ -140,17 +140,22 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       const documentoId: string = doc?.data?.id;
       if (!documentoId) throw new ErroProvedorAssinatura("A Clicksign não devolveu o id do documento.", undefined, doc);
 
+      const semWhatsApp: string[] = [];
       for (const s of pedido.signatarios) {
         const cpf = cpfFormatado(s.cpf);
         const celular = celularNacional(s.telefone);
-        const porWhats = s.canal === "whatsapp";
+        const temEmail = !!s.email;
+        // A Clicksign aceita UM canal por tipo de aviso. Regra do sistema (16/dez/2026): o link
+        // para assinar vai por e-mail e o WhatsApp recebe o aviso do documento assinado.
+        // Sem e-mail (ou canal whatsapp pedido) o link vai pelo WhatsApp.
+        const porWhats = s.canal === "whatsapp" || !temEmail;
         if (porWhats && !celular) throw new ErroProvedorAssinatura(`${s.nome}: informe o celular com DDD para enviar pelo WhatsApp.`);
-        const sig = await criarSignatario(envelopeId, s, {
+        const corpoSignatario = (usaWhatsApp: boolean) => ({
           data: {
             type: "signers",
             attributes: {
               name: s.nome,
-              ...(s.email ? { email: s.email } : {}),
+              ...(temEmail ? { email: s.email } : {}),
               ...(celular ? { phone_number: celular } : {}),
               // Sem CPF (ex.: testemunha sem cadastro) a Clicksign pede na hora de assinar.
               has_documentation: !!cpf,
@@ -158,15 +163,27 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
               refusable: true,
               communicate_events: {
                 // WhatsApp precisa do recurso liberado no plano (Plus ou acima). Sem
-                // liberação a Clicksign recusa aqui e a mensagem aparece na tela.
+                // liberação a Clicksign recusa aqui; nos casos "extra" tentamos de novo sem ele.
                 signature_request: porWhats ? "whatsapp" : "email",
                 // Lembrete só existe por e-mail; sem e-mail, desliga.
-                signature_reminder: s.email ? "email" : "none",
-                document_signed: s.email ? "email" : "whatsapp",
+                signature_reminder: temEmail ? "email" : "none",
+                document_signed: !temEmail ? "whatsapp" : celular && usaWhatsApp ? "whatsapp" : "email",
               },
             },
           },
         });
+        let sig: any;
+        if (!porWhats && celular) {
+          try {
+            sig = await criarSignatario(envelopeId, s, corpoSignatario(true));
+          } catch (e: any) {
+            if (!(e instanceof ErroProvedorAssinatura) || (e.status !== 422 && e.status !== 403)) throw e;
+            semWhatsApp.push(s.nome);
+            sig = await criarSignatario(envelopeId, s, corpoSignatario(false));
+          }
+        } else {
+          sig = await criarSignatario(envelopeId, s, corpoSignatario(false));
+        }
         const signerId: string = sig?.data?.id;
         const rel = {
           document: { data: { type: "documents", id: documentoId } },
@@ -189,6 +206,9 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       // fica "em andamento" e nenhum e-mail/WhatsApp sai (foi o que aconteceu no 1º teste, 16/dez/2026).
       // Se falhar aqui o envelope já existe; guardamos o motivo e a tela oferece "Reenviar notificação".
       const notificacao = await notificarEnvelope(envelopeId, pedido.mensagem);
+      if (semWhatsApp.length > 0) {
+        notificacao.mensagem += ` O WhatsApp não foi usado para ${semWhatsApp.join(", ")} (o plano da Clicksign não libera WhatsApp ou o número foi recusado); o link foi só por e-mail.`;
+      }
 
       return { envelopeId, documentoId, notificacao, bruto: { envelope: env?.data, documento: doc?.data } };
     },

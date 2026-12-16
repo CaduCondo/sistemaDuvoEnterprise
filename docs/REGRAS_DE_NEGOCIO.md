@@ -1812,11 +1812,16 @@ decidir o que fazer. Isso foi corrigido:
 1. Crie a locação normalmente. O contrato em PDF vai sozinho para os Anexos.
 2. Abra a locação (olhinho ou editar). Embaixo dos Anexos aparece o bloco
    **"Assinatura digital do contrato"**.
-3. Clique em **Enviar para assinatura**. A janela já traz o **locador** e o(s)
-   **locatário(s)** com nome, e-mail e celular do cadastro. Para cada pessoa
-   escolha **E-mail** ou **WhatsApp** (no WhatsApp, o celular com DDD é
-   obrigatório e o e-mail é opcional). Corrija o que precisar e use **Incluir
-   testemunha** se quiser testemunhas.
+3. Clique em **Enviar para assinatura** (no bloco da locação **ou** direto na tela
+   do contrato, o botão azul entre **Baixar PDF** e **Fechar**). A janela já
+   traz o **locador** e o(s) **locatário(s)** com nome, e-mail e WhatsApp do
+   cadastro. Não há mais escolha de canal nem campo de CPF: o **link para
+   assinar vai por e-mail** e, quem tem celular, também recebe o **WhatsApp**.
+   Para corrigir um dado do inquilino, use o link pequeno **Cadastro Inquilino**
+   ao lado da lixeira (só nas linhas dos locatários).
+   **Incluir testemunha** (até 2): **nome, e-mail, WhatsApp e CPF são todos
+   obrigatórios**. Antes de enviar, o sistema **refaz o contrato** colocando os
+   dados da(s) testemunha(s) nos espaços "1)" e "2)" e troca o PDF nos Anexos.
 4. Clique em **Enviar**. O sistema cria o contrato na Clicksign e, **em seguida,
    pede para ela avisar cada pessoa** (e-mail ou WhatsApp). O bloco mostra em
    verde "Solicitação de assinatura enviada para X de Y pessoas". Se o aviso
@@ -1838,12 +1843,17 @@ decidir o que fazer. Isso foi corrigido:
   situação: quem vê locações.
 - Um envio de cada vez: para mandar de novo, primeiro **Cancelar envio**.
 - Cada pessoa precisa de nome e sobrenome e de um e-mail válido; o mesmo e-mail
-  não pode aparecer duas vezes.
-- O **CPF** de cada pessoa aparece na janela de envio (vem do cadastro) e pode
-  ser corrigido ali. É opcional, mas se estiver preenchido precisa ser um CPF
-  **válido** (a Clicksign confere os dígitos). CPF errado fica em vermelho, o
-  botão Enviar trava e o aviso diz de quem é. Se a Clicksign recusar algum dado,
-  o aviso diz a pessoa e o campo (CPF, celular, e-mail...).
+  não pode aparecer duas vezes. Campo errado fica em vermelho e o botão Enviar
+  trava até corrigir.
+- O **CPF** do locador e dos inquilinos vem do cadastro e **não aparece** na
+  janela. Se o do cadastro estiver com dígitos errados, ele simplesmente não é
+  enviado (a Clicksign pede na hora de assinar); corrija em Cadastro Inquilino.
+  Da **testemunha** o CPF é obrigatório e precisa ser válido. Se a Clicksign
+  recusar algum dado, o aviso diz a pessoa e o campo.
+- **Um canal por aviso (limite da Clicksign):** ela só aceita um canal para o
+  pedido de assinatura. Por isso o **link vai por e-mail** e o **WhatsApp
+  recebe o aviso de documento assinado**. Sem WhatsApp liberado no plano, o
+  sistema envia só por e-mail e avisa isso em verde no bloco da assinatura.
 - Com o **modo teste** ligado, a assinatura **não tem valor jurídico** (serve
   para testar). O bloco mostra a etiqueta "teste".
 - **WhatsApp**: só funciona se o plano da Clicksign incluir o WhatsApp (plano

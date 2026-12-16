@@ -46,6 +46,8 @@ export interface SignatarioTela {
   telefone?: string | null;
   canal?: CanalEnvio;
   cpf?: string | null;
+  /** Id do inquilino no cadastro (só nos locatários): para o link "Cadastro Inquilino". */
+  tenantId?: string;
   papel: PapelSignatario;
   situacao?: "pendente" | "assinou" | "recusou";
 }

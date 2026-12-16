@@ -38,6 +38,14 @@ A ação `notificar` da rota `/api/rentals/[id]/assinatura` refaz só esse passo
 A API não devolve link de assinatura por pessoa. Não está documentado se o
 sandbox entrega e-mail/WhatsApp.
 
+### Canais e testemunhas (16/dez/2026)
+Clicksign: `communicate_events.signature_request` aceita UM valor. Usamos `email`
+para o link e `document_signed: whatsapp` quando há celular (se a Clicksign
+recusar, repete o signatário só com e-mail e avisa). Testemunhas (até 2) entram
+no contrato (`DadosContrato.testemunhas`): `regravarContratoComTestemunhas`
+(navegador) refaz o PDF e troca o anexo `contract` antes do envio.
+A janela de envio é `EnviarAssinaturaDialog` (locação e tela do contrato).
+
 ### Texto do e-mail
 `src/lib/assinatura/mensagem.ts` monta a mensagem (texto simples, assinatura do
 locador com celular do cadastro). Vai em `message` do `POST .../notifications`
