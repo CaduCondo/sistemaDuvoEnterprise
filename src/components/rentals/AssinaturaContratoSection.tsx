@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, PenLine, RefreshCw, Send, Trash2, Plus, Ban } from "lucide-react";
+import { Loader2, PenLine, RefreshCw, Send, Ban } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { NOME_NA_TELA, SITUACAO_NA_TELA, type PapelSignatario, type SituacaoEnvelope } from "@/lib/assinatura/tipos";
 import {
   acaoAssinaturaLocacao,
   buscarAssinaturaLocacao,
   type EnvioAssinatura,
-  type SignatarioTela,
   type SituacaoAssinaturaLocacao,
 } from "@/services/assinaturaService";
 import type { Attachment } from "@/types";
-import { cpfValido } from "@/lib/documentoFiscal";
+import { EnviarAssinaturaDialog } from "@/components/rentals/EnviarAssinaturaDialog";
 
 /**
  * Bloco "Assinatura digital" no cadastro da locação (issue #180).
@@ -51,15 +48,16 @@ interface Props {
   rentalId: string;
   /** Avisa o formulário quando o PDF assinado entrou nos anexos (para não sumir ao salvar). */
   onAnexoAssinado?: (anexo: Attachment) => void;
+  /** O contrato foi refeito com as testemunhas: o formulário troca o anexo antigo da lista. */
+  onContratoAtualizado?: (anexo: Attachment) => void;
 }
 
-export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) {
+export function AssinaturaContratoSection({ rentalId, onAnexoAssinado, onContratoAtualizado }: Props) {
   const { toast } = useToast();
   const [dados, setDados] = useState<SituacaoAssinaturaLocacao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [trabalhando, setTrabalhando] = useState<string | null>(null);
   const [abrirEnvio, setAbrirEnvio] = useState(false);
-  const [pessoas, setPessoas] = useState<SignatarioTela[]>([]);
 
   const carregar = useCallback(async () => {
     try {
@@ -91,29 +89,11 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
     }
   }
 
-  async function enviar() {
-    setTrabalhando("enviar");
-    try {
-      await acaoAssinaturaLocacao(rentalId, { acao: "enviar", signatarios: pessoas });
-      setAbrirEnvio(false);
-      await carregar();
-      toast({ title: "Contrato enviado para assinatura", description: "Cada pessoa recebe o link para assinar por e-mail ou WhatsApp." });
-    } catch (e: any) {
-      toast({ title: "Não foi possível enviar", description: e.message, variant: "destructive" });
-    } finally {
-      setTrabalhando(null);
-    }
-  }
-
   if (erro) return <p className="text-xs text-red-600" id="assinatura-locacao-erro">Assinatura digital: {erro}</p>;
   if (!dados) return null;
 
   const emAndamento = dados.envios.find((e) => e.situacao === "enviado" || e.situacao === "parcial");
   const assinado = dados.envios.find((e) => e.situacao === "assinado");
-  const cpfErro = (cpf?: string | null) => !!String(cpf || "").trim() && !cpfValido(cpf);
-  const mudarPessoa = (i: number, campo: keyof SignatarioTela, v: string) =>
-    setPessoas((l) => l.map((p, j) => (j === i ? { ...p, [campo]: v } : p)));
-
   return (
     <div className="space-y-2 rounded-md border p-3" id="assinatura-locacao">
       <div className="flex items-center justify-between gap-2">
@@ -125,10 +105,7 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
             id="assinatura-enviar-abrir"
             type="button"
             size="sm"
-            onClick={() => {
-              setPessoas(dados.sugeridos.map((s) => ({ ...s })));
-              setAbrirEnvio(true);
-            }}
+            onClick={() => setAbrirEnvio(true)}
           >
             <Send className="mr-2 h-4 w-4" /> Enviar para assinatura
           </Button>
@@ -180,7 +157,7 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
           <ul className="pl-1 space-y-0.5">
             {e.signatarios.map((s) => (
               <li key={s.email || s.telefone || s.nome}>
-                {s.situacao === "assinou" ? "✅" : s.situacao === "recusou" ? "❌" : "⏳"} {PAPEL[s.papel]}: {s.nome} ({s.canal === "whatsapp" ? `WhatsApp ${s.telefone || ""}` : s.email})
+                {s.situacao === "assinou" ? "✅" : s.situacao === "recusou" ? "❌" : "⏳"} {PAPEL[s.papel]}: {s.nome} ({[s.email, s.telefone ? `WhatsApp ${s.telefone}` : ""].filter(Boolean).join(" · ")})
               </li>
             ))}
           </ul>
@@ -194,81 +171,14 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
         </div>
       ))}
 
-      <Dialog open={abrirEnvio} onOpenChange={setAbrirEnvio}>
-        <DialogContent className="max-w-2xl" id="assinatura-enviar-dialog">
-          <DialogHeader>
-            <DialogTitle>Enviar contrato para assinatura</DialogTitle>
-            <DialogDescription>
-              Pelo {dados.provedorNome}
-              {dados.sandbox ? " em MODO TESTE (sem valor jurídico)" : ""}. Cada pessoa recebe o link para assinar por e-mail ou WhatsApp, como você escolher. Confira nome, e-mail ou celular.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 max-h-[50vh] overflow-y-auto">
-            {pessoas.map((p, i) => (
-              <div key={i} className="grid grid-cols-12 gap-2 items-end">
-                <div className="col-span-2 text-xs pb-2 font-medium">{PAPEL[p.papel]}</div>
-                <div className="col-span-3">
-                  <Input id={`assinatura-pessoa-${i}-nome`} value={p.nome} placeholder="Nome completo" onChange={(ev) => mudarPessoa(i, "nome", ev.target.value)} />
-                </div>
-                <div className="col-span-2">
-                  <select
-                    id={`assinatura-pessoa-${i}-canal`}
-                    className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
-                    value={p.canal || "email"}
-                    onChange={(ev) => mudarPessoa(i, "canal", ev.target.value)}
-                  >
-                    <option value="email">E-mail</option>
-                    <option value="whatsapp">WhatsApp</option>
-                  </select>
-                </div>
-                <div className="col-span-4">
-                  {(p.canal || "email") === "whatsapp" ? (
-                    <Input id={`assinatura-pessoa-${i}-telefone`} type="tel" value={p.telefone || ""} placeholder="Celular com DDD" onChange={(ev) => mudarPessoa(i, "telefone", ev.target.value)} />
-                  ) : (
-                    <Input id={`assinatura-pessoa-${i}-email`} type="email" value={p.email} placeholder="E-mail" onChange={(ev) => mudarPessoa(i, "email", ev.target.value)} />
-                  )}
-                </div>
-                <div className="col-span-1">
-                  <Button type="button" variant="ghost" size="icon" onClick={() => setPessoas((l) => l.filter((_, j) => j !== i))}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="col-span-2" />
-                <div className="col-span-5">
-                  <Input
-                    id={`assinatura-pessoa-${i}-cpf`}
-                    value={p.cpf || ""}
-                    placeholder="CPF (opcional)"
-                    inputMode="numeric"
-                    className={cpfErro(p.cpf) ? "border-red-500" : ""}
-                    onChange={(ev) => mudarPessoa(i, "cpf", ev.target.value)}
-                  />
-                </div>
-                <div className="col-span-5 text-xs text-red-600 pb-2" id={`assinatura-pessoa-${i}-cpf-erro`}>
-                  {cpfErro(p.cpf) ? "CPF inválido: corrija ou apague" : ""}
-                </div>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              id="assinatura-add-testemunha"
-              onClick={() => setPessoas((l) => [...l, { nome: "", email: "", telefone: null, canal: "email", cpf: null, papel: "testemunha" }])}
-            >
-              <Plus className="mr-1 h-4 w-4" /> Incluir testemunha
-            </Button>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setAbrirEnvio(false)}>
-              Voltar
-            </Button>
-            <Button type="button" id="assinatura-enviar-confirmar" onClick={enviar} disabled={trabalhando === "enviar" || pessoas.length === 0 || pessoas.some((p) => cpfErro(p.cpf))}>
-              {trabalhando === "enviar" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Enviar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <EnviarAssinaturaDialog
+        rentalId={rentalId}
+        aberto={abrirEnvio}
+        onFechar={() => setAbrirEnvio(false)}
+        dados={dados}
+        onEnviado={carregar}
+        onContratoAtualizado={onContratoAtualizado}
+      />
     </div>
   );
 }

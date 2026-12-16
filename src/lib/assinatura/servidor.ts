@@ -187,8 +187,8 @@ export async function signatariosSugeridos(rentalId: string): Promise<Signatario
     if (u) lista.push({ nome: u.name || "", email: u.email || "", telefone: u.landlord_whatsapp || u.phone || null, canal: "email", cpf: u.cpf || null, papel: "locador" });
   }
   for (const id of [loc.tenant_id, loc.second_tenant_id].filter(Boolean)) {
-    const { data: t } = await db().from("tenants").select("name, email, phone, cpf, document, document_type").eq("id", id).maybeSingle();
-    if (t) lista.push({ nome: t.name || "", email: t.email || "", telefone: t.phone || null, canal: "email", cpf: t.document_type === "cnpj" ? null : t.cpf || t.document || null, papel: "locatario" });
+    const { data: t } = await db().from("tenants").select("id, name, email, phone, cpf, document, document_type").eq("id", id).maybeSingle();
+    if (t) lista.push({ nome: t.name || "", email: t.email || "", telefone: t.phone || null, canal: "email", cpf: t.document_type === "cnpj" ? null : t.cpf || t.document || null, papel: "locatario", tenantId: t.id });
   }
   return lista;
 }
@@ -214,12 +214,17 @@ export function validarSignatarios(entrada: unknown): Signatario[] {
     const chave = email || `tel:${celular}`;
     if (vistos.has(chave)) throw new ErroProvedorAssinatura(`${email ? `O e-mail ${email}` : `O celular de ${nome}`} aparece duas vezes.`);
     vistos.add(chave);
-    // CPF é opcional, mas se vier tem que ser válido: a Clicksign confere os dígitos e recusa
-    // com "documentation inválido" (visto no DEV em 15/dez/2026 com um CPF de cadastro errado).
-    const cpf = String(s?.cpf || "").replace(/\D/g, "");
-    if (cpf && !cpfValido(cpf)) {
-      throw new ErroProvedorAssinatura(`${nome}: CPF inválido. Corrija o CPF (no cadastro ou na janela de envio) ou apague o campo.`);
+    // Testemunha: nome, e-mail, WhatsApp e CPF são obrigatórios (os dados entram no contrato).
+    // Locador e inquilinos: o CPF vem do cadastro e a tela nem mostra o campo; se o do cadastro
+    // estiver com dígitos errados, ele simplesmente não é enviado (a Clicksign recusaria o envio
+    // inteiro com "documentation inválido", visto no DEV em 15/dez/2026).
+    const cpfBruto = String(s?.cpf || "").replace(/\D/g, "");
+    if (papel === "testemunha") {
+      if (!celular) throw new ErroProvedorAssinatura(`${nome} (testemunha): informe o WhatsApp com DDD.`);
+      if (!cpfValido(cpfBruto)) throw new ErroProvedorAssinatura(`${nome} (testemunha): informe um CPF válido.`);
+      if (!EMAIL_OK.test(email)) throw new ErroProvedorAssinatura(`${nome} (testemunha): informe o e-mail.`);
     }
+    const cpf = cpfBruto && cpfValido(cpfBruto) ? cpfBruto : "";
     return { nome: nome.slice(0, 120), email, telefone: celular, canal, cpf: cpf || null, papel };
   });
 }

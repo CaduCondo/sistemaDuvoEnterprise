@@ -1301,6 +1301,7 @@ export const RentalFormDialog = memo(function RentalFormDialog({
           {rental?.id && (
             <AssinaturaContratoSection
               rentalId={rental.id}
+              onContratoAtualizado={(anexo) => setAttachments((lista) => [...lista.filter((a) => a.category !== "contract"), anexo])}
               onAnexoAssinado={(anexo) =>
                 // O PDF assinado entra nos anexos pelo servidor; aqui só garante que
                 // ele está na lista do formulário, para não sumir se a locação for salva.

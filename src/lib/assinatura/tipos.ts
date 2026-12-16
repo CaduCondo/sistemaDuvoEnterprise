@@ -66,6 +66,8 @@ export interface Signatario {
   /** Só números ou formatado; opcional (testemunha pode não ter). */
   cpf?: string | null;
   papel: PapelSignatario;
+  /** Id do inquilino no cadastro (só para a tela montar o link "Cadastro Inquilino"). */
+  tenantId?: string;
 }
 
 /** Situação de cada pessoa. */
