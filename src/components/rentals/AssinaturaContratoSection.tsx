@@ -77,14 +77,15 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
     void carregar();
   }, [carregar]);
 
-  async function acao(envio: EnvioAssinatura, tipo: "atualizar" | "cancelar") {
+  async function acao(envio: EnvioAssinatura, tipo: "atualizar" | "cancelar" | "notificar") {
     setTrabalhando(`${tipo}-${envio.id}`);
     try {
       await acaoAssinaturaLocacao(rentalId, { acao: tipo, envioId: envio.id });
       await carregar();
       if (tipo === "cancelar") toast({ title: "Envio cancelado" });
+      if (tipo === "notificar") toast({ title: "Notificação reenviada", description: "Confira o aviso no bloco da assinatura." });
     } catch (e: any) {
-      toast({ title: tipo === "cancelar" ? "Não foi possível cancelar" : "Não foi possível atualizar", description: e.message, variant: "destructive" });
+      toast({ title: tipo === "cancelar" ? "Não foi possível cancelar" : tipo === "notificar" ? "Não foi possível reenviar" : "Não foi possível atualizar", description: e.message, variant: "destructive" });
     } finally {
       setTrabalhando(null);
     }
@@ -162,6 +163,12 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
                   <span className="ml-1">Atualizar situação</span>
                 </Button>
               )}
+              {dados.podeEnviar && e.provedor === "clicksign" && (e.situacao === "enviado" || e.situacao === "parcial") && (
+                <Button type="button" size="sm" variant="ghost" className="h-7" id="assinatura-notificar" onClick={() => acao(e, "notificar")} disabled={!!trabalhando}>
+                  {trabalhando === `notificar-${e.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
+                  <span className="ml-1">Reenviar notificação</span>
+                </Button>
+              )}
               {dados.podeEnviar && (e.situacao === "enviado" || e.situacao === "parcial") && (
                 <Button type="button" size="sm" variant="ghost" className="h-7 text-red-600" id="assinatura-cancelar" onClick={() => acao(e, "cancelar")} disabled={!!trabalhando}>
                   <Ban className="h-3 w-3" />
@@ -182,7 +189,8 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
               Abrir contrato assinado
             </a>
           )}
-          {e.erro && <p className="text-red-600">{e.erro}</p>}
+          {e.notificacao?.ok && <p className="text-green-700" id="assinatura-notificacao">{e.notificacao.mensagem}</p>}
+          {e.erro && <p className="text-red-600" id="assinatura-aviso-erro">{e.erro}</p>}
         </div>
       ))}
 

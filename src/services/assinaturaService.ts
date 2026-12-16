@@ -59,6 +59,7 @@ export interface EnvioAssinatura {
   anexoAssinadoId: string | null;
   anexoAssinado?: { id: string; name: string; url: string; type: string; category: string; uploadedAt: string } | null;
   erro: string | null;
+  notificacao?: { ok: boolean; mensagem: string; notificados?: number; total?: number } | null;
   enviadoPor: string | null;
   criadoEm: string;
   atualizadoEm: string;
@@ -79,5 +80,5 @@ export const buscarAssinaturaLocacao = (rentalId: string): Promise<SituacaoAssin
 
 export const acaoAssinaturaLocacao = (
   rentalId: string,
-  corpo: { acao: "enviar"; signatarios: SignatarioTela[]; mensagem?: string } | { acao: "atualizar" | "cancelar"; envioId: string }
+  corpo: { acao: "enviar"; signatarios: SignatarioTela[]; mensagem?: string } | { acao: "atualizar" | "cancelar" | "notificar"; envioId: string }
 ): Promise<{ envio: EnvioAssinatura }> => chamar(`/api/rentals/${rentalId}/assinatura`, { method: "POST", body: JSON.stringify(corpo) });

@@ -1817,8 +1817,11 @@ decidir o que fazer. Isso foi corrigido:
    escolha **E-mail** ou **WhatsApp** (no WhatsApp, o celular com DDD é
    obrigatório e o e-mail é opcional). Corrija o que precisar e use **Incluir
    testemunha** se quiser testemunhas.
-4. Clique em **Enviar**. Cada pessoa recebe a mensagem da Clicksign com o link
-   para assinar, no canal escolhido.
+4. Clique em **Enviar**. O sistema cria o contrato na Clicksign e, **em seguida,
+   pede para ela avisar cada pessoa** (e-mail ou WhatsApp). O bloco mostra em
+   verde "Solicitação de assinatura enviada para X de Y pessoas". Se o aviso
+   não sair, aparece uma mensagem em vermelho dizendo o motivo e o botão
+   **Reenviar notificação** tenta de novo (sem criar outro contrato).
 5. O bloco mostra a situação: **Enviado** → **Assinado parcialmente** →
    **Assinado por todos** (ou **Recusado** / **Cancelado**), e quem já assinou
    (✅), quem falta (⏳) e quem recusou (❌).
@@ -1851,6 +1854,15 @@ decidir o que fazer. Isso foi corrigido:
 - Quem recebe por WhatsApp sem e-mail não aparece "assinou" individualmente
   enquanto os outros não terminam: o sistema só marca quando a Clicksign
   encerra o envelope (todos assinaram).
+- **Link de assinatura**: a Clicksign não devolve o link de cada pessoa pela
+  API, então o sistema não consegue mostrá-lo na tela. O link chega no e-mail
+  ou WhatsApp de cada um; também dá para ver o contrato e os signatários no
+  painel da Clicksign (sandbox.clicksign.com no modo teste).
+- **Modo teste (sandbox)**: a Clicksign não documenta se o sandbox entrega de
+  verdade os e-mails/WhatsApp. Se o aviso aparecer em verde no sistema e mesmo
+  assim nada chegar, o envio está certo e a limitação é do sandbox; para
+  conferir de ponta a ponta é preciso o plano real (o aviso também depende da
+  liberação do recurso na conta: 403/503 aparecem na tela).
 - Um envio continua na plataforma em que foi feito, mesmo se depois a escolha
   em Configurações mudar.
 

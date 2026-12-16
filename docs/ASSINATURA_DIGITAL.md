@@ -28,6 +28,16 @@ Start; WhatsApp só no Plus/Automação; teste grátis de 14 dias com 5 document
 | `src/pages/api/rentals/[id]/assinatura.ts` | Situação, enviar, atualizar, cancelar de uma locação |
 | `supabase/migrations/20261210120000_assinatura_digital.sql` | `signature_settings` (1 linha) e `contract_signatures` (cada envio), RLS ligado sem política |
 
+## Clicksign: o passo do aviso
+
+Criar e ativar o envelope (`PATCH status=running`) **não avisa ninguém**. Depois
+é preciso `POST /envelopes/{id}/notifications` (passo 7 do tutorial deles). A
+resposta traz `summary` com `notified` por signatário; guardamos em
+`contract_signatures.provider_data.notificacao` e, se falhar, em `error_message`.
+A ação `notificar` da rota `/api/rentals/[id]/assinatura` refaz só esse passo.
+A API não devolve link de assinatura por pessoa. Não está documentado se o
+sandbox entrega e-mail/WhatsApp.
+
 ## Segurança
 
 - **Credenciais**: digitadas na aba (decisão do Cadu, 10/dez/2026), gravadas em

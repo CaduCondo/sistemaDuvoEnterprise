@@ -2,6 +2,7 @@ import {
   type ProvedorAssinatura,
   type PedidoEnvio,
   type SituacaoConsultada,
+  type ResultadoNotificacao,
   type SituacaoSignatario,
   type PapelSignatario,
   ErroProvedorAssinatura,
@@ -21,7 +22,8 @@ import {
  *   2. POST /envelopes/{id}/documents          sobe o PDF (base64)
  *   3. POST /envelopes/{id}/signers            1 vez por pessoa
  *   4. POST /envelopes/{id}/requirements       2 por pessoa: qualificação (papel) e autenticação (e-mail ou WhatsApp)
- *   5. PATCH /envelopes/{id} status=running    ativa -- a Clicksign manda o e-mail ou WhatsApp para cada um
+ *   5. PATCH /envelopes/{id} status=running    ativa (NÃO avisa ninguém)
+ *   6. POST /envelopes/{id}/notifications      avisa cada pessoa por e-mail ou WhatsApp (conforme `signature_request`)
  *
  * Autenticação: cabeçalho `Authorization: <token>` (sem "Bearer").
  * Sandbox: sandbox.clicksign.com  |  Produção: app.clicksign.com
@@ -63,6 +65,27 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       );
     }
     return lerResposta(resp, "Clicksign");
+  }
+
+  /** Dispara a solicitação de assinatura para todos do envelope (POST /envelopes/{id}/notifications). */
+  async function notificarEnvelope(envelopeId: string): Promise<ResultadoNotificacao> {
+    try {
+      const r = await chamar("POST", `/envelopes/${envelopeId}/notifications`, { data: { type: "notifications" } });
+      const resumo: any[] = r?.data?.attributes?.summary || [];
+      const total = resumo.length;
+      const notificados = resumo.filter((x) => x?.notified).length;
+      if (total && notificados < total) {
+        return { ok: false, notificados, total, mensagem: `A Clicksign avisou ${notificados} de ${total} pessoas. Use "Reenviar notificação" ou confira os dados de quem faltou.` };
+      }
+      return { ok: true, notificados, total, mensagem: total ? `Solicitação de assinatura enviada para ${notificados} de ${total} pessoas.` : "Solicitação de assinatura enviada." };
+    } catch (e: any) {
+      const motivo = e?.message || String(e);
+      const semLiberacao = e instanceof ErroProvedorAssinatura && (e.status === 403 || e.status === 503);
+      return {
+        ok: false,
+        mensagem: `O contrato foi criado na Clicksign, mas o aviso às pessoas NÃO saiu: ${motivo}${semLiberacao ? " Pode ser recurso de notificação não liberado nesta conta: peça a ativação para ajuda@clicksign.com." : ""}`,
+      };
+    }
   }
 
   /** Cria o signatário e, se a Clicksign recusar (422), diz QUAL pessoa e QUAL campo está errado. */
@@ -162,7 +185,12 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
         data: { id: envelopeId, type: "envelopes", attributes: { status: "running" } },
       });
 
-      return { envelopeId, documentoId, bruto: { envelope: env?.data, documento: doc?.data } };
+      // Passo 7 do guia da Clicksign: ATIVAR NÃO AVISA ninguém. Sem esta chamada o envelope
+      // fica "em andamento" e nenhum e-mail/WhatsApp sai (foi o que aconteceu no 1º teste, 16/dez/2026).
+      // Se falhar aqui o envelope já existe; guardamos o motivo e a tela oferece "Reenviar notificação".
+      const notificacao = await notificarEnvelope(envelopeId);
+
+      return { envelopeId, documentoId, notificacao, bruto: { envelope: env?.data, documento: doc?.data } };
     },
 
     async consultar(envelopeId, documentoId) {
@@ -186,6 +214,10 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       const resp = await fetchComTempo(url, {}, 60_000);
       if (!resp.ok) throw new ErroProvedorAssinatura(`Não consegui baixar o PDF assinado da Clicksign (${resp.status}).`);
       return Buffer.from(await resp.arrayBuffer());
+    },
+
+    async notificar(envelopeId) {
+      return notificarEnvelope(envelopeId);
     },
 
     async cancelar(envelopeId, _motivo) {

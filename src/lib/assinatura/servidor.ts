@@ -144,6 +144,7 @@ export function envioParaTela(l: any) {
     signatarios: l.signers,
     anexoAssinadoId: l.signed_attachment_id,
     erro: l.error_message,
+    notificacao: l.provider_data?.notificacao ?? null,
     enviadoPor: l.sent_by_name,
     criadoEm: l.created_at,
     atualizadoEm: l.updated_at,
@@ -270,7 +271,9 @@ export async function enviarContrato(params: { rentalId: string; signatarios: un
       status: "enviado",
       signers: signatarios.map((s) => ({ ...s, situacao: "pendente" })),
       source_attachment_id: contrato.id ?? null,
-      provider_data: provedor.nome === "simulado" ? { situacao: "enviado" } : {},
+      provider_data: provedor.nome === "simulado" ? { situacao: "enviado" } : { notificacao: r.notificacao ?? null },
+      // Aviso que não saiu fica visível na tela (e o botão "Reenviar notificação" resolve).
+      error_message: r.notificacao && !r.notificacao.ok ? r.notificacao.mensagem : null,
       sent_by: params.userId,
       sent_by_name: params.userName,
     })
@@ -362,6 +365,26 @@ export async function atualizarEnvioPorId(rentalId: string, envioId: string) {
   const envio = await lerEnvio(envioId, rentalId);
   if (!envio) throw new ErroProvedorAssinatura("Envio não encontrado.");
   return atualizarEnvio(envio);
+}
+
+/** Botão "Reenviar notificação": dispara de novo o aviso (e-mail/WhatsApp) de um envio em andamento. */
+export async function notificarEnvio(rentalId: string, envioId: string) {
+  const envio = await lerEnvio(envioId, rentalId);
+  if (!envio) throw new ErroProvedorAssinatura("Envio não encontrado.");
+  if (envio.status !== "enviado" && envio.status !== "parcial") throw new ErroProvedorAssinatura("Só dá para reenviar a notificação de um envio em andamento.");
+  const config = await lerConfig();
+  const provedor = provedorDoEnvio(config, envio);
+  if (!provedor.notificar) throw new ErroProvedorAssinatura("Este provedor avisa as pessoas sozinho; não precisa reenviar.");
+  const n = await provedor.notificar(envio.envelope_id);
+  await db()
+    .from("contract_signatures")
+    .update({
+      provider_data: { ...(envio.provider_data || {}), notificacao: n },
+      error_message: n.ok ? null : n.mensagem,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", envio.id);
+  return lerEnvio(envio.id);
 }
 
 export async function cancelarEnvio(rentalId: string, envioId: string) {

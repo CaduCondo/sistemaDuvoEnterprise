@@ -117,12 +117,67 @@ describe("Clicksign", () => {
       "POST /envelopes/env1/requirements",
       "POST /envelopes/env1/requirements",
       "PATCH /envelopes/env1",
+      "POST /envelopes/env1/notifications",
     ]);
+    expect(chamadas[6].corpo).toEqual({ data: { type: "notifications" } });
     expect(chamadas[1].corpo.data.attributes.content_base64).toMatch(/^data:application\/pdf;base64,/);
     expect(chamadas[2].corpo.data.attributes.documentation).toBe("529.982.247-24");
     expect(chamadas[3].corpo.data.attributes).toEqual({ action: "agree", role: "lessee" });
     expect(chamadas[4].corpo.data.attributes).toEqual({ action: "provide_evidence", auth: "email" });
     expect(chamadas[5].corpo.data.attributes.status).toBe("running");
+  });
+
+  it("aviso às pessoas: resumo parcial vira ok:false dizendo quantas foram avisadas", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/notifications")) {
+        return new Response(JSON.stringify({ data: { attributes: { summary: [{ signer_id: "a", notified: true }, { signer_id: "b", notified: false }] } } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: { id: "i" } }), { status: 201 });
+    }));
+    const r = await criarClicksign({ token: "t" }, true).enviar({
+      titulo: "C", nomeArquivo: "c.pdf", pdf: Buffer.from("%PDF"),
+      signatarios: [{ nome: "Maria Silva", email: "m@x.com", papel: "locatario" }],
+    });
+    expect(r.notificacao).toMatchObject({ ok: false, notificados: 1, total: 2 });
+    expect(r.notificacao!.mensagem).toMatch(/1 de 2/);
+  });
+
+  it("aviso às pessoas: todos avisados = ok:true", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/notifications")) {
+        return new Response(JSON.stringify({ data: { attributes: { summary: [{ signer_id: "a", notified: true }] } } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: { id: "i" } }), { status: 201 });
+    }));
+    const r = await criarClicksign({ token: "t" }, true).enviar({
+      titulo: "C", nomeArquivo: "c.pdf", pdf: Buffer.from("%PDF"),
+      signatarios: [{ nome: "Maria Silva", email: "m@x.com", papel: "locatario" }],
+    });
+    expect(r.notificacao?.ok).toBe(true);
+  });
+
+  it("aviso às pessoas: erro 403 não derruba o envio e explica que NÃO saiu", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/notifications")) return new Response("{}", { status: 403 });
+      return new Response(JSON.stringify({ data: { id: "i" } }), { status: 201 });
+    }));
+    const r = await criarClicksign({ token: "t" }, true).enviar({
+      titulo: "C", nomeArquivo: "c.pdf", pdf: Buffer.from("%PDF"),
+      signatarios: [{ nome: "Maria Silva", email: "m@x.com", papel: "locatario" }],
+    });
+    expect(r.envelopeId).toBe("i");
+    expect(r.notificacao?.ok).toBe(false);
+    expect(r.notificacao?.mensagem).toMatch(/NÃO saiu/);
+  });
+
+  it("reenviar notificação chama POST /envelopes/{id}/notifications", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ data: { attributes: { summary: [{ notified: true }] } } }), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    const r = await criarClicksign({ token: "t" }, true).notificar!("env9");
+    const [url, init] = f.mock.calls[0] as unknown as [string, any];
+    expect(url).toBe("https://sandbox.clicksign.com/api/v3/envelopes/env9/notifications");
+    expect(init.method).toBe("POST");
+    expect(r.ok).toBe(true);
   });
 
   it("envio por WhatsApp: celular sem +55, canal whatsapp e token pelo WhatsApp", async () => {
