@@ -15,6 +15,7 @@ import {
   type SituacaoAssinaturaLocacao,
 } from "@/services/assinaturaService";
 import type { Attachment } from "@/types";
+import { cpfValido } from "@/lib/documentoFiscal";
 
 /**
  * Bloco "Assinatura digital" no cadastro da locação (issue #180).
@@ -108,6 +109,7 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
 
   const emAndamento = dados.envios.find((e) => e.situacao === "enviado" || e.situacao === "parcial");
   const assinado = dados.envios.find((e) => e.situacao === "assinado");
+  const cpfErro = (cpf?: string | null) => !!String(cpf || "").trim() && !cpfValido(cpf);
   const mudarPessoa = (i: number, campo: keyof SignatarioTela, v: string) =>
     setPessoas((l) => l.map((p, j) => (j === i ? { ...p, [campo]: v } : p)));
 
@@ -223,6 +225,20 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
+                <div className="col-span-2" />
+                <div className="col-span-5">
+                  <Input
+                    id={`assinatura-pessoa-${i}-cpf`}
+                    value={p.cpf || ""}
+                    placeholder="CPF (opcional)"
+                    inputMode="numeric"
+                    className={cpfErro(p.cpf) ? "border-red-500" : ""}
+                    onChange={(ev) => mudarPessoa(i, "cpf", ev.target.value)}
+                  />
+                </div>
+                <div className="col-span-5 text-xs text-red-600 pb-2" id={`assinatura-pessoa-${i}-cpf-erro`}>
+                  {cpfErro(p.cpf) ? "CPF inválido: corrija ou apague" : ""}
+                </div>
               </div>
             ))}
             <Button
@@ -239,7 +255,7 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado }: Props) 
             <Button type="button" variant="outline" onClick={() => setAbrirEnvio(false)}>
               Voltar
             </Button>
-            <Button type="button" id="assinatura-enviar-confirmar" onClick={enviar} disabled={trabalhando === "enviar" || pessoas.length === 0}>
+            <Button type="button" id="assinatura-enviar-confirmar" onClick={enviar} disabled={trabalhando === "enviar" || pessoas.length === 0 || pessoas.some((p) => cpfErro(p.cpf))}>
               {trabalhando === "enviar" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Enviar
             </Button>
           </DialogFooter>

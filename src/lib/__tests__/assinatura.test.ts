@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { situacaoPelasPessoas, cpfFormatado, celularNacional, PROVEDORES_NA_TELA, criarProvedor, credenciaisCompletas, ErroProvedorAssinatura } from "../assinatura";
 import { criptografar, descriptografar } from "../assinatura/cripto";
 import { hmacConfere, idsDoAviso, situacaoSimuladaDoAviso } from "../assinatura/webhook";
-import { criarClicksign, interpretarClicksign } from "../assinatura/clicksign";
+import { criarClicksign, interpretarClicksign, traduzirErroSignatario } from "../assinatura/clicksign";
 import { interpretarAutentique, criarAutentique } from "../assinatura/autentique";
 import { interpretarDocusign, montarJwtDocusign } from "../assinatura/docusign";
 
@@ -162,6 +162,57 @@ describe("Clicksign", () => {
     expect(String((f.mock.calls[0] as any[])[0])).toMatch(/^https:\/\/app\.clicksign\.com\/api\/v3/);
   });
 
+  it("422 em documentation: diz QUAL pessoa e QUAL campo (CPF) está errado", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/signers")) {
+        return new Response(JSON.stringify({ errors: [{ detail: "documentation - inválido", source: { pointer: "/data/attributes/documentation" } }] }), { status: 422 });
+      }
+      return new Response(JSON.stringify({ data: { id: "i" } }), { status: 201 });
+    }));
+    await expect(
+      criarClicksign({ token: "t" }, true).enviar({
+        titulo: "C", nomeArquivo: "c.pdf", pdf: Buffer.from("%PDF"),
+        signatarios: [{ nome: "Debora Pires", email: "d@x.com", cpf: "52998224724", canal: "email", papel: "locatario" }],
+      })
+    ).rejects.toThrow(/Debora Pires: a Clicksign recusou o campo CPF/);
+  });
+
+  it("traduz o campo mesmo quando a Clicksign só manda o texto do detalhe", () => {
+    expect(traduzirErroSignatario({ message: "x", detalhe: { errors: [{ detail: "phone_number - inválido" }] } })).toMatch(/celular/);
+    expect(traduzirErroSignatario({ message: "erro 422: algo", detalhe: {} })).toMatch(/Confira nome, CPF, e-mail e celular/);
+  });
+
+  it("sem CPF: não manda documentation e marca has_documentation=false", async () => {
+    const corpos: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {
+      if (url.endsWith("/signers")) corpos.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ data: { id: "i" } }), { status: 201 });
+    }));
+    await criarClicksign({ token: "t" }, true).enviar({
+      titulo: "C", nomeArquivo: "c.pdf", pdf: Buffer.from("%PDF"),
+      signatarios: [{ nome: "Maria Silva", email: "m@x.com", cpf: null, canal: "email", papel: "locatario" }],
+    });
+    expect(corpos[0].data.attributes.has_documentation).toBe(false);
+    expect(corpos[0].data.attributes).not.toHaveProperty("documentation");
+  });
+
+  it("503 explica que o recurso de envelopes pode não estar ativado", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    const r = await criarClicksign({ token: "t" }, true).testarConexao();
+    expect(r.ok).toBe(false);
+    expect(r.detalhe).toMatch(/ativado.*ajuda@clicksign\.com/);
+  });
+
+  it("modo teste usa o sandbox e o token vai no cabeçalho, sem Bearer e fora da URL", async () => {
+    const f = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    await criarClicksign({ token: "TOKEN-X" }, true).testarConexao();
+    const [url, init] = f.mock.calls[0] as unknown as [string, any];
+    expect(url.startsWith("https://sandbox.clicksign.com/api/v3/envelopes")).toBe(true);
+    expect(url).not.toContain("TOKEN-X");
+    expect(init.headers.Authorization).toBe("TOKEN-X");
+  });
+
   it("token recusado vira mensagem simples", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
     const r = await criarClicksign({ token: "t" }, true).testarConexao();
@@ -270,9 +321,17 @@ describe("regras do servidor", async () => {
     expect(() => validarSignatarios([{ nome: "Maria Silva", email: "", canal: "email", papel: "locatario" }])).toThrow(/e-mail inválido/);
   });
 
+  it("CPF com dígitos errados é barrado ANTES de ir para a Clicksign, dizendo de quem é", () => {
+    expect(() => validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "322.194.553-81", papel: "locatario" }])).toThrow(/Debora Pires: CPF inválido/);
+    expect(() => validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "123", papel: "locatario" }])).toThrow(/CPF inválido/);
+    // CPF vazio continua permitido (a pessoa informa ao assinar) e válido passa só com dígitos
+    expect(validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "", papel: "locatario" }])[0].cpf).toBeNull();
+    expect(validarSignatarios([{ nome: "Debora Pires", email: "d@x.com", cpf: "529.982.247-25", papel: "locatario" }])[0].cpf).toBe("52998224725");
+  });
+
   it("confere quem assina: nome e sobrenome, e-mail, sem repetir", () => {
-    const ok = validarSignatarios([{ nome: " Maria  Silva ", email: "M@X.com", cpf: "529.982.247-24", papel: "locatario" }]);
-    expect(ok).toEqual([{ nome: "Maria Silva", email: "m@x.com", telefone: null, canal: "email", cpf: "52998224724", papel: "locatario" }]);
+    const ok = validarSignatarios([{ nome: " Maria  Silva ", email: "M@X.com", cpf: "529.982.247-25", papel: "locatario" }]);
+    expect(ok).toEqual([{ nome: "Maria Silva", email: "m@x.com", telefone: null, canal: "email", cpf: "52998224725", papel: "locatario" }]);
     expect(() => validarSignatarios([])).toThrow(/pelo menos uma/);
     expect(() => validarSignatarios([{ nome: "Maria", email: "m@x.com", papel: "locador" }])).toThrow(/nome e sobrenome/);
     expect(() => validarSignatarios([{ nome: "Maria Silva", email: "", papel: "locador" }])).toThrow(/e-mail inválido/);

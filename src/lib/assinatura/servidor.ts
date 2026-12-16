@@ -18,6 +18,7 @@ import {
   type SituacaoEnvelope,
 } from "./index";
 import { celularNacional } from "./tipos";
+import { cpfValido } from "../documentoFiscal";
 import { hmacConfere, idsDoAviso, situacaoSimuladaDoAviso } from "./webhook";
 
 /**
@@ -211,8 +212,13 @@ export function validarSignatarios(entrada: unknown): Signatario[] {
     const chave = email || `tel:${celular}`;
     if (vistos.has(chave)) throw new ErroProvedorAssinatura(`${email ? `O e-mail ${email}` : `O celular de ${nome}`} aparece duas vezes.`);
     vistos.add(chave);
+    // CPF é opcional, mas se vier tem que ser válido: a Clicksign confere os dígitos e recusa
+    // com "documentation inválido" (visto no DEV em 15/dez/2026 com um CPF de cadastro errado).
     const cpf = String(s?.cpf || "").replace(/\D/g, "");
-    return { nome: nome.slice(0, 120), email, telefone: celular, canal, cpf: cpf.length === 11 ? cpf : null, papel };
+    if (cpf && !cpfValido(cpf)) {
+      throw new ErroProvedorAssinatura(`${nome}: CPF inválido. Corrija o CPF (no cadastro ou na janela de envio) ou apague o campo.`);
+    }
+    return { nome: nome.slice(0, 120), email, telefone: celular, canal, cpf: cpf || null, papel };
   });
 }
 

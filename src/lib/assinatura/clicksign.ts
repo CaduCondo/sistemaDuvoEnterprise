@@ -55,7 +55,24 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
+    if (resp.status === 503) {
+      // A própria Clicksign documenta: 503 costuma ser o recurso "envelopes" ainda não ativado na conta.
+      throw new ErroProvedorAssinatura(
+        "A Clicksign respondeu 503: o recurso de envelopes (API v3) pode não estar ativado nesta conta. Peça a ativação para ajuda@clicksign.com.",
+        503
+      );
+    }
     return lerResposta(resp, "Clicksign");
+  }
+
+  /** Cria o signatário e, se a Clicksign recusar (422), diz QUAL pessoa e QUAL campo está errado. */
+  async function criarSignatario(envelopeId: string, pessoa: { nome: string }, corpo: unknown) {
+    try {
+      return await chamar("POST", `/envelopes/${envelopeId}/signers`, corpo);
+    } catch (e: any) {
+      if (e instanceof ErroProvedorAssinatura && e.status === 422) throw new ErroProvedorAssinatura(`${pessoa.nome}: ${traduzirErroSignatario(e)}`, 422, e.detalhe);
+      throw e;
+    }
   }
 
   return {
@@ -105,7 +122,7 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
         const celular = celularNacional(s.telefone);
         const porWhats = s.canal === "whatsapp";
         if (porWhats && !celular) throw new ErroProvedorAssinatura(`${s.nome}: informe o celular com DDD para enviar pelo WhatsApp.`);
-        const sig = await chamar("POST", `/envelopes/${envelopeId}/signers`, {
+        const sig = await criarSignatario(envelopeId, s, {
           data: {
             type: "signers",
             attributes: {
@@ -212,4 +229,27 @@ export function interpretarClicksign(statusEnvelope: string, signers: any[], eve
     signatarios,
     bruto: { statusEnvelope },
   };
+}
+
+const CAMPO_NA_TELA: Record<string, string> = {
+  documentation: "CPF",
+  birthday: "data de nascimento",
+  phone_number: "celular",
+  email: "e-mail",
+  name: "nome",
+};
+
+/** Transforma o erro 422 da Clicksign em texto claro, dizendo qual campo está errado. */
+export function traduzirErroSignatario(e: { message: string; detalhe?: unknown }): string {
+  const erros: any[] = (e.detalhe as any)?.errors || [];
+  const campos = new Set<string>();
+  for (const er of erros) {
+    const ponteiro = String(er?.source?.pointer || "").split("/").pop() || "";
+    const detalhe = String(er?.detail || er?.title || "");
+    const achado = Object.keys(CAMPO_NA_TELA).find((c) => ponteiro === c || detalhe.toLowerCase().startsWith(c));
+    if (achado) campos.add(CAMPO_NA_TELA[achado]);
+  }
+  if (!campos.size) return `a Clicksign recusou os dados desta pessoa (${e.message}). Confira nome, CPF, e-mail e celular.`;
+  const lista = [...campos].join(" e ");
+  return `a Clicksign recusou o campo ${lista}. Corrija ${lista === "CPF" ? "o CPF" : `esse dado`} no cadastro ou na janela de envio.`;
 }
