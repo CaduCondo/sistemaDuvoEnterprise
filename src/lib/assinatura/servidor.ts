@@ -18,6 +18,7 @@ import {
   type SituacaoEnvelope,
 } from "./index";
 import { celularNacional } from "./tipos";
+import { montarMensagemAssinatura, remetenteDosSignatarios } from "./mensagem";
 import { cpfValido } from "../documentoFiscal";
 import { hmacConfere, idsDoAviso, situacaoSimuladaDoAviso } from "./webhook";
 
@@ -257,7 +258,7 @@ export async function enviarContrato(params: { rentalId: string; signatarios: un
     nomeArquivo,
     pdf,
     signatarios,
-    mensagem: typeof params.mensagem === "string" ? params.mensagem.slice(0, 500) : undefined,
+    mensagem: typeof params.mensagem === "string" && params.mensagem.trim() ? params.mensagem.slice(0, 1500) : montarMensagemAssinatura(remetenteDosSignatarios(signatarios)),
   });
 
   const { data, error } = await db()
@@ -375,7 +376,7 @@ export async function notificarEnvio(rentalId: string, envioId: string) {
   const config = await lerConfig();
   const provedor = provedorDoEnvio(config, envio);
   if (!provedor.notificar) throw new ErroProvedorAssinatura("Este provedor avisa as pessoas sozinho; não precisa reenviar.");
-  const n = await provedor.notificar(envio.envelope_id);
+  const n = await provedor.notificar(envio.envelope_id, montarMensagemAssinatura(remetenteDosSignatarios(Array.isArray(envio.signers) ? envio.signers : [])));
   await db()
     .from("contract_signatures")
     .update({

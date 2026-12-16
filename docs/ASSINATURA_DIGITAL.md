@@ -38,6 +38,13 @@ A ação `notificar` da rota `/api/rentals/[id]/assinatura` refaz só esse passo
 A API não devolve link de assinatura por pessoa. Não está documentado se o
 sandbox entrega e-mail/WhatsApp.
 
+### Texto do e-mail
+`src/lib/assinatura/mensagem.ts` monta a mensagem (texto simples, assinatura do
+locador com celular do cadastro). Vai em `message` do `POST .../notifications`
+(só e-mail; WhatsApp/SMS ignoram) e em `default_message` do envelope.
+`email_customization` (assunto, botão, alinhamento) e `url_customization`
+exigem liberação da conta e NÃO são usados. Logo/cores: só no painel.
+
 ## Segurança
 
 - **Credenciais**: digitadas na aba (decisão do Cadu, 10/dez/2026), gravadas em

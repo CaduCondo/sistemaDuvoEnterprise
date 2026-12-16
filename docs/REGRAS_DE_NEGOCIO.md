@@ -1854,6 +1854,16 @@ decidir o que fazer. Isso foi corrigido:
 - Quem recebe por WhatsApp sem e-mail não aparece "assinou" individualmente
   enquanto os outros não terminam: o sistema só marca quando a Clicksign
   encerra o envelope (todos assinaram).
+- **Texto do e-mail ao inquilino**: o sistema manda uma mensagem pronta (saudação,
+  instrução de como assinar e assinatura profissional com o **nome do locador,
+  "Locador e administrador" e o WhatsApp do cadastro dele**). O texto fica num
+  lugar só (`src/lib/assinatura/mensagem.ts`) e é o mesmo no envio e no
+  "Reenviar notificação". A Clicksign aceita **só texto simples** nesse campo:
+  não dá para colocar imagem/logo dentro do texto. O **logotipo e as cores** do
+  e-mail se configuram no painel da Clicksign (Configurações > Personalizar;
+  logo 240x120, PNG; exige plano Profissional ou acima). Mudar o formato do
+  e-mail por inteiro (assunto, botão) existe na API, mas depende de liberação
+  da conta pela Clicksign.
 - **Link de assinatura**: a Clicksign não devolve o link de cada pessoa pela
   API, então o sistema não consegue mostrá-lo na tela. O link chega no e-mail
   ou WhatsApp de cada um; também dá para ver o contrato e os signatários no

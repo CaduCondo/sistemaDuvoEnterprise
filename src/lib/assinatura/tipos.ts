@@ -142,7 +142,7 @@ export interface ProvedorAssinatura {
   baixarAssinado(envelopeId: string, documentoId?: string | null): Promise<Buffer>;
   cancelar(envelopeId: string, motivo: string): Promise<void>;
   /** (Re)dispara o aviso para quem ainda não assinou. Só existe nos provedores em que o envio não avisa sozinho. */
-  notificar?(envelopeId: string): Promise<ResultadoNotificacao>;
+  notificar?(envelopeId: string, mensagem?: string): Promise<ResultadoNotificacao>;
 }
 
 /**

@@ -68,9 +68,9 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
   }
 
   /** Dispara a solicitação de assinatura para todos do envelope (POST /envelopes/{id}/notifications). */
-  async function notificarEnvelope(envelopeId: string): Promise<ResultadoNotificacao> {
+  async function notificarEnvelope(envelopeId: string, mensagem?: string): Promise<ResultadoNotificacao> {
     try {
-      const r = await chamar("POST", `/envelopes/${envelopeId}/notifications`, { data: { type: "notifications" } });
+      const r = await chamar("POST", `/envelopes/${envelopeId}/notifications`, { data: { type: "notifications", ...(mensagem ? { attributes: { message: mensagem } } : {}) } });
       const resumo: any[] = r?.data?.attributes?.summary || [];
       const total = resumo.length;
       const notificados = resumo.filter((x) => x?.notified).length;
@@ -188,7 +188,7 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       // Passo 7 do guia da Clicksign: ATIVAR NÃO AVISA ninguém. Sem esta chamada o envelope
       // fica "em andamento" e nenhum e-mail/WhatsApp sai (foi o que aconteceu no 1º teste, 16/dez/2026).
       // Se falhar aqui o envelope já existe; guardamos o motivo e a tela oferece "Reenviar notificação".
-      const notificacao = await notificarEnvelope(envelopeId);
+      const notificacao = await notificarEnvelope(envelopeId, pedido.mensagem);
 
       return { envelopeId, documentoId, notificacao, bruto: { envelope: env?.data, documento: doc?.data } };
     },
@@ -216,8 +216,8 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       return Buffer.from(await resp.arrayBuffer());
     },
 
-    async notificar(envelopeId) {
-      return notificarEnvelope(envelopeId);
+    async notificar(envelopeId, mensagem) {
+      return notificarEnvelope(envelopeId, mensagem);
     },
 
     async cancelar(envelopeId, _motivo) {

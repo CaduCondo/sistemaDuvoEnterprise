@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { situacaoPelasPessoas, cpfFormatado, celularNacional, PROVEDORES_NA_TELA, criarProvedor, credenciaisCompletas, ErroProvedorAssinatura } from "../assinatura";
 import { criptografar, descriptografar } from "../assinatura/cripto";
 import { hmacConfere, idsDoAviso, situacaoSimuladaDoAviso } from "../assinatura/webhook";
+import { montarMensagemAssinatura, remetenteDosSignatarios, celularBonito } from "../assinatura/mensagem";
 import { criarClicksign, interpretarClicksign, traduzirErroSignatario } from "../assinatura/clicksign";
 import { interpretarAutentique, criarAutentique } from "../assinatura/autentique";
 import { interpretarDocusign, montarJwtDocusign } from "../assinatura/docusign";
@@ -178,6 +179,31 @@ describe("Clicksign", () => {
     expect(url).toBe("https://sandbox.clicksign.com/api/v3/envelopes/env9/notifications");
     expect(init.method).toBe("POST");
     expect(r.ok).toBe(true);
+  });
+
+  it("mensagem do e-mail: assinatura com nome, cargo e celular do locador, num lugar só", () => {
+    const rem = remetenteDosSignatarios([
+      { nome: "Maria Silva", papel: "locatario", telefone: "11911112222" },
+      { nome: "Carlos D'Uvo", papel: "locador", telefone: "+55 (21) 98765-4321" },
+    ]);
+    const m = montarMensagemAssinatura(rem);
+    expect(m).toContain("Carlos D'Uvo\nLocador e administrador\nWhatsApp: (21) 98765-4321");
+    expect(m).not.toMatch(/<|>/);
+    expect(montarMensagemAssinatura(null)).not.toContain("WhatsApp");
+    expect(celularBonito("123")).toBeNull();
+  });
+
+  it("a mensagem vai no aviso (campo message) e no reenvio", async () => {
+    const corpos: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {
+      if (url.endsWith("/notifications")) corpos.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ data: { id: "i", attributes: { summary: [{ notified: true }] } } }), { status: 201 });
+    }));
+    const p = criarClicksign({ token: "t" }, true);
+    await p.enviar({ titulo: "C", nomeArquivo: "c.pdf", pdf: Buffer.from("%PDF"), mensagem: "Olá TESTE", signatarios: [{ nome: "Maria Silva", email: "m@x.com", papel: "locatario" }] });
+    await p.notificar!("i", "Outra");
+    expect(corpos[0].data.attributes).toEqual({ message: "Olá TESTE" });
+    expect(corpos[1].data.attributes).toEqual({ message: "Outra" });
   });
 
   it("envio por WhatsApp: celular sem +55, canal whatsapp e token pelo WhatsApp", async () => {
