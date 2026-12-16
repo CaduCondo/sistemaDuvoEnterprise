@@ -1836,6 +1836,11 @@ decidir o que fazer. Isso foi corrigido:
 - Um envio de cada vez: para mandar de novo, primeiro **Cancelar envio**.
 - Cada pessoa precisa de nome e sobrenome e de um e-mail válido; o mesmo e-mail
   não pode aparecer duas vezes.
+- O **CPF** de cada pessoa aparece na janela de envio (vem do cadastro) e pode
+  ser corrigido ali. É opcional, mas se estiver preenchido precisa ser um CPF
+  **válido** (a Clicksign confere os dígitos). CPF errado fica em vermelho, o
+  botão Enviar trava e o aviso diz de quem é. Se a Clicksign recusar algum dado,
+  o aviso diz a pessoa e o campo (CPF, celular, e-mail...).
 - Com o **modo teste** ligado, a assinatura **não tem valor jurídico** (serve
   para testar). O bloco mostra a etiqueta "teste".
 - **WhatsApp**: só funciona se o plano da Clicksign incluir o WhatsApp (plano
