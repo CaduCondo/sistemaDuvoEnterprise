@@ -97,6 +97,8 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   // Agora esperamos de verdade: o aviso só abre quando nenhum diálogo está
   // mais no meio de fechar (no máximo 1,5s, para nunca sumir o aviso).
   const showAlert = useCallback((options: AlertOptions) => {
+    // Aviso sem título e sem texto não diz nada: não abre (17/dez/2026, aviso em branco no DEV).
+    if (!String(options?.title || "").trim() && !String(options?.description || "").trim()) return;
     setAlertData(options);
     abrirQuandoNadaEstiverFechando(() => setOpen(true));
   }, []);
@@ -138,12 +140,9 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
       // Agora confere até o aviso sumir de vez (no máximo 2s).
       limparQuandoTudoFechar();
 
-      // Resetar data
-      setAlertData({
-        title: "",
-        description: "",
-        type: "info",
-      });
+      // Os dados NÃO são apagados aqui: apagar fazia o aviso piscar em branco enquanto
+      // some (animação) e, se um 2º showAlert já tivesse guardado o texto dele, o aviso
+      // abria vazio. O próximo showAlert sempre troca os dados.
     }
   }, []);
 
