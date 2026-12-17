@@ -5,6 +5,7 @@ import { getAllLocations } from "./locationService";
 import { createPaymentsForRental, generateExpectedPayments } from "./paymentService";
 import { logAudit } from "./auditService";
 import { dataLocalISO } from "@/lib/dateLocal";
+import { planoDeExclusao } from "@/lib/exclusaoLocacao";
 
 let rentalsCache: { data: Rental[] | null; timestamp: number } = {
   data: null,
@@ -746,21 +747,27 @@ export const rentalService = {
     if (paidError) throw paidError;
 
     const temRecebimentosEfetivados = !!paidPayments && paidPayments.length > 0;
+    // Regra única da exclusão (#201): ver src/lib/exclusaoLocacao.ts
+    const plano = planoDeExclusao(
+      temRecebimentosEfetivados ? ["paid"] : [],
+      deletarPagos,
+    );
 
     // Os pendentes sempre saem: são cobrança futura de um contrato que
-    // deixou de existir.
+    // deixou de existir. (Com "Sim" a locação inteira é apagada logo abaixo
+    // e o CASCADE leva todos os recebimentos, de qualquer status.)
     const { error: deletePaymentsError } = await supabase
       .from("payments")
       .delete()
       .eq("rental_id", id)
-      .in("status", ["pending", "overdue"]);
+      .in("status", plano.statusApagados ?? ["pending", "overdue"]);
 
     if (deletePaymentsError) {
       console.error("❌ Erro ao deletar recebimentos pendentes:", deletePaymentsError);
       throw deletePaymentsError;
     }
 
-    if (temRecebimentosEfetivados && !deletarPagos) {
+    if (plano.arquivarLocacao) {
       // Preservar o histórico e apagar a locação é impossível (CASCADE).
       // A locação vira 'deleted': some das telas, o dinheiro fica.
       console.log(

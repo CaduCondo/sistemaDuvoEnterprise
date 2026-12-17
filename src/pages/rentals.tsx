@@ -511,7 +511,10 @@ export default function RentalsPage() {
   }, [rentalToRenew, showAlert, loadRentalsData]);
 
   // Handler para deletar locação
-  const handleDeleteRental = useCallback(async () => {
+  // #201: a escolha chega como parâmetro. Antes o handler lia o estado
+  // deleteChoices logo depois do setDeleteChoices (ainda desatualizado), e o
+  // "Sim" para apagar pagos virava "Não".
+  const handleDeleteRental = useCallback(async (apagarPagos: boolean) => {
     if (!rentalToDelete) return;
 
     try {
@@ -519,13 +522,13 @@ export default function RentalsPage() {
       // pagos, ou nao. Os PENDENTES sempre saem -- sao cobranca futura de um
       // contrato que deixou de existir. O proprio remove() cuida dos dois
       // caminhos (29/ago/2026).
-      await deleteRental(rentalToDelete.id, { deletarPagos: deleteChoices.paid });
+      await deleteRental(rentalToDelete.id, { deletarPagos: apagarPagos });
       
       // ✅ CORREÇÃO: Sincronizar status do imóvel após deletar locação
       const { syncPropertyStatus } = await import("@/services/syncPropertyStatusService");
       await syncPropertyStatus(rentalToDelete.propertyId);
 
-      const message = deleteChoices.paid
+      const message = apagarPagos
         ? "Locação e todos os recebimentos foram removidos."
         : "Locação removida. Os recebimentos já pagos foram preservados e continuam no Financeiro.";
 
@@ -550,7 +553,7 @@ export default function RentalsPage() {
         type: "error",
       });
     }
-  }, [rentalToDelete, deleteChoices, showAlert, loadRentalsData, loadAvailableData]);
+  }, [rentalToDelete, showAlert, loadRentalsData, loadAvailableData]);
 
   // Função para abrir o dialog de exclusão com validação prévia
   const handleOpenDeleteDialog = useCallback(async (rental: Rental, e: React.MouseEvent) => {
@@ -1487,7 +1490,7 @@ export default function RentalsPage() {
                   setDeleteStep(3);
                 } else {
                   setDeleteChoices({ pending: true, paid: false });
-                  handleDeleteRental();
+                  handleDeleteRental(false);
                 }
               }}
               className="w-full sm:w-auto bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -1536,7 +1539,7 @@ export default function RentalsPage() {
                 if (paymentCounts && paymentCounts.paid > 0) {
                   setDeleteStep(3); // Ir para pergunta sobre pagos
                 } else {
-                  handleDeleteRental(); // Sem pagos, deletar agora
+                  handleDeleteRental(false); // Sem pagos, deletar agora
                 }
               }}
               className="w-full sm:w-auto"
@@ -1551,7 +1554,7 @@ export default function RentalsPage() {
                 if (paymentCounts && paymentCounts.paid > 0) {
                   setDeleteStep(3); // Ir para pergunta sobre pagos
                 } else {
-                  handleDeleteRental(); // Sem pagos, deletar agora
+                  handleDeleteRental(false); // Sem pagos, deletar agora
                 }
               }}
               className="w-full sm:w-auto bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -1608,7 +1611,7 @@ export default function RentalsPage() {
               id="rentals-delete-paid-no"
               onClick={() => {
                 setDeleteChoices(prev => ({ ...prev, paid: false }));
-                handleDeleteRental();
+                handleDeleteRental(false);
               }}
               className="w-full sm:w-auto"
               variant="outline"
@@ -1619,7 +1622,7 @@ export default function RentalsPage() {
               id="rentals-delete-paid-yes"
               onClick={() => {
                 setDeleteChoices(prev => ({ ...prev, paid: true }));
-                handleDeleteRental();
+                handleDeleteRental(true);
               }}
               className="w-full sm:w-auto bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
