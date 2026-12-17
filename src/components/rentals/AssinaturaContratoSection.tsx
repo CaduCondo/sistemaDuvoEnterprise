@@ -12,6 +12,7 @@ import {
   type SituacaoAssinaturaLocacao,
 } from "@/services/assinaturaService";
 import type { Attachment } from "@/types";
+import { celularBonito } from "@/lib/assinatura/mensagem";
 import { EnviarAssinaturaDialog } from "@/components/rentals/EnviarAssinaturaDialog";
 
 /**
@@ -157,7 +158,7 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado, onContrat
           <ul className="pl-1 space-y-0.5">
             {e.signatarios.map((s) => (
               <li key={s.email || s.telefone || s.nome}>
-                {s.situacao === "assinou" ? "✅" : s.situacao === "recusou" ? "❌" : "⏳"} {PAPEL[s.papel]}: {s.nome} ({[s.email, s.telefone ? `WhatsApp ${s.telefone}` : ""].filter(Boolean).join(" · ")})
+                {s.situacao === "assinou" ? "✅" : s.situacao === "recusou" ? "❌" : "⏳"} {PAPEL[s.papel]}: {s.nome} ({[s.email, s.telefone ? `WhatsApp ${celularBonito(s.telefone) ?? s.telefone}` : ""].filter(Boolean).join(" · ")})
               </li>
             ))}
           </ul>
