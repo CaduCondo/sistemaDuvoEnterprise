@@ -37,7 +37,7 @@ export function montarMensagemAssinatura(remetente: Remetente | null): string {
     "Atenciosamente,",
   ];
   if (remetente?.nome) {
-    linhas.push("", remetente.nome, "Locador e administrador");
+    linhas.push("", remetente.nome, "Corretor imobiliário");
     const cel = celularBonito(remetente.celular);
     if (cel) linhas.push(`WhatsApp: ${cel}`);
   }

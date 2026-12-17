@@ -5,6 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { celularNacional, type PapelSignatario } from "@/lib/assinatura/tipos";
+import { celularBonito } from "@/lib/assinatura/mensagem";
+import { formatPhone } from "@/lib/masks";
 import { acaoAssinaturaLocacao, type SignatarioTela, type SituacaoAssinaturaLocacao } from "@/services/assinaturaService";
 import { cpfValido } from "@/lib/documentoFiscal";
 import { regravarContratoComTestemunhas, testemunhaParaContrato } from "@/lib/contrato/contratoComTestemunhas";
@@ -42,7 +44,7 @@ export function EnviarAssinaturaDialog({ rentalId, aberto, onFechar, dados, onEn
   const [enviando, setEnviando] = useState<string | null>(null);
 
   useEffect(() => {
-    if (aberto) setPessoas(dados.sugeridos.map((s) => ({ ...s })));
+    if (aberto) setPessoas(dados.sugeridos.map((s) => ({ ...s, telefone: celularBonito(s.telefone) ?? s.telefone ?? null })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
 
@@ -97,7 +99,7 @@ export function EnviarAssinaturaDialog({ rentalId, aberto, onFechar, dados, onEn
                 <Input id={`assinatura-pessoa-${i}-email`} type="email" value={p.email} placeholder="E-mail" className={borda(emailRuim(p) && !!p.email)} onChange={(ev) => mudar(i, "email", ev.target.value)} />
               </div>
               <div className="col-span-2">
-                <Input id={`assinatura-pessoa-${i}-telefone`} type="tel" value={p.telefone || ""} placeholder="WhatsApp" className={borda(zapRuim(p) && !!p.telefone)} onChange={(ev) => mudar(i, "telefone", ev.target.value)} />
+                <Input id={`assinatura-pessoa-${i}-telefone`} type="tel" value={p.telefone || ""} placeholder="WhatsApp" className={borda(zapRuim(p) && !!p.telefone)} onChange={(ev) => mudar(i, "telefone", formatPhone(ev.target.value))} />
               </div>
               <div className="col-span-2 flex items-center justify-end gap-1">
                 {p.papel === "locatario" && p.tenantId && (

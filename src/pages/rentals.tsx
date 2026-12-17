@@ -514,8 +514,12 @@ export default function RentalsPage() {
   // #201: a escolha chega como parâmetro. Antes o handler lia o estado
   // deleteChoices logo depois do setDeleteChoices (ainda desatualizado), e o
   // "Sim" para apagar pagos virava "Não".
+  // Trava contra clique duplo: a 2ª chamada não achava mais a locação (erro 406 no
+  // console) e pedia um 2º aviso, que abria EM BRANCO depois do 1º (visto no DEV em 17/dez/2026).
+  const apagandoLocacaoRef = useRef(false);
   const handleDeleteRental = useCallback(async (apagarPagos: boolean) => {
-    if (!rentalToDelete) return;
+    if (!rentalToDelete || apagandoLocacaoRef.current) return;
+    apagandoLocacaoRef.current = true;
 
     try {
       // A escolha do usuario e uma so: apagar tambem os recebimentos ja
@@ -552,6 +556,8 @@ export default function RentalsPage() {
         description: "Não foi possível remover a locação.",
         type: "error",
       });
+    } finally {
+      apagandoLocacaoRef.current = false;
     }
   }, [rentalToDelete, showAlert, loadRentalsData, loadAvailableData]);
 
