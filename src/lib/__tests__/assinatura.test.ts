@@ -187,7 +187,7 @@ describe("Clicksign", () => {
       { nome: "Carlos D'Uvo", papel: "locador", telefone: "+55 (21) 98765-4321" },
     ]);
     const m = montarMensagemAssinatura(rem);
-    expect(m).toContain("Carlos D'Uvo\nLocador e administrador\nWhatsApp: (21) 98765-4321");
+    expect(m).toContain("Carlos D'Uvo\nCorretor imobiliário\nWhatsApp: (21) 98765-4321");
     expect(m).not.toMatch(/<|>/);
     expect(montarMensagemAssinatura(null)).not.toContain("WhatsApp");
     expect(celularBonito("123")).toBeNull();

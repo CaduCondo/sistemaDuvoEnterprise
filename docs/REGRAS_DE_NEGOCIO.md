@@ -1866,7 +1866,7 @@ decidir o que fazer. Isso foi corrigido:
   encerra o envelope (todos assinaram).
 - **Texto do e-mail ao inquilino**: o sistema manda uma mensagem pronta (saudação,
   instrução de como assinar e assinatura profissional com o **nome do locador,
-  "Locador e administrador" e o WhatsApp do cadastro dele**). O texto fica num
+  "Corretor imobiliário" e o WhatsApp do cadastro dele**). O texto fica num
   lugar só (`src/lib/assinatura/mensagem.ts`) e é o mesmo no envio e no
   "Reenviar notificação". A Clicksign aceita **só texto simples** nesse campo:
   não dá para colocar imagem/logo dentro do texto. O **logotipo e as cores** do
