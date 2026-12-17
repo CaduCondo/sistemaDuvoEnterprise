@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useRef } from "react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -96,9 +96,21 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   // Visto em produção ao criar imóvel e no smoke do run #115 (caução).
   // Agora esperamos de verdade: o aviso só abre quando nenhum diálogo está
   // mais no meio de fechar (no máximo 1,5s, para nunca sumir o aviso).
+  //
+  // 17/dez/2026 — "apareceu um alerta em branco": o aviso abre só depois de
+  // esperar (acima), e nesse intervalo um fechamento qualquer (limpeza de
+  // diálogos) zerava o texto -- aí o aviso abria vazio (só ícone e OK).
+  // Agora o texto fica guardado até o aviso abrir e é recolocado na hora de
+  // abrir, e o "zerar texto" não acontece enquanto há um aviso esperando.
+  const pendentesRef = useRef(0);
   const showAlert = useCallback((options: AlertOptions) => {
+    pendentesRef.current += 1;
     setAlertData(options);
-    abrirQuandoNadaEstiverFechando(() => setOpen(true));
+    abrirQuandoNadaEstiverFechando(() => {
+      pendentesRef.current -= 1;
+      setAlertData(options);
+      setOpen(true);
+    });
   }, []);
 
   /**
@@ -138,12 +150,14 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
       // Agora confere até o aviso sumir de vez (no máximo 2s).
       limparQuandoTudoFechar();
 
-      // Resetar data
-      setAlertData({
-        title: "",
-        description: "",
-        type: "info",
-      });
+      // Resetar data (só se não há outro aviso esperando para abrir)
+      if (pendentesRef.current === 0) {
+        setAlertData({
+          title: "",
+          description: "",
+          type: "info",
+        });
+      }
     }
   }, []);
 
