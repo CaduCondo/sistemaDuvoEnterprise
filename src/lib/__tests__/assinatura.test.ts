@@ -251,6 +251,19 @@ describe("Clicksign", () => {
     expect(com.html).not.toContain("Nome / CPF");
   });
 
+  it("link do contrato: devolve o assinado quando existe, senão o original", async () => {
+    let docs: any = { links: { files: { original: "https://x/orig.pdf" } } };
+    const f = vi.fn(async () => new Response(JSON.stringify({ data: docs }), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    const p = criarClicksign({ token: "t" }, true);
+    expect(await p.linkAtual!("e1", "d1")).toEqual({ url: "https://x/orig.pdf", assinado: false });
+    docs = { links: { files: { original: "https://x/orig.pdf", signed: "https://x/ass.pdf" } } };
+    expect(await p.linkAtual!("e1", "d1")).toEqual({ url: "https://x/ass.pdf", assinado: true });
+    const [url] = f.mock.calls[0] as unknown as [string];
+    expect(url).toBe("https://sandbox.clicksign.com/api/v3/envelopes/e1/documents/d1");
+    await expect(p.linkAtual!("e1", null)).rejects.toThrow(/id do documento/);
+  });
+
   it("envio por WhatsApp: celular sem +55, canal whatsapp e token pelo WhatsApp", async () => {
     const chamadas: { url: string; corpo: any }[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {

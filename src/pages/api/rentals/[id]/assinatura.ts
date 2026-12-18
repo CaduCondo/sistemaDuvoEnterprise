@@ -12,6 +12,7 @@ import {
   atualizarEnvioPorId,
   cancelarEnvio,
   notificarEnvio,
+  linkDoContrato,
   envioParaTela,
 } from "@/lib/assinatura/servidor";
 
@@ -21,6 +22,7 @@ import {
  *   POST { acao: "enviar", signatarios, mensagem? }
  *   POST { acao: "atualizar", envioId }   (botão "Atualizar situação")
  *   POST { acao: "notificar", envioId }   (botão "Reenviar notificação")
+ *   POST { acao: "link", envioId }      ("Abrir contrato na Clicksign": link temporário, só leitura)
  *   POST { acao: "cancelar", envioId }
  * Ver: qualquer perfil que vê locações. Enviar/cancelar: quem pode editar locação.
  */
@@ -58,6 +60,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           anexoAssinado: anexos.find((a: any) => a?.id === e.signed_attachment_id && a?.category === "contract_signed") || null,
         })),
       });
+    }
+
+    // Abrir o contrato na plataforma: só leitura, vale para quem vê locações.
+    if (req.body?.acao === "link") {
+      return res.status(200).json(await linkDoContrato(rentalId, String(req.body?.envioId || "")));
     }
 
     if (!hasPermission(sessao.role, "canEditRental")) return res.status(403).json({ error: "Sem permissão para enviar contrato para assinatura." });

@@ -373,6 +373,17 @@ export async function atualizarEnvioPorId(rentalId: string, envioId: string) {
   return atualizarEnvio(envio);
 }
 
+/** "Abrir contrato na Clicksign": link temporário do contrato como está agora (assinado, se já foi). */
+export async function linkDoContrato(rentalId: string, envioId: string) {
+  const envio = await lerEnvio(envioId, rentalId);
+  if (!envio) throw new ErroProvedorAssinatura("Envio não encontrado.");
+  if (!envio.envelope_id) throw new ErroProvedorAssinatura("Este envio não tem contrato na plataforma.");
+  const config = await lerConfig();
+  const provedor = provedorDoEnvio(config, envio);
+  if (!provedor.linkAtual) throw new ErroProvedorAssinatura("Esta plataforma não oferece o link do contrato.");
+  return provedor.linkAtual(envio.envelope_id, envio.document_id);
+}
+
 /** Botão "Reenviar notificação": dispara de novo o aviso (e-mail/WhatsApp) de um envio em andamento. */
 export async function notificarEnvio(rentalId: string, envioId: string) {
   const envio = await lerEnvio(envioId, rentalId);

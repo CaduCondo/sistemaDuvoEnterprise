@@ -80,6 +80,10 @@ export interface SituacaoAssinaturaLocacao {
 export const buscarAssinaturaLocacao = (rentalId: string): Promise<SituacaoAssinaturaLocacao> =>
   chamar(`/api/rentals/${rentalId}/assinatura`);
 
+/** Link temporário (5 min) do contrato como está agora na plataforma: o assinado, se já existe. */
+export const linkContratoAssinatura = (rentalId: string, envioId: string): Promise<{ url: string; assinado: boolean }> =>
+  chamar(`/api/rentals/${rentalId}/assinatura`, { method: "POST", body: JSON.stringify({ acao: "link", envioId }) });
+
 export const acaoAssinaturaLocacao = (
   rentalId: string,
   corpo: { acao: "enviar"; signatarios: SignatarioTela[]; mensagem?: string } | { acao: "atualizar" | "cancelar" | "notificar"; envioId: string }
