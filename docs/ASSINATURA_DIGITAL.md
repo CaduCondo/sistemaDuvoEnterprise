@@ -38,6 +38,12 @@ A ação `notificar` da rota `/api/rentals/[id]/assinatura` refaz só esse passo
 A API não devolve link de assinatura por pessoa. Não está documentado se o
 sandbox entrega e-mail/WhatsApp.
 
+### Contrato atualizado (18/dez/2026)
+A Clicksign não tem URL permanente (`links.files.signed|original` vale 5 min), então
+o sistema guarda só envelope/documento e gera o link na hora: `POST
+/api/rentals/[id]/assinatura {acao:"link"}` -> `provedor.linkAtual()` (assinado se
+existe, senão original). A tela abre numa nova aba (`abrirContrato`).
+
 ### Canais e testemunhas (16/dez/2026)
 Clicksign: `communicate_events.signature_request` aceita UM valor. Usamos `email`
 para o link e `document_signed: whatsapp` quando há celular (se a Clicksign

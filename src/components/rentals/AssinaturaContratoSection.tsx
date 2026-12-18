@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, PenLine, RefreshCw, Send, Ban } from "lucide-react";
+import { ExternalLink, Loader2, PenLine, RefreshCw, Send, Ban } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { NOME_NA_TELA, SITUACAO_NA_TELA, type PapelSignatario, type SituacaoEnvelope } from "@/lib/assinatura/tipos";
 import {
   acaoAssinaturaLocacao,
+  linkContratoAssinatura,
   buscarAssinaturaLocacao,
   type EnvioAssinatura,
   type SituacaoAssinaturaLocacao,
@@ -75,6 +76,23 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado, onContrat
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  // Abre o contrato como está agora na plataforma (assinado, se já foi). O link vale 5 minutos,
+  // então é pedido na hora do clique; a janela é aberta antes para o navegador não bloquear.
+  async function abrirContrato(envio: EnvioAssinatura) {
+    const janela = window.open("", "_blank");
+    setTrabalhando(`link-${envio.id}`);
+    try {
+      const { url } = await linkContratoAssinatura(rentalId, envio.id);
+      if (janela) janela.location.href = url;
+      else window.open(url, "_blank");
+    } catch (e: any) {
+      janela?.close();
+      toast({ title: "Não foi possível abrir o contrato", description: e.message, variant: "destructive" });
+    } finally {
+      setTrabalhando(null);
+    }
+  }
 
   async function acao(envio: EnvioAssinatura, tipo: "atualizar" | "cancelar" | "notificar") {
     setTrabalhando(`${tipo}-${envio.id}`);
@@ -162,6 +180,17 @@ export function AssinaturaContratoSection({ rentalId, onAnexoAssinado, onContrat
               </li>
             ))}
           </ul>
+          {e.provedor === "clicksign" && e.situacao !== "cancelado" && e.situacao !== "erro" && (
+            <div className="space-y-1">
+              <Button type="button" size="sm" variant="outline" className="h-7" id="assinatura-abrir-contrato" onClick={() => abrirContrato(e)} disabled={!!trabalhando}>
+                {trabalhando === `link-${e.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <ExternalLink className="h-3 w-3" />}
+                <span className="ml-1">Abrir contrato na Clicksign (atualizado)</span>
+              </Button>
+              <p className="text-muted-foreground" id="assinatura-aviso-original">
+                O PDF dos Anexos é só o contrato original, de quando a locação foi criada. A versão atual, com as assinaturas, é a da Clicksign.
+              </p>
+            </div>
+          )}
           {e.anexoAssinado && (
             <a href={e.anexoAssinado.url} target="_blank" rel="noreferrer" className="text-blue-700 underline" id="assinatura-pdf-assinado">
               Abrir contrato assinado

@@ -236,6 +236,15 @@ export function criarClicksign(cred: CredenciaisClicksign, sandbox: boolean): Pr
       return Buffer.from(await resp.arrayBuffer());
     },
 
+    async linkAtual(envelopeId, documentoId) {
+      if (!documentoId) throw new ErroProvedorAssinatura("Falta o id do documento da Clicksign.");
+      const doc = await chamar("GET", `/envelopes/${envelopeId}/documents/${documentoId}`);
+      const arquivos = doc?.data?.links?.files || {};
+      const url = arquivos.signed || arquivos.original;
+      if (!url) throw new ErroProvedorAssinatura("A Clicksign não devolveu o link do contrato.");
+      return { url, assinado: !!arquivos.signed };
+    },
+
     async notificar(envelopeId, mensagem) {
       return notificarEnvelope(envelopeId, mensagem);
     },

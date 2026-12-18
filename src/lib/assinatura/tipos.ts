@@ -145,6 +145,11 @@ export interface ProvedorAssinatura {
   cancelar(envelopeId: string, motivo: string): Promise<void>;
   /** (Re)dispara o aviso para quem ainda não assinou. Só existe nos provedores em que o envio não avisa sozinho. */
   notificar?(envelopeId: string, mensagem?: string): Promise<ResultadoNotificacao>;
+  /**
+   * Link TEMPORÁRIO (a Clicksign dá 5 minutos) para abrir o contrato como está agora no provedor:
+   * o assinado, se já existe, senão o original. Não existe link permanente pela API.
+   */
+  linkAtual?(envelopeId: string, documentoId?: string | null): Promise<{ url: string; assinado: boolean }>;
 }
 
 /**

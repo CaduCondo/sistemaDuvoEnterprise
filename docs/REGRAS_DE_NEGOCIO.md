@@ -1864,6 +1864,14 @@ decidir o que fazer. Isso foi corrigido:
 - Quem recebe por WhatsApp sem e-mail não aparece "assinou" individualmente
   enquanto os outros não terminam: o sistema só marca quando a Clicksign
   encerra o envelope (todos assinaram).
+- **Contrato sempre atualizado:** o PDF dos Anexos é só o contrato original (de
+  quando a locação foi criada) e não recebe as assinaturas. No bloco da assinatura,
+  o botão **Abrir contrato na Clicksign (atualizado)** abre o contrato como está
+  agora na Clicksign: assinado, se já foi, ou o original enquanto faltam
+  assinaturas. A Clicksign só dá links que valem 5 minutos, então o botão pede um
+  link novo a cada clique (não existe link permanente pela API deles). Quando
+  todos assinam, o PDF assinado também entra nos Anexos. Os contratos antigos
+  continuam nos Anexos, nada é apagado.
 - **Texto do e-mail ao inquilino**: o sistema manda uma mensagem pronta (saudação,
   instrução de como assinar e assinatura profissional com o **nome do locador,
   "Corretor imobiliário" e o WhatsApp do cadastro dele**). O texto fica num
