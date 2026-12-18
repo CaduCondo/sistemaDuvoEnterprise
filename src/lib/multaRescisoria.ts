@@ -30,3 +30,29 @@ export function calcularMulta12Meses(params: {
   const valor = Math.round(((3 * (params.aluguel || 0)) / 12) * meses * 100) / 100;
   return { isento: false, meses, valor };
 }
+
+/**
+ * Multa da cláusula de "Contrato Completo" da rescisão.
+ *
+ * Regra: (3 aluguéis ÷ meses do contrato) × meses inteiros que faltam para o
+ * fim do contrato. Saindo no fim do contrato (ou depois) não há multa.
+ * Antes esta conta morava dentro da tela de rescisão e não era testada.
+ * Datas no formato "yyyy-MM-dd".
+ */
+export function calcularMultaContratoCompleto(params: {
+  inicio: string;
+  fim: string;
+  saida: string;
+  aluguel: number;
+}): { meses: number; mesesDoContrato: number; valor: number } {
+  const inicio = parseISO(params.inicio);
+  const fim = parseISO(params.fim);
+  const saida = parseISO(params.saida);
+
+  const mesesDoContrato = differenceInMonths(fim, inicio) + 1;
+  const meses = Math.max(0, differenceInMonths(fim, saida));
+  if (meses <= 0 || mesesDoContrato <= 0) return { meses: 0, mesesDoContrato, valor: 0 };
+
+  const valor = Math.round(((3 * (params.aluguel || 0)) / mesesDoContrato) * meses * 100) / 100;
+  return { meses, mesesDoContrato, valor };
+}

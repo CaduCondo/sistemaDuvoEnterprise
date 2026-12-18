@@ -10,12 +10,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { FileText, Download, Loader2 } from "lucide-react";
+import { FileText, Download, Loader2, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadAttachment } from "@/lib/uploadAttachment";
 import { useAlert } from "@/contexts/AlertContext";
 import type { ResultadoContrato } from "@/lib/contrato/contratoResidencial";
-import { montarContrato } from "@/lib/contrato/montarContrato";
+import { carregarContratoDaLocacao, nomeArquivoContrato } from "@/lib/contrato/carregarContrato";
+import { ESTILO_CONTRATO, gerarPdfDeElemento } from "@/lib/contrato/pdfContrato";
+import { EnviarAssinaturaDialog } from "@/components/rentals/EnviarAssinaturaDialog";
+import { buscarAssinaturaLocacao, type SituacaoAssinaturaLocacao } from "@/services/assinaturaService";
 
 const db = supabase as any;
 
@@ -26,27 +29,6 @@ interface Props {
   onSaved?: () => void;
 }
 
-const ESTILO = `
-  .contrato { font-family: "Times New Roman", serif; font-size: 12pt; line-height: 1.45; color: #000; text-align: justify; }
-  .contrato h1 { font-size: 14pt; text-align: center; margin: 0 0 14px; }
-  .contrato h3 { font-size: 12pt; margin: 14px 0 4px; }
-  .contrato p { margin: 0 0 6px; }
-  .contrato .resumo { border: 1px solid #000; padding: 8px 10px; margin-bottom: 12px; }
-  .contrato .data-assinatura { margin-top: 18px; text-align: right; }
-  .contrato .assinaturas { display: flex; gap: 40px; margin-top: 36px; align-items: flex-end; }
-  .contrato .assinaturas.topo { align-items: flex-start; }
-  .contrato .assinatura { flex: 1; text-align: center; font-size: 11pt; }
-  .contrato .linha { border-top: 1px solid #000; margin-bottom: 4px; }
-  .contrato .testemunhas { margin-top: 18px; }
-  .contrato .capa { display: flex; flex-direction: column; justify-content: space-between; align-items: center; aspect-ratio: 180 / 255; text-align: center; page-break-after: always; break-after: page; }
-  .contrato .capa-titulo { font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 15pt; }
-  .contrato .capa-meio { display: flex; flex-direction: column; align-items: center; gap: 28px; }
-  .contrato .capa-logo { width: 75%; max-width: 520px; height: auto; }
-  .contrato .capa-site { font-family: Arial, Helvetica, sans-serif; font-size: 22pt; color: #1f2f6b; }
-  .contrato .capa-rodape { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; line-height: 1.5; text-align: center; }
-  .contrato .testemunhas .assinaturas { margin-top: 64px; }
-`;
-
 export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
   const { showAlert } = useAlert();
   const [carregando, setCarregando] = useState(true);
@@ -55,6 +37,8 @@ export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
   const [nomeArquivo, setNomeArquivo] = useState("contrato.pdf");
   const [trabalhando, setTrabalhando] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [assin, setAssin] = useState<SituacaoAssinaturaLocacao | null>(null);
+  const [abrirEnvio, setAbrirEnvio] = useState(false);
   const guardouRef = useRef(false);
   const docRef = useRef<HTMLDivElement>(null);
 
@@ -62,41 +46,10 @@ export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
     let cancelado = false;
     (async () => {
       try {
-        const { data: loc, error: e1 } = await db.from("rentals").select("*").eq("id", rentalId).single();
-        if (e1 || !loc) throw new Error("Não consegui abrir a locação.");
-
-        const [pagamentoR, caucaoR] = await Promise.all([
-          db
-            .from("payments")
-            .select("due_date")
-            .eq("rental_id", rentalId)
-            .eq("payment_kind", "rent")
-            .order("due_date", { ascending: true })
-            .limit(1),
-          db.from("deposit_installments").select("id").eq("rental_id", rentalId),
-        ]);
-        const parcelasCaucao = (caucaoR.data || []).length || Number(loc.deposit_installments || 1) || 1;
-
-        const { resultado: r, nomeInquilino } = await montarContrato(db, {
-          tenantId: loc.tenant_id,
-          tenant2Id: loc.second_tenant_id ?? null,
-          propertyId: loc.property_id,
-          landlordUserId: loc.landlord_user_id,
-          temGaragem: !!loc.has_garage,
-          locacao: {
-            inicio: loc.start_date,
-            termino: loc.original_end_date || loc.end_date,
-            aluguel: Number(loc.rent_value),
-            garagem: loc.has_garage ? Number(loc.garage_value || 0) : 0,
-            diaVencimento: loc.rent_due_day,
-            primeiroVencimento: pagamentoR.data?.[0]?.due_date || null,
-            caucao: Number(loc.deposit_value || 0),
-            parcelasCaucao,
-          },
-        });
+        const { resultado: r, nomeInquilino } = await carregarContratoDaLocacao(db, rentalId);
 
         if (cancelado) return;
-        setNomeArquivo(`Contrato - ${String(nomeInquilino).replace(/[\\/:*?"<>|]/g, "")}.pdf`);
+        setNomeArquivo(nomeArquivoContrato(nomeInquilino));
         setResultado(r);
       } catch (e: any) {
         if (!cancelado) setErro(e?.message || "Erro ao montar o contrato.");
@@ -109,30 +62,18 @@ export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
     };
   }, [rentalId]);
 
+  async function recarregarAssinatura() {
+    try {
+      setAssin(await buscarAssinaturaLocacao(rentalId));
+    } catch {
+      setAssin(null); // sem permissão ou sem provedor: o botão azul simplesmente não aparece
+    }
+  }
+
   async function gerarPdf(): Promise<Blob> {
-    const html2pdf = (await import("html2pdf.js")).default;
     const el = docRef.current;
     if (!el) throw new Error("Contrato não está na tela.");
-    const opt = {
-      margin: [15, 15, 15, 15],
-      filename: nomeArquivo,
-      image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      pagebreak: { mode: ["css", "legacy"] },
-    };
-    // A capa é a página 1 e não leva número; as demais vão de "Página 1 de N".
-    const pdf: any = await html2pdf().set(opt).from(el).toPdf().get("pdf");
-    const total = pdf.internal.getNumberOfPages();
-    const largura = pdf.internal.pageSize.getWidth();
-    const altura = pdf.internal.pageSize.getHeight();
-    pdf.setFont("times", "normal");
-    pdf.setFontSize(9);
-    for (let i = 2; i <= total; i++) {
-      pdf.setPage(i);
-      pdf.text(`Página ${i - 1} de ${total - 1}`, largura / 2, altura - 7, { align: "center" });
-    }
-    return pdf.output("blob") as Blob;
+    return gerarPdfDeElemento(el, nomeArquivo);
   }
 
   async function baixar() {
@@ -180,6 +121,7 @@ export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
         .eq("id", rentalId);
       if (eGravar) throw eGravar;
       onSaved?.();
+      await recarregarAssinatura();
     } catch (e: any) {
       guardouRef.current = false;
       showAlert({
@@ -193,6 +135,11 @@ export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
   }
 
   useEffect(() => {
+    void recarregarAssinatura();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rentalId]);
+
+  useEffect(() => {
     if (resultado && resultado.html && resultado.faltando.length === 0 && !carregando) {
       // espera o contrato aparecer na tela e a assinatura carregar
       const t = setTimeout(() => void guardarAutomaticamente(), 800);
@@ -200,6 +147,9 @@ export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultado, carregando]);
+
+  const podeEnviar =
+    !!assin?.provedor && assin.podeEnviar && !assin.envios.some((e) => e.situacao === "enviado" || e.situacao === "parcial" || e.situacao === "assinado");
 
   return (
     <Dialog open={true} onOpenChange={(aberto) => !aberto && onClose()}>
@@ -235,7 +185,7 @@ export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
         {resultado && resultado.html && (
           <>
             <div className="border rounded-md bg-white p-6">
-              <style>{ESTILO}</style>
+              <style>{ESTILO_CONTRATO}</style>
               <div id="contrato-documento" ref={docRef} className="contrato" dangerouslySetInnerHTML={{ __html: resultado.html }} />
             </div>
             {guardando && (
@@ -243,20 +193,45 @@ export function ContratoLocacaoDialog({ rentalId, onClose, onSaved }: Props) {
                 <Loader2 className="h-3 w-3 animate-spin" /> Guardando o contrato nos anexos...
               </p>
             )}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex items-center justify-between gap-2">
               <Button id="contrato-baixar" variant="outline" onClick={baixar} disabled={trabalhando || guardando}>
                 <Download className="mr-2 h-4 w-4" />
                 Baixar PDF
+              </Button>
+              {podeEnviar && (
+                <Button id="contrato-enviar-assinatura" onClick={() => setAbrirEnvio(true)} disabled={guardando || !assin?.temContrato}>
+                  <Send className="mr-2 h-4 w-4" />
+                  Enviar para assinatura
+                </Button>
+              )}
+              <Button id="contrato-fechar" variant="ghost" onClick={onClose}>
+                Fechar
               </Button>
             </div>
           </>
         )}
 
-        <div className="flex justify-end">
-          <Button id="contrato-fechar" variant="ghost" onClick={onClose}>
-            Fechar
-          </Button>
-        </div>
+        {!(resultado && resultado.html) && (
+          <div className="flex justify-end">
+            <Button id="contrato-fechar" variant="ghost" onClick={onClose}>
+              Fechar
+            </Button>
+          </div>
+        )}
+
+        {assin && abrirEnvio && (
+          <EnviarAssinaturaDialog
+            rentalId={rentalId}
+            aberto={abrirEnvio}
+            onFechar={() => setAbrirEnvio(false)}
+            dados={assin}
+            onEnviado={async () => {
+              await recarregarAssinatura();
+              onSaved?.();
+            }}
+            onContratoAtualizado={() => onSaved?.()}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

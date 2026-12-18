@@ -153,6 +153,20 @@ Funcionalidade: Gestão de Cauções
     Então o valor devolvido é 900.00
     E o valor aparece em vermelho
 
+  # Campos de valor negativos (10/dez/2026, Cadu): não dava para digitar o "-"
+  # no Valor Devolvido -- a máscara jogava o sinal fora.
+  @sistemaCompleto
+  Cenário: Registrar valor devolvido negativo em locação encerrada
+    Dado que existe uma locação encerrada
+    E a locação tinha caução de 1200.00
+    Quando acesso o relatório financeiro de cauções
+    E seleciono filtro "Encerradas"
+    E clico para editar valor devolvido
+    E altero o valor para o negativo 150.00
+    E salvo a alteração
+    Então o valor devolvido é -150.00
+    E a coluna Valor Devolvido mostra "-R$ 150,00"
+
   @sistemaCompleto
   Cenário: Filtrar cauções por status de locação
     Dado que existem locações ativas e encerradas com caução
@@ -160,6 +174,7 @@ Funcionalidade: Gestão de Cauções
     E seleciono filtro "Ativas"
     Então vejo apenas parcelas de locações ativas
     E não vejo a coluna "Valor Devolvido"
+    E não vejo a coluna "PIX pagamento"
 
   @sistemaCompleto
   Cenário: Visualizar valor devolvido apenas em locações encerradas
@@ -168,6 +183,25 @@ Funcionalidade: Gestão de Cauções
     E seleciono filtro "Encerradas"
     Então vejo apenas parcelas de locações encerradas
     E vejo a coluna "Valor Devolvido"
+
+  # Issue #185 (Cadu, 10/dez/2026): a devolução da caução fecha a tabela, no
+  # canto direito -- quanto foi devolvido, quando e por qual PIX.
+  @sistemaCompleto
+  Cenário: Colunas da devolução ficam no fim da tabela de cauções
+    Dado que existe uma locação encerrada
+    Quando acesso o relatório financeiro de cauções
+    E seleciono filtro "Encerradas"
+    Então as últimas colunas da tabela de cauções são "Valor Devolvido", "Data pagamento" e "PIX pagamento"
+
+  @sistemaCompleto
+  Cenário: Registrar data e PIX do pagamento da devolução da caução
+    Dado que existe uma locação encerrada
+    Quando acesso o relatório financeiro de cauções
+    E seleciono filtro "Encerradas"
+    E informo a data de pagamento da devolução "2026-12-05"
+    E informo o PIX de pagamento da devolução "E1234PIXDEVOLUCAO"
+    Então a locação guarda a devolução paga em "2026-12-05" pelo PIX "E1234PIXDEVOLUCAO"
+    E depois de recarregar a aba Cauções a linha da locação mostra "05/12/2026" e "E1234PIXDEVOLUCAO"
 
   # Issue #174 (Cadu, 09/dez/2026): a LEMOS APTO 05, encerrada e com a
   # devolução da rescisão ainda em aberto, só aparecia em "Ativas" e não no

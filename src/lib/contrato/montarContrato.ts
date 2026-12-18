@@ -10,6 +10,7 @@ import {
   type ClausulaLocal,
   type DadosLocacao,
   type ResultadoContrato,
+  type TestemunhaContrato,
 } from "@/lib/contrato/contratoResidencial";
 
 function juntar(partes: (string | null | undefined)[], sep = ", "): string {
@@ -43,6 +44,8 @@ export interface EntradaContrato {
   /** Segundo inquilino (locação com 2 inquilinos). */
   tenant2Id?: string | null;
   locacao: DadosLocacao;
+  /** Testemunhas da assinatura digital (opcional): entram nos espaços de testemunha do contrato. */
+  testemunhas?: TestemunhaContrato[] | null;
 }
 
 /** Endereço do site que aparece na capa do contrato. */
@@ -144,6 +147,7 @@ export async function montarContrato(db: any, e: EntradaContrato): Promise<Saida
     dataAssinatura: dataDeHojeISO(),
     site: SITE_DO_CONTRATO,
     logoUrl: LOGO_DO_CONTRATO,
+    testemunhas: e.testemunhas ?? null,
   });
 
   return {

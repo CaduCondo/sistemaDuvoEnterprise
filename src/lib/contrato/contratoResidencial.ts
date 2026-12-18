@@ -94,6 +94,15 @@ export interface DadosContrato {
   site?: string | null;
   /** Logotipo da capa (URL). Sem ele a capa mostra só o texto. */
   logoUrl?: string | null;
+  /** Testemunhas (até 2) informadas ao enviar para assinatura; sem elas ficam os espaços em branco. */
+  testemunhas?: TestemunhaContrato[] | null;
+}
+
+export interface TestemunhaContrato {
+  nome: string;
+  cpf?: string | null;
+  email?: string | null;
+  whatsapp?: string | null;
 }
 
 export interface ResultadoContrato {
@@ -695,10 +704,17 @@ ${assinaturaLocador}
 <div class="assinatura"><div class="linha"></div><b>${T2!.sexo === "F" ? "LOCATÁRIA" : "LOCATÁRIO"}: ${esc(T2!.nome)}</b></div>
 </div>`);
   }
+  // Testemunhas: se vieram da tela de envio, os dados entram no lugar; senão ficam os espaços em branco.
+  const testemunha = (n: number) => {
+    const t = (d.testemunhas || [])[n - 1];
+    if (!t || vazio(t.nome)) return `<div class="assinatura"><div class="linha"></div>${n}) Nome / CPF</div>`;
+    const contato = [!vazio(t.email) ? `E-mail: ${esc(t.email)}` : "", !vazio(t.whatsapp) ? `WhatsApp: ${esc(t.whatsapp)}` : ""].filter(Boolean).join(" &nbsp;•&nbsp; ");
+    return `<div class="assinatura"><div class="linha"></div>${n}) <b>${esc(t.nome)}</b>${!vazio(t.cpf) ? ` / CPF: ${esc(t.cpf)}` : ""}${contato ? `<br /><span class="testemunha-contato">${contato}</span>` : ""}</div>`;
+  };
   partes.push(`<div class="testemunhas"><p><b>TESTEMUNHAS:</b></p>
 <div class="assinaturas">
-<div class="assinatura"><div class="linha"></div>1) Nome / CPF</div>
-<div class="assinatura"><div class="linha"></div>2) Nome / CPF</div>
+${testemunha(1)}
+${testemunha(2)}
 </div></div>`);
 
   return { html: partes.join("\n"), faltando: [] };

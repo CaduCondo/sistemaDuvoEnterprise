@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { CampoValor } from "@/components/ui/campo-valor";
 import { Textarea } from "@/components/ui/textarea";
 
 interface PaymentFormFieldsProps {
@@ -20,7 +21,8 @@ interface PaymentFormFieldsProps {
   onPaymentHourChange: (value: string) => void;
   onPaymentMinuteChange: (value: string) => void;
   onPaymentSecondChange: (value: string) => void;
-  formatCurrency: (value: string) => string;
+  /** Não é mais usado aqui (o campo usa CampoValor); mantido por compatibilidade. */
+  formatCurrency?: (value: string) => string;
   isTerminationPayment?: boolean;
   // Na tela de rescisao o campo "Parcela" (sempre 1/1) nao informa nada, entao
   // o combo "Forma de Pagamento" ocupa esse espaco. Ver ManagePaymentForm.
@@ -38,7 +40,6 @@ export const PaymentFormFields = memo(function PaymentFormFields({
   onPaymentHourChange,
   onPaymentMinuteChange,
   onPaymentSecondChange,
-  formatCurrency,
   isTerminationPayment,
   paymentMethodSlot,
 }: PaymentFormFieldsProps) {
@@ -120,41 +121,16 @@ export const PaymentFormFields = memo(function PaymentFormFields({
           <Label htmlFor="amount_to_pay">
             Valor a Pagar <span className="text-muted-foreground">*</span>
           </Label>
-          <Input
+          {/* Campo de valor padrão (10/dez/2026): na rescisão aceita "-"
+              (a imobiliária devolve dinheiro) e fica vermelho quando
+              negativo; no aluguel comum o "-" é ignorado. */}
+          <CampoValor
             id="amount_to_pay"
-            type="text"
             value={formData.amount_to_pay}
-            onChange={(e) => {
-              const value = e.target.value;
-              
-              // 🔥 CORREÇÃO CRÍTICA: Preservar sinal negativo corretamente
-              if (isTerminationPayment) {
-                // Detecta se começou a digitar o sinal negativo
-                const isNegative = value.startsWith('-');
-                
-                // Remove tudo exceto números
-                const cleanValue = value.replace(/[^\d]/g, '');
-                
-                // Se tem números, formata
-                if (cleanValue.length > 0) {
-                  // Formata como moeda
-                  const formatted = formatCurrency(cleanValue);
-                  
-                  // Adiciona o sinal negativo de volta se estava presente
-                  const finalValue = isNegative ? `-${formatted}` : formatted;
-                  onFormDataChange({ ...formData, amount_to_pay: finalValue });
-                } else {
-                  // Permite apenas o sinal negativo sozinho ou vazio
-                  onFormDataChange({ ...formData, amount_to_pay: isNegative ? '-' : '' });
-                }
-              } else {
-                // Para pagamentos normais, não permite negativo
-                onFormDataChange({ ...formData, amount_to_pay: formatCurrency(value) });
-              }
-            }}
+            onChange={(texto) => onFormDataChange({ ...formData, amount_to_pay: texto })}
+            permiteNegativo={!!isTerminationPayment}
             required
             disabled={isReadOnly}
-            placeholder={isTerminationPayment ? "Digite um valor (use - para negativo)" : "R$ 0,00"}
           />
         </div>
 
@@ -178,4 +154,4 @@ export const PaymentFormFields = memo(function PaymentFormFields({
       </div>
     </div>
   );
-});
+});

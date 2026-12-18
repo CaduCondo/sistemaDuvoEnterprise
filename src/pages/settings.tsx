@@ -52,6 +52,7 @@ import {
   Calculator,
   CreditCard,
   Mail,
+  PenLine,
 } from "lucide-react";
 
 // Services
@@ -86,6 +87,7 @@ import { UsersTab } from "@/components/settings/UsersTab";
 import { PermissionsTab } from "@/components/settings/PermissionsTab";
 import { FeeExemptionDialog } from "@/components/settings/FeeExemptionDialog";
 import { UserDialog } from "@/components/settings/UserDialog";
+import { AssinaturaSettingsTab } from "@/components/settings/AssinaturaSettingsTab";
 import { EmailSettingsTab } from "@/components/settings/EmailSettingsTab";
 import { LogsTab } from "@/components/settings/LogsTab";
 
@@ -683,6 +685,14 @@ export default function Settings() {
               Locais
             </TabsTrigger>
             <TabsTrigger 
+              id="settings-tab-assinatura" 
+              value="assinatura" 
+              className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm gap-2"
+            >
+              <PenLine className="h-4 w-4" />
+              Assinatura
+            </TabsTrigger>
+            <TabsTrigger 
               id="settings-tab-emails" 
               value="emails" 
               className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm gap-2"
@@ -1202,6 +1212,11 @@ export default function Settings() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* ASSINATURA DIGITAL (issue #180) */}
+          <TabsContent value="assinatura">
+            <AssinaturaSettingsTab />
           </TabsContent>
 
           {/* E-MAILS */}

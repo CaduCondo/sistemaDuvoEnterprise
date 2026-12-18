@@ -95,6 +95,10 @@ Sistema completo de gestão de locações de imóveis com controle de pagamentos
 - AlertContext API
 - Funções SQL de atualização com verificação
 
+### 4. [ASSINATURA_DIGITAL.md](./ASSINATURA_DIGITAL.md)
+**Idioma:** Português  
+**Conteúdo:** Como a assinatura digital do contrato funciona por dentro (Clicksign, DocuSign, Autentique e Simulado), segurança das credenciais e do aviso automático, e o que falta para ir à produção (issue #180).
+
 ---
 
 ## 📋 Documentação Adicional

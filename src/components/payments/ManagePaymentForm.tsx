@@ -42,6 +42,8 @@ import { validateAttachmentFile } from "@/lib/attachmentValidation";
 import { PaymentReceipt } from "@/components/PaymentReceipt";
 import { forceDialogCleanup } from "@/lib/forceCleanup";
 import { dataLocalISO } from "@/lib/dateLocal";
+import { valorParaCampo, corDoValor } from "@/lib/campoValor";
+import { valorPagoComSinal } from "@/lib/valorPago";
 
 interface BreakdownItem {
   description?: string;
@@ -205,11 +207,18 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
       paymentMethod: entry.payment_method,
       notes: entry.notes,
       attachments: (entry.attachments || []).map((a: any) => (typeof a === "string" ? a : a.url)),
-      breakdown: null,
+      // #190: o recibo precisa saber que é rescisão (tipo + Formação de
+      // Valores) e se o dinheiro foi devolvido ao inquilino (esperado < 0).
+      // Antes ia breakdown null e sem tipo: saía "RECIBO DE ALUGUEL".
+      // No aluguel comum continua sem breakdown (o da linha é o do mês todo,
+      // não o daquela parcela).
+      payment_kind: raw.payment_kind,
+      paymentKind: raw.payment_kind,
+      breakdown: raw.payment_kind === "termination" ? raw.breakdown : null,
       late_fee: 0,
       interest: 0,
       paid_amount: entry.amount,
-      expected_amount: entry.amount,
+      expected_amount: Number(raw.expected_amount) < 0 ? -Math.abs(Number(entry.amount) || 0) : entry.amount,
       discount_amount: 0,
       payment_time: entry.payment_time,
     } as any;
@@ -488,7 +497,10 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
         // (campo obrigatório) mesmo só querendo mexer nos anexos. Agora sempre
         // mostra um valor de verdade (R$ 0,00 quando não há valor pago registrado),
         // sem alterar nenhuma outra regra de cálculo do campo.
-        amount_to_pay: formatCurrency((validatedPayment.paid_amount || 0).toFixed(2)),
+        // 10/dez/2026: devolução da rescisão (esperado negativo) reabre com o
+        // "-" e em vermelho, igual à lista (valorPagoComSinal). O valor gravado
+        // continua sem sinal; isto é só o que aparece no campo.
+        amount_to_pay: valorParaCampo(valorPagoComSinal(validatedPayment.paid_amount, validatedPayment.expected_amount), true),
         // ✅ CORREÇÃO: Observações não pode "herdar" o texto do pagamento
         // parcial anterior — isso parecia preenchimento automático errado.
         // Só reaproveita o texto salvo quando é edição de um pagamento já
@@ -625,9 +637,11 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
       setCalculatedTotal(newTotal);
       
       if (isEditMode && !isPaid) {
+        // 10/dez/2026: antes o "-" sumia aqui (formatCurrency só lê dígitos)
+        // e a devolução ao inquilino aparecia positiva no Valor a Pagar.
         setFormData(prev => ({
           ...prev,
-          amount_to_pay: formatCurrency(newTotal.toFixed(2))
+          amount_to_pay: valorParaCampo(newTotal, true)
         }));
       }
     } else if (!isTerminationPayment && isEditMode && !isPaid) {
@@ -1044,8 +1058,12 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
     try {
       setIsSubmitting(true);
 
+      // O valor pago é gravado SEM sinal (é o dinheiro que passou de fato);
+      // o sinal da devolução vem do valor esperado negativo — ver
+      // src/lib/valorPago.ts. Desde 10/dez/2026 o campo mostra "-R$ ..." na
+      // rescisão, então o sinal é tirado aqui para não gravar pago negativo.
       const userInputAmount = formData.amount_to_pay 
-        ? parseCurrency(formData.amount_to_pay)
+        ? Math.abs(parseCurrency(formData.amount_to_pay))
         : 0;
       
       let expectedTotal = 0;
@@ -1372,7 +1390,16 @@ export function ManagePaymentForm({ paymentId, onSuccess, onClose, embedded = fa
           <CardContent className="space-y-2">
             {payment.partial_payments.map((entry: any, index: number) => (
               <div key={index} className="rounded-md bg-muted/50 p-3 text-sm flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="font-medium">{formatCurrency((entry.amount || 0).toFixed(2))}</span>
+                {/* #190: devolução da rescisão aparece com "-" e vermelho
+                    (pago gravado sem sinal; sinal vem do esperado, #170). */}
+                {(() => {
+                  const valor = valorPagoComSinal(entry.amount, payment?.expected_amount);
+                  return (
+                    <span className={`font-medium ${corDoValor(valor)}`} data-testid="historico-parcial-valor">
+                      {valorParaCampo(valor, true)}
+                    </span>
+                  );
+                })()}
                 <span className="text-muted-foreground">
                   {entry.payment_date}
                   {entry.payment_time ? ` às ${entry.payment_time}` : ""}
