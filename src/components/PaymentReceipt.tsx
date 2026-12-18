@@ -2,11 +2,17 @@ import {
   ehRecebimentoDeRescisao,
   itensDoReciboDeRescisao,
   quemPagaNaRescisao,
-  frasesDoReciboDeRescisao,
   dataDeInicioDaLocacao,
   idDoLocalDoImovel,
   montarEnderecoDoImovel,
 } from "@/lib/reciboRescisao";
+import {
+  montarReciboDeRescisao,
+  enderecoDoRecibo,
+  dataHoraDoPagamento,
+  valorPorExtenso,
+  primeiroPreenchido,
+} from "@/lib/reciboRescisaoModelo";
 import { useAssinaturaDoUsuario } from "@/hooks/useAssinaturaDoUsuario";
 import { useRef, useEffect, useState, useMemo } from "react";
 import { X, Printer, Download, Share2 } from "lucide-react";
@@ -370,8 +376,22 @@ export function PaymentReceipt({
   // #190: na rescisão o recibo mostra o valor SEM sinal; quem pagou a quem
   // aparece no texto (pago é gravado sem sinal; o sinal vem do esperado).
   const quemPaga = quemPagaNaRescisao(paidAmount, expectedAmount);
-  const frasesRecibo = frasesDoReciboDeRescisao(quemPaga);
   const totalAmount = isTermination ? Math.abs(paidAmount) : paidAmount;
+  // Todos os campos variáveis do Recibo de Rescisão vêm de UM lugar testado.
+  const reciboRescisao = isTermination
+    ? montarReciboDeRescisao({
+        payment,
+        paymentFromDB,
+        rental,
+        property,
+        tenant,
+        locationData,
+        assinanteNome: assinatura.nome,
+      })
+    : null;
+
+  // Rescisão: as linhas vêm do modelo testado; recibo comum segue o cálculo acima.
+  const itensDoRecibo = reciboRescisao ? reciboRescisao.itens : breakdownItems;
 
   console.log("💰 TOTAL USADO NO RECIBO (paid_amount):", totalAmount);
 
@@ -514,76 +534,8 @@ export function PaymentReceipt({
     }
   };
 
-  // ✅ Função para converter número em valor por extenso
-  const numberToWords = (value: number): string => {
-    const units = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
-    const teens = ['dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
-    const tens = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
-    const hundreds = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
-    
-    const convertGroup = (num: number): string => {
-      if (num === 0) return '';
-      if (num === 100) return 'cem';
-      
-      const h = Math.floor(num / 100);
-      const t = Math.floor((num % 100) / 10);
-      const u = num % 10;
-      
-      let result = '';
-      
-      if (h > 0) result += hundreds[h];
-      
-      if (t === 1) {
-        if (result) result += ' e ';
-        result += teens[u];
-      } else {
-        if (t > 0) {
-          if (result) result += ' e ';
-          result += tens[t];
-        }
-        if (u > 0) {
-          if (result) result += ' e ';
-          result += units[u];
-        }
-      }
-      
-      return result;
-    };
-    
-    const reais = Math.floor(value);
-    const centavos = Math.round((value - reais) * 100);
-    
-    let result = '';
-    
-    // Milhares
-    const thousands = Math.floor(reais / 1000);
-    const remainder = reais % 1000;
-    
-    if (thousands > 0) {
-      if (thousands === 1) {
-        result += 'mil';
-      } else {
-        result += convertGroup(thousands) + ' mil';
-      }
-    }
-    
-    // ✅ CORREÇÃO: SEMPRE adicionar "e" entre milhares e centenas
-    if (remainder > 0) {
-      if (result) result += ' e '; // ← SEMPRE adiciona "e" aqui
-      result += convertGroup(remainder);
-    }
-    
-    if (!result) result = 'zero';
-    
-    result += reais === 1 ? ' real' : ' reais';
-    
-    if (centavos > 0) {
-      result += ' e ' + convertGroup(centavos);
-      result += centavos === 1 ? ' centavo' : ' centavos';
-    }
-    
-    return result;
-  };
+  // Valor por extenso: src/lib/reciboRescisaoModelo.ts (testado).
+  const numberToWords = valorPorExtenso;
 
   // ✅ CORREÇÃO 1: Nome do inquilino (usando props)
   const tenantName = payment.tenant?.name || tenant?.name || "LOCATÁRIO NÃO INFORMADO";
@@ -596,128 +548,11 @@ export function PaymentReceipt({
 
   // ✅ CORREÇÃO 2: Endereço completo do imóvel com complemento concatenado
   // Usar useMemo para recalcular quando locationData mudar
-  const propertyAddress = useMemo(() => {
-    console.log("\n🏠 ===== INÍCIO useMemo propertyAddress =====");
-    console.log("🏠 locationData:", locationData);
-    console.log("🏠 locationData é NULL?", locationData === null);
-    console.log("🏠 locationData é UNDEFINED?", locationData === undefined);
-    console.log("🏠 payment.property:", payment.property);
-    console.log("🏠 property:", property);
-    console.log("🏠 tenant:", tenant);
-    
-    // ✅ REGRA ESPECIAL: Se o local é "Outros", usar endereço do inquilino
-    if (locationData && locationData.name && locationData.name.toLowerCase() === "outros") {
-      console.log("🏠 ✅ Local é OUTROS - usando endereço do inquilino");
-      
-      const tenantAddress = tenant?.street || "";
-      const tenantNumber = tenant?.number || "";
-      const tenantComplement = tenant?.complement || "";
-      const tenantNeighborhood = tenant?.neighborhood || "";
-      const tenantCity = tenant?.city || "";
-      const tenantState = tenant?.state || "";
-      const tenantZipCode = tenant?.cep || "";
-      
-      console.log("🏠 Dados do inquilino:");
-      console.log("   - street:", tenantAddress);
-      console.log("   - number:", tenantNumber);
-      console.log("   - complement:", tenantComplement);
-      console.log("   - neighborhood:", tenantNeighborhood);
-      console.log("   - city:", tenantCity);
-      console.log("   - state:", tenantState);
-      console.log("   - cep:", tenantZipCode);
-      
-      if (!tenantAddress) {
-        console.log("❌ tenantAddress VAZIO - retornando mensagem de erro");
-        return "ENDEREÇO DO INQUILINO NÃO INFORMADO";
-      }
-      
-      let fullAddress = tenantAddress;
-      
-      if (tenantNumber) {
-        fullAddress += `, ${tenantNumber}`;
-      }
-      
-      if (tenantComplement) {
-        fullAddress += `, ${tenantComplement}`;
-      }
-      
-      if (tenantNeighborhood) {
-        fullAddress += ` - ${tenantNeighborhood}`;
-      }
-      
-      if (tenantCity) {
-        fullAddress += `, ${tenantCity}`;
-      }
-      
-      if (tenantState) {
-        fullAddress += ` - ${tenantState}`;
-      }
-      
-      if (tenantZipCode) {
-        fullAddress += ` - CEP ${tenantZipCode}`;
-      }
-      
-      console.log("🏠 ✅ Endereço do inquilino MONTADO:", fullAddress);
-      console.log("🏠 ===== FIM useMemo propertyAddress =====\n");
-      return fullAddress;
-    }
-    
-    if (!locationData && !property && !payment.property) {
-      console.log("❌ SEM locationData, property E payment.property - retornando mensagem de erro");
-      console.log("🏠 ===== FIM useMemo propertyAddress =====\n");
-      return "IMÓVEL NÃO INFORMADO";
-    }
-    
-    // ✅ Se temos locationData (dados completos do banco), montar endereço completo
-    // Formato: Rua Armando Barreto, 132, APTO 01 - Jardim Colombo, São Paulo - SP - CEP 05628-060
-    // (complemento = o do imóvel da locação; regra em src/lib/reciboRescisao.ts, #190)
-    if (locationData) {
-      const complement = payment.property?.complement || property?.complement || "";
-      return montarEnderecoDoImovel(locationData, complement) || "IMÓVEL NÃO INFORMADO";
-    }
-    
-    // Fallback: usar payment.property.location (apenas nome do bairro)
-    console.log("⚠️ FALLBACK - usando payment.property.location ou property.location");
-    const location = payment.property?.location || property?.location || "";
-    const complement = payment.property?.complement || property?.complement || "";
-    
-    console.log("🏠 FALLBACK - location:", location);
-    console.log("🏠 FALLBACK - complement:", complement);
-    
-    if (!location) {
-      console.log("❌ location VAZIO no fallback - retornando mensagem de erro");
-      console.log("🏠 ===== FIM useMemo propertyAddress =====\n");
-      return "IMÓVEL NÃO INFORMADO";
-    }
-    
-    // Se location já é uma string completa com CEP/estado (endereço completo)
-    if (location.includes("CEP") || location.includes(" - SP") || location.includes(",")) {
-      console.log("🏠 Location parece ser endereço COMPLETO");
-      
-      // Se tem complement E location tem número, inserir complement após o número
-      if (complement) {
-        const numberMatch = location.match(/(.*,\s*\d+)(.*)$/);
-        if (numberMatch) {
-          const result = `${numberMatch[1]}, ${complement}${numberMatch[2]}`;
-          console.log("🏠 ✅ Endereço COM complement inserido:", result);
-          console.log("🏠 ===== FIM useMemo propertyAddress =====\n");
-          return result;
-        }
-      }
-      
-      console.log("🏠 ✅ Retornando location SEM modificação:", location);
-      console.log("🏠 ===== FIM useMemo propertyAddress =====\n");
-      return location;
-    }
-    
-    // Se location é apenas bairro (ex: "Parque Assunção")
-    // Concatenar com complement se disponível
-    console.log("🏠 Location é apenas BAIRRO - concatenando com complement");
-    const result = complement ? `${location} - ${complement}` : location;
-    console.log("🏠 ✅ Resultado final:", result);
-    console.log("🏠 ===== FIM useMemo propertyAddress =====\n");
-    return result;
-  }, [locationData, payment.property, property, tenant]);
+  // Regra (incl. local "Outros" e complemento do imóvel) em src/lib/reciboRescisaoModelo.ts, testada.
+  const propertyAddress = useMemo(
+    () => enderecoDoRecibo({ locationData, property, paymentProperty: payment.property, tenant }),
+    [locationData, payment.property, property, tenant]
+  );
 
   // ✅ CORREÇÃO 3: Data de início da locação
   // #190: aceita start_date (registro do banco) além de startDate (lista).
@@ -728,27 +563,13 @@ export function PaymentReceipt({
 
   // ✅ CORREÇÃO 4: Data e hora em que o pagamento foi REALIZADO (IMUTÁVEL)
   // NÃO usar a data atual - usar paymentDate do banco
-  const getPaymentDateTime = () => {
-    if (!payment.paymentDate) {
-      return "Data não informada";
-    }
-    
-    const paymentDate = new Date(payment.paymentDate + "T12:00:00");
-    const formattedDate = paymentDate.toLocaleDateString("pt-BR", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric"
-    }).toUpperCase();
-    
-    // ✅ CORREÇÃO: payment.paymentTime (camelCase) nunca era preenchido por
-    // quem chama esse componente — sempre caía no fallback "12:00", mesmo
-    // quando um horário real tinha sido registrado. paymentData vem de um
-    // fetch fresco na tabela `payments` (payment_time, snake_case) e reflete
-    // o horário realmente salvo.
-    const timeStr = paymentData.payment_time || payment.paymentTime || "12:00";
-    
-    return `SÃO PAULO, ${formattedDate}, ${timeStr}`;
-  };
+  // Aceita a data da tela (paymentDate) e a do banco (payment_date); a hora real
+  // vem do registro do banco (payment_time) ou da tela (paymentTime).
+  const getPaymentDateTime = () =>
+    dataHoraDoPagamento(
+      primeiroPreenchido<string>(payment.paymentDate, (payment as any).payment_date, paymentData.payment_date),
+      paymentData.payment_time || payment.paymentTime
+    );
 
   const paymentDateTime = getPaymentDateTime();
 
@@ -880,13 +701,9 @@ export function PaymentReceipt({
               // #190: texto próprio da rescisão, sem "depósito de aluguel" nem
               // "contas de água e luz". O sentido do dinheiro muda o texto.
               <p id="recibo-rescisao-texto" className="text-justify leading-relaxed">
-                {frasesRecibo.antesDoNome}<strong>{tenantName}</strong>{frasesRecibo.depoisDoNome}{" "}
-                <strong>{formatCurrency(totalAmount)}</strong>{" "}
-                (<strong>{numberToWords(totalAmount)}</strong>), referente ao acerto de valores da{" "}
-                <strong>rescisão do contrato de locação</strong> do imóvel situado em{" "}
-                <strong>{propertyAddress}</strong>, conforme valores discriminados abaixo, sendo este vinculado ao{" "}
-                <strong>INSTRUMENTO PARTICULAR DE CONTRATO DE LOCAÇÃO PARA FIM RESIDENCIAL</strong>, assinado entre as partes em{" "}
-                <strong>{formattedStartDate}</strong>.
+                {reciboRescisao!.paragrafo.map((t, i) =>
+                  t.negrito ? <strong key={i}>{t.texto}</strong> : <span key={i}>{t.texto}</span>
+                )}
               </p>
             ) : (
               <p className="text-justify leading-relaxed">
@@ -916,9 +733,9 @@ export function PaymentReceipt({
           <div className="border-t border-gray-300 pt-2">
             <h3 className="font-semibold mb-2 text-sm">Valores:</h3>
             
-            {breakdownItems.length > 0 ? (
+            {itensDoRecibo.length > 0 ? (
               <div className="space-y-1 text-sm">
-                {breakdownItems.map((item, index) => (
+                {itensDoRecibo.map((item, index) => (
                   <div key={index} className="flex justify-between">
                     <span>{item.description}:</span>
                     <span className={`font-medium ${item.type === "deduction" ? "text-red-600" : ""}`}>
@@ -940,7 +757,7 @@ export function PaymentReceipt({
             <div className="border-t border-gray-400 mt-2 pt-2 flex justify-between font-bold text-base">
               <span>
                 {isTermination
-                  ? frasesRecibo.rotuloDoTotal
+                  ? reciboRescisao!.rotuloDoTotal
                   : "Total Pago:"}
               </span>
               <span className={totalAmount < 0 ? "text-red-600" : ""}>
@@ -977,13 +794,17 @@ export function PaymentReceipt({
         <div className="grid grid-cols-2 gap-4 text-xs">
           <div>
             <span className="font-semibold">Vencimento:</span>{" "}
-            {format(new Date(payment.dueDate + "T12:00:00"), "dd/MM/yyyy")}
+            {reciboRescisao
+              ? reciboRescisao.vencimento
+              : format(new Date(payment.dueDate + "T12:00:00"), "dd/MM/yyyy")}
           </div>
           <div>
             <span className="font-semibold">Pagamento:</span>{" "}
-            {payment.paymentDate 
-              ? format(new Date(payment.paymentDate + "T12:00:00"), "dd/MM/yyyy")
-              : "-"}
+            {reciboRescisao
+              ? reciboRescisao.dataDoPagamento
+              : payment.paymentDate
+                ? format(new Date(payment.paymentDate + "T12:00:00"), "dd/MM/yyyy")
+                : "-"}
           </div>
         </div>
 

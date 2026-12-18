@@ -2777,6 +2777,14 @@ de contrato completo, com e sem garagem, e total positivo (o inquilino nos paga:
 A conta da multa de contrato completo saiu da tela e foi para `src/lib/multaRescisoria.ts` (mesma
 conta de antes: 3 aluguéis ÷ meses do contrato × meses inteiros que faltam).
 
+**Campos do recibo e como são conferidos (15/dez/2026).** Todos os campos que mudam de recibo para
+recibo (nome do inquilino, valor e valor por extenso, endereço com complemento, data de início da
+locação, linhas de valores, vencimento, data e hora do pagamento) são montados num lugar só,
+`src/lib/reciboRescisaoModelo.ts`. O recibo recebe o recebimento em dois formatos (o da lista da tela e
+o do banco); antes alguns campos só eram lidos de um deles e saíam "Data não informada". Agora os dois
+formatos dão o mesmo recibo, e o teste `reciboRescisaoModelo.test.ts` confere campo a campo, com total
+positivo e negativo, e garante que nenhum aviso de "dado não informado" aparece quando o dado existe.
+
 ### Acordo de parcelamento do débito (#119)
 
 > Novo em **07/out/2026**, a pedido do Cadu (caso real: SIGNORE APTO 21).
