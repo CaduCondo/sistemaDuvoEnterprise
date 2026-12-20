@@ -7,8 +7,12 @@
  * O projeto é o do banco de DEV (os secrets do GitHub apontam para ele) --
  * a pasta usada é sempre `ci-reports/`, que não tem nada do sistema.
  */
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const CHAVE = process.env.SUPABASE_SERVICE_ROLE_KEY;
+// .trim(): o secret do GitHub foi salvo com uma quebra de linha no fim, e isso
+// partia todo link de evidência em dois ("...supabase.co" + "/storage/v1/...",
+// issue #194) -- o clique abria só o endereço raiz do Supabase. Também tiramos
+// a barra final, para nunca sair "//storage".
+const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim().replace(/\/+$/, "");
+const CHAVE = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 const BUCKET = "uploads";
 
 function configurado() {

@@ -48,8 +48,10 @@ export default async function handler(
     return res.status(400).send("Run id inválido.");
   }
 
-  const supabaseUrl =
-    process.env.CI_REPORTS_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  // trim: variável salva com quebra de linha no fim quebrava o link (#194)
+  const supabaseUrl = (
+    process.env.CI_REPORTS_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+  ).trim().replace(/\/+$/, "");
   if (!supabaseUrl) {
     return res.status(500).send("Configuração do servidor incompleta.");
   }
