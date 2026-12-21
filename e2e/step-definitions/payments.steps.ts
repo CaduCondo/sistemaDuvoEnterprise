@@ -1561,7 +1561,10 @@ Then('devo ver apenas pagamentos de {int}', async function (year: number) {
 });
 
 Then('devo ver apenas pagamentos pendentes', async function () {
-  await conferirQueTodasAsLinhasAtendem(this.page, /pendente/i, 'recebimentos pendentes');
+  // A aba "pendentes" do sistema mostra de propósito os status Pendente, Atrasado e
+  // Parcial (payments.tsx, filtro isStatusMatch). Exigir só "pendente" reprovava
+  // qualquer recebimento parcial da massa (issue #194, bug do TESTE, não do sistema).
+  await conferirQueTodasAsLinhasAtendem(this.page, /pendente|atrasado|parcial/i, 'recebimentos pendentes');
 });
 
 Then('devo ver apenas pagamentos pagos', async function () {
