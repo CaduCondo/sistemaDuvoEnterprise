@@ -175,8 +175,20 @@ O job `relatorio` roda no fim de cada ciclo e faz três coisas
    pacote e o link da página com **todos os cenários e suas evidências**
    (`https://duvoenterprise.com.br/api/ci-reports/<run_id>`).
 
-**Histórico das 5 últimas rodadas:** um arquivo por ambiente no Storage
-(`ci-reports/historico/dev.json` e `prod.json`). Ao guardar a 6ª rodada, a
+**Teste de desempenho (22/dez/2026):** toda rodada compara o tempo de hoje com a
+**média das últimas 4 rodadas anteriores** (só entram rodadas em que o cenário
+passou). Fica "mais lento" (🐢) ou "mais rápido" (⚡) só se passar das **duas**
+tolerâncias: cenário 30% **e** 2 s; etapa (smoke/completo) 30% **e** 20 s; CI
+inteiro 25% **e** 60 s — assim oscilação normal do servidor do GitHub não gera
+alarme. Precisa de 2+ rodadas de referência; antes disso aparece "sem base".
+É **só aviso**: aparece na aba Summary da rodada (toda rodada) e no e-mail
+quando ele é enviado; não reprova o CI e não gera e-mail nem issue a mais.
+
+**Histórico das 5 últimas rodadas:** um arquivo por ambiente na **branch
+`ci-historico`** do GitHub (`dev.json` e `prod.json`, mesmo padrão do projeto
+projetoOrcamento; desde 22/dez/2026 — antes ficava no Storage, que ainda serve
+de semente na primeira rodada). Cada rodada, passe ou falhe, grava aí o tempo
+total, o de cada etapa e o **tempo de cada cenário**. Ao guardar a 6ª rodada, a
 mais antiga sai — e as evidências dela são apagadas junto. Além disso, a
 foto de quem **passou** só fica guardada na rodada mais recente (a cada rodada
 nova, as fotos de "passou" das anteriores são apagadas; as de **falha** ficam

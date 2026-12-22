@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { lerRelatorio, resumir } = require("../lib/relatorioCucumber.cjs");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { adicionarRodada, compararCenarios, variacaoPercentual } = require("../lib/historico.cjs");
+const { adicionarRodada, compararCenarios, variacaoPercentual, avaliarDesempenho, resumoDesempenho } = require("../lib/historico.cjs");
 
 const b64 = (t: string) => Buffer.from(t, "utf8").toString("base64");
 
@@ -173,5 +173,49 @@ describe("evidência no passo de validação e relatório em lista (#159)", () =
     const iFoto = html.indexOf("https://x/ok-001-0.jpg");
     expect(iFoto).toBeGreaterThan(iPasso);
     expect(html.slice(html.indexOf("crio uma locação") - 200, html.indexOf("crio uma locação"))).not.toContain("📷");
+  });
+});
+
+describe("teste de desempenho: tempo de hoje x média das rodadas anteriores", () => {
+  const rod = (s: number, st = "passou", ci = 100) => ({ runId: s, resultado: "PASSOU", duracaoCiS: ci, suites: { smoke: { duracaoS: 60 } }, cenarios: { "f:1": { s, st } } });
+  const hoje = (s: number, status = "passou") => ({ cenarios: [{ chave: "f:1", nome: "Recebe aluguel", status, duracaoS: s }], duracaoCiS: 100, suites: { smoke: { duracaoS: 60 } } });
+
+  it("marca regressão só quando passa da tolerância em % E em segundos", () => {
+    const ant = [rod(10), rod(10), rod(10)];
+    expect(avaliarDesempenho({ ...hoje(14), historicoAnterior: ant }).regressoes).toHaveLength(1); // +40% e +4 s
+    expect(avaliarDesempenho({ ...hoje(11), historicoAnterior: ant }).regressoes).toHaveLength(0); // +10%: ruído
+    const curtos = [rod(1), rod(1)];
+    expect(avaliarDesempenho({ ...hoje(2), historicoAnterior: curtos }).regressoes).toHaveLength(0); // +100% mas só 1 s
+  });
+
+  it("marca quem ficou mais rápido", () => {
+    const av = avaliarDesempenho({ ...hoje(5), historicoAnterior: [rod(10), rod(10)] });
+    expect(av.melhoras).toHaveLength(1);
+    expect(av.regressoes).toHaveLength(0);
+  });
+
+  it("sem rodadas suficientes não acusa nada (sem base)", () => {
+    const av = avaliarDesempenho({ ...hoje(50), historicoAnterior: [rod(10)] });
+    expect(av.regressoes).toHaveLength(0);
+    expect(av.semBase).toBe(1);
+  });
+
+  it("ignora cenário que falhou hoje e rodadas em que ele falhou", () => {
+    expect(avaliarDesempenho({ ...hoje(60, "falhou"), historicoAnterior: [rod(10), rod(10)] }).avaliados).toBe(0);
+    const av = avaliarDesempenho({ ...hoje(14), historicoAnterior: [rod(10), rod(10), rod(99, "falhou")] });
+    expect(av.regressoes[0].media).toBe(10); // a rodada que falhou não entra na média
+  });
+
+  it("só olha as últimas 4 rodadas e avalia o tempo total do CI", () => {
+    const antigas = [rod(100), rod(100), rod(10), rod(10), rod(10), rod(10)];
+    expect(avaliarDesempenho({ ...hoje(10), historicoAnterior: antigas }).regressoes).toHaveLength(0);
+    const av = avaliarDesempenho({ ...hoje(10), duracaoCiS: 200, historicoAnterior: [rod(10), rod(10)] });
+    expect(av.total.situacao).toBe("mais lento"); // 100 s -> 200 s
+  });
+
+  it("o resumo em markdown cita a regressão", () => {
+    const av = avaliarDesempenho({ ...hoje(14), historicoAnterior: [rod(10), rod(10)] });
+    expect(resumoDesempenho(av)).toContain("Regressão de desempenho (1)");
+    expect(resumoDesempenho(av)).toContain("Recebe aluguel");
   });
 });
