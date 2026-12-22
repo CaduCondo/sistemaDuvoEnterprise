@@ -102,10 +102,23 @@ function avaliarDesempenho({ cenarios, historicoAnterior, duracaoCiS, suites }) 
     const tempos = base.map((r) => r.cenarios && r.cenarios[c.chave]).filter((x) => x && x.st === "passou" && typeof x.s === "number").map((x) => x.s);
     porCenario.push({ chave: c.chave, nome: c.nome, hoje: c.duracaoS, amostras: tempos.length, ...classificar(c.duracaoS, media(tempos), TOLERANCIA.cenario, tempos.length) });
   }
+  // Runner do GitHub mais lento/rápido que o normal desacelera TODOS os cenários juntos: tira esse
+  // fator geral (mediana de hoje/média) antes de acusar um cenário -- só quem piorou MAIS que os outros conta.
+  const razoes = porCenario.filter((c) => c.media > 0).map((c) => c.hoje / c.media).sort((a, b) => a - b);
+  const fator = razoes.length >= 10 ? razoes[Math.floor(razoes.length / 2)] : 1;
+  if (fator !== 1) {
+    for (const c of porCenario) {
+      if (c.situacao === "sem base" || c.media == null) continue;
+      Object.assign(c, classificar(c.hoje, c.media * fator, TOLERANCIA.cenario, c.amostras), { media: c.media });
+      c.diferenca = c.hoje - c.media * fator;
+      c.percentual = (c.diferenca / (c.media * fator)) * 100;
+    }
+  }
   const regressoes = porCenario.filter((c) => c.situacao === "mais lento").sort((a, b) => b.diferenca - a.diferenca);
   const melhoras = porCenario.filter((c) => c.situacao === "mais rápido").sort((a, b) => a.diferenca - b.diferenca);
 
-  const temposCi = base.filter((r) => r.resultado === "PASSOU" && typeof r.duracaoCiS === "number").map((r) => r.duracaoCiS);
+  // Tempo do CI: vale qualquer rodada (cenário que falha não encurta a rodada de forma relevante)
+  const temposCi = base.filter((r) => typeof r.duracaoCiS === "number").map((r) => r.duracaoCiS);
   const total = { hoje: duracaoCiS ?? null, amostras: temposCi.length, ...classificar(duracaoCiS, media(temposCi), TOLERANCIA.ci, temposCi.length) };
 
   const listaSuites = Object.entries(suites || {}).map(([id, s]) => {
@@ -113,7 +126,7 @@ function avaliarDesempenho({ cenarios, historicoAnterior, duracaoCiS, suites }) 
     return { id, hoje: s.duracaoS, amostras: t.length, ...classificar(s.duracaoS, media(t), TOLERANCIA.suite, t.length) };
   });
   const comBase = porCenario.filter((c) => c.situacao !== "sem base").length;
-  return { total, suites: listaSuites, regressoes, melhoras, avaliados: comBase, semBase: porCenario.length - comBase, tolerancia: TOLERANCIA };
+  return { fatorGeral: fator, total, suites: listaSuites, regressoes, melhoras, avaliados: comBase, semBase: porCenario.length - comBase, tolerancia: TOLERANCIA };
 }
 
 /** Texto curto "+12 s (+45%)" para relatório em texto/markdown. */
@@ -130,6 +143,7 @@ function resumoDesempenho(av) {
   const ic = { "mais lento": "🐢", "mais rápido": "⚡", normal: "✅", "sem base": "➖" };
   l.push(`- ${ic[t.situacao]} **Tempo do CI:** ${t.hoje == null ? "?" : Math.round(t.hoje) + " s"}${t.media == null ? "" : ` (média ${Math.round(t.media)} s, ${textoDiferenca(t)})`} — ${t.situacao}`);
   for (const s of av.suites) l.push(`- ${ic[s.situacao]} **${s.id}:** ${Math.round(s.hoje)} s${s.media == null ? "" : ` (média ${Math.round(s.media)} s, ${textoDiferenca(s)})`} — ${s.situacao}`);
+  if (av.fatorGeral && Math.abs(av.fatorGeral - 1) >= 0.05) l.push(`- ℹ️ Servidor ${av.fatorGeral > 1 ? "mais lento" : "mais rápido"} que o normal nesta rodada (${((av.fatorGeral - 1) * 100).toFixed(0)}% em todos os cenários): a comparação já desconta isso.`);
   if (av.regressoes.length) {
     l.push("", `**🐢 Regressão de desempenho (${av.regressoes.length}):** mais de ${av.tolerancia.cenario.percentual}% e ${av.tolerancia.cenario.segundos} s mais lentos que a média.`);
     for (const c of av.regressoes.slice(0, 10)) l.push(`- ${c.nome}: ${c.hoje.toFixed(1)} s (média ${c.media.toFixed(1)} s, ${textoDiferenca(c)})`);

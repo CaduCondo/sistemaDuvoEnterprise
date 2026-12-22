@@ -218,4 +218,13 @@ describe("teste de desempenho: tempo de hoje x média das rodadas anteriores", (
     expect(resumoDesempenho(av)).toContain("Regressão de desempenho (1)");
     expect(resumoDesempenho(av)).toContain("Recebe aluguel");
   });
+
+  it("desconta a lentidão geral do servidor: só acusa quem piorou mais que os outros", () => {
+    const chaves = Array.from({ length: 12 }, (_, i) => `f:${i}`);
+    const rodada = (m: number) => ({ runId: m, resultado: "PASSOU", duracaoCiS: 100, suites: {}, cenarios: Object.fromEntries(chaves.map((k) => [k, { s: 10, st: "passou" }])) });
+    // servidor 40% mais lento em todos; só o f:0 foi a 30 s
+    const cenarios = chaves.map((k, i) => ({ chave: k, nome: k, status: "passou", duracaoS: i === 0 ? 30 : 14 }));
+    const av = avaliarDesempenho({ cenarios, historicoAnterior: [rodada(1), rodada(2)], duracaoCiS: 100, suites: {} });
+    expect(av.regressoes.map((c: any) => c.chave)).toEqual(["f:0"]);
+  });
 });
