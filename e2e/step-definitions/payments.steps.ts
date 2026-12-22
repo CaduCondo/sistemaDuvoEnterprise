@@ -472,6 +472,24 @@ When('clico no botão de recibo', async function(this: import('../support/world'
 Given('que existe um pagamento {string} de {string} isolado no período de teste', async function (this: import('../support/world').CustomWorld, status: string, valorTexto: string) {
   const valor = parseFloat(valorTexto);
   const sufixo = Date.now();
+
+  // #207: o cenário roda com `retry: 1` e a limpeza dos dados de teste só vem no FIM da rodada.
+  // Se a 1ª tentativa falhar depois de criar o recebimento, ele ficava em dez/2030 e a 2ª tentativa
+  // criava outro: o card somava os dois (R$ 5.000 × 5% = R$ 250 em vez de R$ 125).
+  // Antes de criar, apaga SÓ os recebimentos que este próprio cenário deixou ("Taxa Adm E2E ..."), nunca dado real.
+  {
+    const { supabaseAdmin } = await import('../helpers/database.helper');
+    const { data: inquilinos } = await supabaseAdmin.from('tenants').select('id').like('name', 'Taxa Adm E2E %');
+    const ids = (inquilinos ?? []).map((t: { id: string }) => t.id);
+    if (ids.length) {
+      const { data: locacoes } = await supabaseAdmin.from('rentals').select('id').in('tenant_id', ids);
+      const locacaoIds = (locacoes ?? []).map((r: { id: string }) => r.id);
+      if (locacaoIds.length) {
+        await supabaseAdmin.from('payments').delete().in('rental_id', locacaoIds).eq('reference_year', '2030').eq('reference_month', '12');
+      }
+    }
+  }
+
   const tenant = await this.createTenant({ name: `Taxa Adm E2E ${sufixo}` });
   const rental = await this.createRental({
     start_date: '2020-01-01',

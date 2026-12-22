@@ -283,7 +283,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
-      contents: read
+      contents: write   # só para gravar a branch ci-historico (histórico de tempos)
       issues: write
 
     steps:
@@ -362,6 +362,17 @@ jobs:
           AMBIENTE: ${{ (github.head_ref || github.ref_name) == 'main' && 'PROD' || 'DEV' }}
         run: node scripts/ci/abrir-issues-de-falha.js
 
+      # Histórico de tempos (dev.json/prod.json, últimas 5 rodadas) mora na branch `ci-historico`,
+      # como no projetoOrcamento. Se a branch ainda não existe, o script semeia pelo Storage e o
+      # passo "Guardar o histórico" a cria.
+      - name: Baixar o historico de tempos
+        if: steps.ciclo.outputs.enviar == 'sim'
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: ci-historico
+          path: ci-historico
+
       - name: Montar o relatorio e enviar o e-mail
         if: steps.ciclo.outputs.enviar == 'sim'
         env:
@@ -375,3 +386,29 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/enviar-relatorio-email.js
+
+      # Relatório de TODA rodada (passou ou falhou): o histórico novo vai para a branch ci-historico.
+      # Só mexe nessa branch (nunca no código); se der conflito com outra rodada, refaz em cima.
+      - name: Guardar o historico na branch ci-historico
+        if: always() && steps.ciclo.outputs.enviar == 'sim' && hashFiles('relatorios/historico/*.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -e
+          rm -rf /tmp/hist && mkdir /tmp/hist && cd /tmp/hist
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          for tentativa in 1 2 3 4; do
+            if git fetch -q --depth=1 origin ci-historico; then git checkout -q -B ci-historico FETCH_HEAD; else git checkout -q --orphan ci-historico; fi
+            cp "$GITHUB_WORKSPACE"/relatorios/historico/*.json .
+            git add -A
+            if git diff --cached --quiet; then echo "histórico sem mudança"; exit 0; fi
+            git commit -q -m "CI: tempos da rodada #${RUN_NUMBER}"
+            if git push -q origin ci-historico; then echo "histórico gravado na ci-historico (tentativa $tentativa)"; exit 0; fi
+            sleep $((tentativa * 3))
+          done
+          echo "::warning::não consegui gravar o histórico na ci-historico (não derruba o CI)"

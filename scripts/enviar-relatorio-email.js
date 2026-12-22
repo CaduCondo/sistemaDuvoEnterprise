@@ -23,7 +23,7 @@
  */
 const fs = require("fs");
 const storage = require("./ci/lib/storage.cjs");
-const { adicionarRodada, rodadaParaGuardar, compararCenarios } = require("./ci/lib/historico.cjs");
+const { adicionarRodada, rodadaParaGuardar, compararCenarios, avaliarDesempenho, resumoDesempenho } = require("./ci/lib/historico.cjs");
 const { assunto, ambienteDaBranch, montarEmail, montarPagina } = require("./ci/lib/email.cjs");
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -108,8 +108,13 @@ async function principal() {
   const duracaoCiS = await duracaoDoCi();
 
   // 1. Histórico
-  const caminhoHistorico = `ci-reports/historico/${AMBIENTE.toLowerCase()}.json`;
-  const historicoAnterior = (await storage.baixarJson(caminhoHistorico)) || [];
+  // Fonte do histórico: a branch `ci-historico` (dev.json / prod.json), como no projetoOrcamento;
+  // o workflow baixa a branch em ./ci-historico e depois grava o arquivo novo nela. Na 1ª vez
+  // (arquivo ainda não existe) semeia com o histórico antigo do Storage, para não perder as 5 rodadas.
+  const nomeArquivo = `${AMBIENTE.toLowerCase()}.json`;
+  const caminhoHistorico = `ci-reports/historico/${nomeArquivo}`;
+  const doBranch = lerJson(`ci-historico/${nomeArquivo}`, null);
+  const historicoAnterior = Array.isArray(doBranch) ? doBranch : (await storage.baixarJson(caminhoHistorico)) || [];
   const suites = {};
   for (const r of rodadas.filter((x) => x.rodou)) suites[r.id] = { total: r.total, passaram: r.passaram, falharam: r.falharam, duracaoS: r.duracaoS };
   const hoje = rodadaParaGuardar({
@@ -119,6 +124,9 @@ async function principal() {
   const anteriores = historicoAnterior.filter((h) => String(h.runId) !== String(RUN_ID));
   const { historico, removidas } = adicionarRodada(historicoAnterior, hoje);
   const comparacao = compararCenarios(cenarios, anteriores);
+  // Teste de desempenho: tempo de hoje x média das rodadas anteriores (só avisa, nunca derruba o CI)
+  const desempenho = avaliarDesempenho({ cenarios, historicoAnterior: anteriores, duracaoCiS, suites });
+  console.log(`[desempenho] CI ${desempenho.total.situacao}; ${desempenho.regressoes.length} regressão(ões), ${desempenho.melhoras.length} melhora(s), ${desempenho.semBase} sem base.`);
 
   // 2. Commits
   const ultima = anteriores[anteriores.length - 1];
@@ -126,7 +134,7 @@ async function principal() {
 
   const dados = {
     ambiente: AMBIENTE, passou, branch: BRANCH, sha: SHA, runNumber: RUN_NUMBER, runUrl: RUN_URL, repoUrl: REPO_URL,
-    dataHora, rodadas, cenarios, issues, commits, historico, historicoAnterior: anteriores, comparacao, duracaoCiS,
+    dataHora, rodadas, cenarios, issues, commits, historico, historicoAnterior: anteriores, comparacao, desempenho, duracaoCiS,
   };
 
   // 3. Página com todos os cenários (servida por /api/ci-reports/{runId}, ver #75)
@@ -134,6 +142,9 @@ async function principal() {
   dados.linkPagina = urlPagina ? `${SITE_URL}/api/ci-reports/${RUN_ID}` : null;
 
   // Guarda o histórico e apaga as evidências das rodadas que saíram (mantém só 5).
+  // Arquivo que o workflow commita na branch ci-historico (no máx. 5 rodadas, a 6ª tira a mais antiga).
+  fs.mkdirSync("relatorios/historico", { recursive: true });
+  fs.writeFileSync(`relatorios/historico/${nomeArquivo}`, JSON.stringify(historico, null, 1));
   if (storage.configurado()) {
     await storage.subir(caminhoHistorico, JSON.stringify(historico), "application/json");
     // Fotos de quem PASSOU só ficam na rodada mais recente (ver preparar-relatorio.js).
@@ -155,6 +166,8 @@ async function principal() {
       `## ${assunto(AMBIENTE, passou)}`,
       "",
       ...rodadas.map((r) => (r.rodou ? `- ${r.falharam ? "❌" : "✅"} **${r.nome}:** ${r.passaram}/${r.total} passaram (${Math.round(r.duracaoS)}s)` : `- ⏭️ **${r.nome}:** não rodou`)),
+      "",
+      resumoDesempenho(desempenho),
       "",
       ...issues.map((i) => `- 🐞 [#${i.numero}](${i.url}) ${i.cenario}`),
       "",

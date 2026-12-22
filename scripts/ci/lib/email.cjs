@@ -168,6 +168,20 @@ function blocoCommits(commits, repoUrl) {
   return caixa(`📦 O que está neste pacote (${commits.length} commit${commits.length === 1 ? "" : "s"})`, `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${linhas}</table>${mais}`);
 }
 
+/** Teste de desempenho: tempo de hoje x média das rodadas anteriores (ver historico.cjs). */
+function blocoDesempenho(av) {
+  if (!av) return "";
+  const { textoDiferenca } = require("./historico.cjs");
+  const ic = { "mais lento": "🐢", "mais rápido": "⚡", normal: "✅", "sem base": "➖" };
+  const linha = (nome, c) => `<tr><td style="padding:3px 8px 3px 0;font-size:12px;">${ic[c.situacao]} ${esc(nome)}</td><td style="padding:3px 0;font-size:12px;text-align:right;white-space:nowrap;">${c.hoje == null ? "?" : tempo(c.hoje)}${c.media == null ? "" : ` <span style="color:${CINZA};">(média ${tempo(c.media)}, ${esc(textoDiferenca(c))})</span>`}</td></tr>`;
+  const linhas = [linha("Tempo do CI", av.total), ...av.suites.map((s) => linha(s.id, s))].join("");
+  const reg = av.regressoes.length
+    ? `<p style="margin:10px 0 4px 0;font-size:12px;font-weight:700;color:${VERMELHO};">🐢 Regressão de desempenho (${av.regressoes.length})</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${av.regressoes.slice(0, 10).map((c) => `<tr><td style="padding:3px 8px 3px 0;font-size:12px;">${esc(c.nome)}</td><td style="padding:3px 0;font-size:12px;text-align:right;white-space:nowrap;color:${VERMELHO};">${tempo(c.hoje)} <span style="color:${CINZA};">(média ${tempo(c.media)}, ${esc(textoDiferenca(c))})</span></td></tr>`).join("")}</table>`
+    : `<p style="margin:10px 0 0 0;font-size:12px;color:${CINZA};">${av.avaliados ? `✅ Nenhum dos ${av.avaliados} cenários comparados ficou mais lento que a tolerância.` : "Ainda sem rodadas suficientes para comparar."}</p>`;
+  const rod = av.melhoras.length ? `<p style="margin:6px 0 0 0;font-size:12px;color:${VERDE};">⚡ ${av.melhoras.length} cenário(s) ficaram mais rápidos que a média.</p>` : "";
+  return caixa("⏱️ Desempenho (hoje × média das rodadas anteriores)", `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${linhas}</table>${reg}${rod}<p style="margin:8px 0 0 0;font-size:11px;color:${CINZA};">Conta como mais lento/rápido só se passar de ${av.tolerancia.cenario.percentual}% e de ${av.tolerancia.cenario.segundos} s (cenário). É aviso, não reprova o CI.</p>`);
+}
+
 /** Corpo do e-mail. */
 function montarEmail(d) {
   const todos = d.cenarios;
@@ -203,6 +217,7 @@ ${caixa("🧪 Rodadas de teste", blocoRodadas(d.rodadas))}
 ${blocoIssues(d.issues, falhos)}
 ${instaveisHtml}
 ${blocoHistorico(d.historico)}
+${blocoDesempenho(d.desempenho)}
 ${tabelaComparacao(maisLentos, "🐢 Os 10 cenários mais lentos", "Tempo de hoje e a diferença para a rodada anterior (▲ vermelho = ficou mais lento).")}
 ${tabelaComparacao(piorou, "⏫ Os que mais ficaram lentos", "Maior aumento de tempo em relação à rodada anterior.")}
 ${tabelaComparacao(melhorou, "⏬ Os que mais ficaram rápidos", "Maior ganho de tempo em relação à rodada anterior.")}
