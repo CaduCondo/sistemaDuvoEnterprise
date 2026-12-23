@@ -61,8 +61,14 @@ export function AssinaturaSettingsTab() {
   async function salvar(limpar?: string[]) {
     setSalvando(true);
     try {
+      const digitouAlgo = Object.values(digitado).some((c) => Object.values(c).some((v) => v.trim()));
       const novo = await salvarConfigAssinatura({ provedor, sandbox, credenciais: digitado, limpar });
       aplicar(novo);
+      // Digitou um token mas o servidor não o gravou: não pode parecer que deu certo.
+      if (digitouAlgo && !limpar && novo.provedor && novo.provedor !== "simulado" && !novo.completos[novo.provedor]) {
+        toast({ title: "O token digitado NÃO foi gravado", description: "O servidor respondeu sem gravar o token. Tire um print desta mensagem e me avise.", variant: "destructive" });
+        return;
+      }
       // Escolher o provedor SEM ter o token gravado salva "com sucesso", mas o envio do contrato
       // depois falha com "Falta o token". Avisa na hora, em vez de só na hora de enviar.
       if (novo.provedor && novo.provedor !== "simulado" && !novo.completos[novo.provedor]) {
