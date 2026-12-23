@@ -61,8 +61,19 @@ export function AssinaturaSettingsTab() {
   async function salvar(limpar?: string[]) {
     setSalvando(true);
     try {
-      aplicar(await salvarConfigAssinatura({ provedor, sandbox, credenciais: digitado, limpar }));
-      toast({ title: "Configuração de assinatura salva" });
+      const novo = await salvarConfigAssinatura({ provedor, sandbox, credenciais: digitado, limpar });
+      aplicar(novo);
+      // Escolher o provedor SEM ter o token gravado salva "com sucesso", mas o envio do contrato
+      // depois falha com "Falta o token". Avisa na hora, em vez de só na hora de enviar.
+      if (novo.provedor && novo.provedor !== "simulado" && !novo.completos[novo.provedor]) {
+        toast({
+          title: "Configuração salva, mas falta o token",
+          description: `O ${NOME_NA_TELA[novo.provedor]} está escolhido, porém ainda sem o token. Cole o token no campo do cartão abaixo e clique em "Salvar acesso".`,
+          variant: "destructive",
+        });
+      } else {
+        toast({ title: "Configuração de assinatura salva" });
+      }
     } catch (e: any) {
       toast({ title: "Não foi possível salvar", description: e.message, variant: "destructive" });
     } finally {
