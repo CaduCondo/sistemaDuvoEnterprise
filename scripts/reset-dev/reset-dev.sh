@@ -61,6 +61,7 @@ psql "$DEV_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q \
   -f "$AQUI/4-zerar-permissoes.sql" \
   -f "$TMP/permissoes.sql" \
   -f "$AQUI/5-restaurar-gatilhos-externos.sql" \
+  -f "$AQUI/6-restaurar-assinatura.sql" \
   -c "NOTIFY pgrst, 'reload schema';"
 
 # 3) Resumo para o log do GitHub Actions.
