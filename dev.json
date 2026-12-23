@@ -1,1382 +1,5 @@
 [
  {
-  "runId": "50292013172",
-  "runNumber": "317",
-  "data": "18/12/2026, 10:29",
-  "ambiente": "DEV",
-  "branch": "develop",
-  "sha": "2d588e61adb70bfc5f46082f112a000d8f645af3",
-  "resultado": "FALHOU",
-  "duracaoCiS": 2561.474,
-  "suites": {
-   "smoke": {
-    "total": 15,
-    "passaram": 15,
-    "falharam": 0,
-    "duracaoS": 131.493829385
-   },
-   "sanity": {
-    "total": 35,
-    "passaram": 35,
-    "falharam": 0,
-    "duracaoS": 357.3158099629999
-   },
-   "completo": {
-    "total": 219,
-    "passaram": 218,
-    "falharam": 1,
-    "duracaoS": 1688.571724234
-   }
-  },
-  "cenarios": {
-   "e2e/features/0-smoke.feature:18": {
-    "n": "A aplicação está no ar",
-    "s": 1.2,
-    "st": "passou"
-   },
-   "e2e/features/0-smoke.feature:22": {
-    "n": "A página pública abre sem erro",
-    "s": 1.7,
-    "st": "passou"
-   },
-   "e2e/features/0-smoke.feature:27": {
-    "n": "O formulário de login abre",
-    "s": 1.6,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:20": {
-    "n": "Login com sucesso - Usuário Admin",
-    "s": 4.1,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:84": {
-    "n": "Marcar parcela de caução como recebida via PIX",
-    "s": 6.7,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:105": {
-    "n": "A tela continua respondendo depois de registrar um recebimento de caução",
-    "s": 12.3,
-    "st": "passou"
-   },
-   "e2e/features/11-anuncio-publico.feature:19": {
-    "n": "Visitante sem login abre o anúncio pelo link curto",
-    "s": 1.5,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:82": {
-    "n": "A rescisão gera um recebimento só, e a devolução do caução fica fora de Locações",
-    "s": 23.1,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:186": {
-    "n": "Caução, despesas e desconto não entram na base das taxas",
-    "s": 11.8,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:332": {
-    "n": "Rescisão DEPOIS do vencimento com o mês PENDENTE mantém o mês e mostra os 6 campos na Rescisão",
-    "s": 18.7,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:95": {
-    "n": "Criar imóvel com sucesso",
-    "s": 13.1,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:176": {
-    "n": "A tela continua respondendo depois de fechar a mensagem de sucesso",
-    "s": 9.1,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:190": {
-    "n": "Criar inquilino Pessoa Física",
-    "s": 8.6,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:268": {
-    "n": "Criar locação - Garagem opcional",
-    "s": 5.6,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:170": {
-    "n": "Registrar pagamento como pago",
-    "s": 12.3,
-    "st": "passou"
-   },
-   "e2e/features/23-assinatura-digital.feature:15": {
-    "n": "A aba Assinatura mostra a Clicksign sem revelar nenhum token",
-    "s": 5.5,
-    "st": "passou"
-   },
-   "e2e/features/23-assinatura-digital.feature:23": {
-    "n": "Só administrador vê e muda a configuração de assinatura",
-    "s": 0.9,
-    "st": "passou"
-   },
-   "e2e/features/23-assinatura-digital.feature:29": {
-    "n": "Aviso automático sem a chave secreta é recusado",
-    "s": 0.6,
-    "st": "passou"
-   },
-   "e2e/features/23-assinatura-digital.feature:34": {
-    "n": "Locação sem contrato nos anexos não pode ser enviada",
-    "s": 2,
-    "st": "passou"
-   },
-   "e2e/features/23-assinatura-digital.feature:42": {
-    "n": "Quando todos assinam, a situação vira \"Assinado\" e o PDF assinado entra nos anexos uma vez só",
-    "s": 4.7,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:18": {
-    "n": "Filtro de Status da lista respeita o status real da locação",
-    "s": 6,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:40": {
-    "n": "Criar locação - Imóvel ocupado não aparece para seleção",
-    "s": 5,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:59": {
-    "n": "Criar locação - Data Fim obrigatória",
-    "s": 8.5,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:80": {
-    "n": "Criar locação sem preencher a caução - a locação NÃO é criada",
-    "s": 11.5,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:90": {
-    "n": "Criar locação - Parcelamento de caução (3 parcelas)",
-    "s": 12.5,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:130": {
-    "n": "Criar locação - Data Pagamento da 1ª parcela vira o vencimento, mas ela nasce pendente",
-    "s": 11.8,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:156": {
-    "n": "Renovar contrato cria os recebimentos até a nova data fim",
-    "s": 8.5,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:170": {
-    "n": "Renovar contrato mantém a parcela regular atrasada e move só o fim de contrato",
-    "s": 8.8,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:187": {
-    "n": "Locação com a data fim vencida continua ativa e com os botões de ação",
-    "s": 5.7,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:202": {
-    "n": "Locação Encerrada continua com os botões de ação disponíveis",
-    "s": 5.6,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:223": {
-    "n": "Visualizar locação - Carregar dados de caução da tabela",
-    "s": 6.1,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:255": {
-    "n": "Criar locação - Caução integral",
-    "s": 11.8,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:287": {
-    "n": "Criar locação - Corretor parceiro",
-    "s": 12.9,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:337": {
-    "n": "Criar locação - Gerar pagamentos automaticamente",
-    "s": 14.1,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:373": {
-    "n": "Editar locação - Atualizar valor do aluguel",
-    "s": 10.8,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:388": {
-    "n": "Locação encerrada mantém o próprio valor quando o imóvel muda de valor",
-    "s": 8.9,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:409": {
-    "n": "Editar locação - Preservar snapshot em pagamentos pagos",
-    "s": 18.3,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:453": {
-    "n": "Editar locação - Não atualizar pagamentos passados pendentes",
-    "s": 11.6,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:470": {
-    "n": "Editar locação - Corrigir data de início recalcula parcela já criada",
-    "s": 11,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:500": {
-    "n": "Locação com garagem - valor do card soma aluguel e garagem",
-    "s": 12.1,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:518": {
-    "n": "Encerrar locação antecipadamente",
-    "s": 9.4,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:534": {
-    "n": "1 - Dia mais tarde: o recebimento atrasado do mês atual recebe a cobrança dos dias",
-    "s": 11.7,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:550": {
-    "n": "2 - Dia mais tarde com 3 meses atrasados: a cobrança vai para o mês atual e os atrasados não mudam",
-    "s": 21,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:568": {
-    "n": "3 - Dia mais tarde com o mês atual já pago: a cobrança vai para o mês seguinte",
-    "s": 15.9,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:583": {
-    "n": "4 - Dia mais cedo: o recebimento do mês atual recebe o desconto dos dias já pagos",
-    "s": 11.8,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:598": {
-    "n": "5 - Dia mais cedo com 3 meses atrasados: o desconto vai para o mês atual e os atrasados não mudam",
-    "s": 20.5,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:616": {
-    "n": "6 - Dia mais cedo com o mês atual já pago: o desconto vai para o mês seguinte",
-    "s": 14.4,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:631": {
-    "n": "7 - Mês atual e o seguinte já pagos: a cobrança vai para o primeiro mês em aberto",
-    "s": 11.6,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:647": {
-    "n": "8 - O proporcional de fim de contrato é refeito com o dia novo",
-    "s": 14.1,
-    "st": "passou"
-   },
-   "e2e/features/7-locacoes-regras.feature:661": {
-    "n": "9 - Se o último vencimento deixa de caber no contrato, sai o valor cheio e fica só o proporcional",
-    "s": 11.8,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:28": {
-    "n": "Login com sucesso - Usuário Financeiro",
-    "s": 3.7,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:36": {
-    "n": "Login com credenciais inválidas",
-    "s": 1.5,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:44": {
-    "n": "Mostrar/Ocultar senha",
-    "s": 1.3,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:60": {
-    "n": "Recuperar senha - E-mail não cadastrado não revela isso",
-    "s": 1.9,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:84": {
-    "n": "Recuperar senha - E-mail válido",
-    "s": 3.2,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:94": {
-    "n": "Logout",
-    "s": 14.4,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:122": {
-    "n": "A senha nunca volta do servidor",
-    "s": 1.5,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:130": {
-    "n": "Senha errada não diz se o usuário existe",
-    "s": 1.8,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:150": {
-    "n": "Três senhas erradas bloqueiam a conta por 30 minutos",
-    "s": 2.4,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:179": {
-    "n": "Criar usuário pelo servidor grava de verdade no banco",
-    "s": 2.2,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:188": {
-    "n": "Quem não é admin não consegue criar usuário",
-    "s": 1.7,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:195": {
-    "n": "Editar, trocar a própria senha e excluir pelo servidor",
-    "s": 2.8,
-    "st": "passou"
-   },
-   "e2e/features/1-autenticacao.feature:206": {
-    "n": "Desbloquear usuário pelo servidor limpa o bloqueio",
-    "s": 2.6,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:15": {
-    "n": "Criar locação com caução à vista",
-    "s": 5.1,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:30": {
-    "n": "Criar locação com caução parcelado em 2x",
-    "s": 5.1,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:47": {
-    "n": "Criar locação com caução parcelado em 3x",
-    "s": 5.3,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:67": {
-    "n": "Ajuste de centavos na última parcela",
-    "s": 5.5,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:114": {
-    "n": "Editar comissão de corretor parceiro inline",
-    "s": 7.8,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:125": {
-    "n": "Editar comissão de corretor interno inline",
-    "s": 6.8,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:135": {
-    "n": "Editar valor da parcela inline",
-    "s": 6.9,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:145": {
-    "n": "Registrar valor devolvido em locação encerrada",
-    "s": 7.2,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:159": {
-    "n": "Registrar valor devolvido negativo em locação encerrada",
-    "s": 7.5,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:171": {
-    "n": "Filtrar cauções por status de locação",
-    "s": 6.7,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:180": {
-    "n": "Visualizar valor devolvido apenas em locações encerradas",
-    "s": 6.4,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:190": {
-    "n": "Colunas da devolução ficam no fim da tabela de cauções",
-    "s": 6.2,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:197": {
-    "n": "Registrar data e PIX do pagamento da devolução da caução",
-    "s": 9.5,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:210": {
-    "n": "Locação encerrada com rescisão em aberto aparece em Encerradas e marcada em Ativas",
-    "s": 7.3,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:219": {
-    "n": "KPIs do relatório de cauções",
-    "s": 7.8,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:238": {
-    "n": "Comissões aparecem uma única vez por locação",
-    "s": 7,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:248": {
-    "n": "Coloração de linhas por status de recebimento",
-    "s": 5.5,
-    "st": "passou"
-   },
-   "e2e/features/10-caucoes.feature:257": {
-    "n": "Ordenação por coluna",
-    "s": 8.3,
-    "st": "passou"
-   },
-   "e2e/features/11-anuncio-publico.feature:30": {
-    "n": "Imóvel no local Outros mostra o endereço manual no anúncio",
-    "s": 1.1,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:97": {
-    "n": "Encerrar uma locação vencida sem multa encerra a locação e libera o imóvel",
-    "s": 11.6,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:105": {
-    "n": "Saída ANTES do vencimento com o mês PENDENTE apaga o recebimento do mês e cobra o proporcional na Rescisão",
-    "s": 14.1,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:116": {
-    "n": "Saída NO dia do vencimento mantém o recebimento do mês e a Rescisão não tem proporcional",
-    "s": 12.1,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:125": {
-    "n": "Saída ANTES do vencimento com o mês PAGO mantém o mês e lança o crédito na Rescisão",
-    "s": 11.9,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:136": {
-    "n": "Saída ANTES do vencimento com o mês PARCIAL mantém o mês e lança o crédito na Rescisão",
-    "s": 11.1,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:143": {
-    "n": "Saída DEPOIS do vencimento com o mês PAGO mantém o mês e cobra os dias seguintes na Rescisão",
-    "s": 11.7,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:152": {
-    "n": "A multa é a da cláusula de 12 meses quando é ela a escolhida",
-    "s": 11.6,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:163": {
-    "n": "Saída no 12º mês do contrato ainda paga a multa da cláusula de 12 meses",
-    "s": 10.8,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:174": {
-    "n": "O diálogo de rescisão não tem campo de multa livre",
-    "s": 5.6,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:199": {
-    "n": "As parcelas posteriores à rescisão são apagadas",
-    "s": 12.4,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:218": {
-    "n": "A etiqueta \"Rescisão\" pertence ao Recebimento de Rescisão, nunca à parcela do mês",
-    "s": 17.5,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:232": {
-    "n": "A devolução é calculada sobre o caução PAGO, não sobre o contratado",
-    "s": 23.2,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:249": {
-    "n": "Caução nunca pago — nada a devolver",
-    "s": 11.8,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:262": {
-    "n": "O Recebimento de Rescisão nasce pendente",
-    "s": 11,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:269": {
-    "n": "Um Recebimento de Rescisão de valor zero também nasce pendente",
-    "s": 5,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:284": {
-    "n": "A tela do Recebimento de Rescisão não mostra mais o VALOR TOTAL DA RESCISÃO",
-    "s": 17,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:298": {
-    "n": "A tela mostra o caução gravado na rescisão, e não o recalculado pela poupança",
-    "s": 16.4,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:319": {
-    "n": "Formação de Valores de um recebimento de aluguel comum",
-    "s": 10.5,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:359": {
-    "n": "Trocar a data da rescisão para ANTES do vencimento desfaz a anterior e deixa só uma rescisão",
-    "s": 19.1,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:368": {
-    "n": "Trocar a data da rescisão para DEPOIS do vencimento devolve a parcela do mês e deixa só uma rescisão",
-    "s": 19.9,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:383": {
-    "n": "As 4 colunas aparecem mesmo em locação ativa",
-    "s": 6.6,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:412": {
-    "n": "A coluna Valor Total soma as três anteriores",
-    "s": 6.3,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:413": {
-    "n": "A coluna Valor Total soma as três anteriores",
-    "s": 6.8,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:414": {
-    "n": "A coluna Valor Total soma as três anteriores",
-    "s": 6.2,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:429": {
-    "n": "Rescisão com caução pendente pergunta antes de continuar",
-    "s": 6,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:436": {
-    "n": "Responder \"Não\" ao aviso cancela e volta para o sistema, sem nenhum efeito",
-    "s": 7.8,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:445": {
-    "n": "Responder \"Sim\" ao aviso continua a rescisão e cancela as parcelas de caução nunca pagas",
-    "s": 11.9,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:459": {
-    "n": "O campo de desconto não exige digitar o sinal negativo",
-    "s": 15.7,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:474": {
-    "n": "Recibo do Recebimento de Rescisão lista cada parte do valor (#86)",
-    "s": 17.8,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:484": {
-    "n": "Devolução paga ao inquilino aparece negativa e em vermelho em Recebimentos Pagos (#170)",
-    "s": 16.4,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:495": {
-    "n": "Valor a Pagar da rescisão com devolução aparece com \"-\" e em vermelho",
-    "s": 17,
-    "st": "passou"
-   },
-   "e2e/features/12-rescisao-caucao.feature:507": {
-    "n": "Devolução da rescisão aparece negativa no histórico e o recibo é de rescisão paga ao inquilino (#190)",
-    "s": 17.2,
-    "st": "passou"
-   },
-   "e2e/features/13-locais-crud.feature:17": {
-    "n": "Não deve permitir cadastrar um Local com nome já existente",
-    "s": 4.9,
-    "st": "passou"
-   },
-   "e2e/features/13-locais-crud.feature:31": {
-    "n": "Não deve permitir cadastrar uma Forma de Pagamento com nome já existente",
-    "s": 4.8,
-    "st": "passou"
-   },
-   "e2e/features/13-locais-crud.feature:42": {
-    "n": "O botão de salvar espera a lista carregar antes de aceitar a inclusão",
-    "s": 4.2,
-    "st": "passou"
-   },
-   "e2e/features/13-locais-crud.feature:69": {
-    "n": "Excluir um Local realmente remove ele da lista",
-    "s": 5.2,
-    "st": "passou"
-   },
-   "e2e/features/13-locais-crud.feature:79": {
-    "n": "Criar, editar e excluir uma Forma de Pagamento pela tela",
-    "s": 7.9,
-    "st": "passou"
-   },
-   "e2e/features/14-financeiro-isencoes.feature:34": {
-    "n": "Isentar um Local com recebimento pago derruba a Taxa de Gerenciamento",
-    "s": 10.6,
-    "st": "passou"
-   },
-   "e2e/features/14-financeiro-isencoes.feature:45": {
-    "n": "Isentar um Local sem recebimento pago não muda a Taxa de Gerenciamento",
-    "s": 10.9,
-    "st": "passou"
-   },
-   "e2e/features/14-financeiro-isencoes.feature:58": {
-    "n": "Digitar o Código PIX numa linha de um recebimento com 2 pagamentos (#138)",
-    "s": 13.3,
-    "st": "passou"
-   },
-   "e2e/features/14-financeiro-isencoes.feature:72": {
-    "n": "Clicar no Código PIX e sair sem digitar não salva nada nem avisa sucesso (#138)",
-    "s": 10.3,
-    "st": "passou"
-   },
-   "e2e/features/14-financeiro-isencoes.feature:84": {
-    "n": "Cada linha de um recebimento pago em 2 partes guarda o seu próprio Código PIX (#144)",
-    "s": 18.8,
-    "st": "passou"
-   },
-   "e2e/features/14-financeiro-isencoes.feature:106": {
-    "n": "Exportar Excel do Financeiro traz uma linha por pagamento com valores e Código PIX",
-    "s": 14,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:28": {
-    "n": "Exemplo do Cadu - R$ 6.000,00 em 3x a partir de 20/10/2026",
-    "s": 14.2,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:45": {
-    "n": "Rescisão completa - caução e desconto abatem, despesas somam",
-    "s": 10.4,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:61": {
-    "n": "Centavos que sobram vão para a última parcela",
-    "s": 6.8,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:75": {
-    "n": "Multa e juros de recebimento atrasado entram e ficam congelados",
-    "s": 6.5,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:87": {
-    "n": "Recebimentos de 2025 para trás não entram no acordo",
-    "s": 5.1,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:97": {
-    "n": "Só a devolução do caução não vira acordo (o saldo é a favor do inquilino)",
-    "s": 5,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:106": {
-    "n": "Desfazer o acordo antes de pagar alguma parcela devolve tudo como estava",
-    "s": 14.3,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:119": {
-    "n": "Financeiro não conta o mesmo dinheiro duas vezes",
-    "s": 11.3,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:130": {
-    "n": "O desconto da rescisão pode ser digitado mesmo com total negativo",
-    "s": 9.3,
-    "st": "passou"
-   },
-   "e2e/features/15-acordo-parcelamento.feature:138": {
-    "n": "Parcela paga mantém o nome, tem recibo e cada linha do acordo abre o próprio recebimento",
-    "s": 12.8,
-    "st": "passou"
-   },
-   "e2e/features/16-painel-financeiro.feature:24": {
-    "n": "Recebimento de Rescisão não entra na Receita Bruta do Painel nem do Financeiro",
-    "s": 12.4,
-    "st": "passou"
-   },
-   "e2e/features/16-painel-financeiro.feature:37": {
-    "n": "Financeiro soma os meses marcados (#137)",
-    "s": 8.9,
-    "st": "passou"
-   },
-   "e2e/features/16-painel-financeiro.feature:43": {
-    "n": "Um mês só dá o mesmo resultado de antes (#137)",
-    "s": 8.8,
-    "st": "passou"
-   },
-   "e2e/features/16-painel-financeiro.feature:49": {
-    "n": "Marcar todos mostra o ano completo e vira Desmarcar todos (#137)",
-    "s": 12.1,
-    "st": "passou"
-   },
-   "e2e/features/16-painel-financeiro.feature:67": {
-    "n": "Recebimento pago em 2 partes soma uma vez só na Receita Bruta (#121)",
-    "s": 8.6,
-    "st": "passou"
-   },
-   "e2e/features/17-contas-a-pagar-local.feature:35": {
-    "n": "Conta cadastrada com o mês atual aparece na lista desse mesmo mês, sem trocar o filtro",
-    "s": 5.9,
-    "st": "passou"
-   },
-   "e2e/features/17-contas-a-pagar-local.feature:52": {
-    "n": "Detalhamento das Contas do Mês mostra só 1 cabeçalho com título e subtítulo",
-    "s": 4.9,
-    "st": "passou"
-   },
-   "e2e/features/17-contas-a-pagar-local.feature:62": {
-    "n": "Conta a pagar com valor negativo é aceita e aparece com \"-\" e em vermelho",
-    "s": 6,
-    "st": "passou"
-   },
-   "e2e/features/18-financeiro-por-local.feature:11": {
-    "n": "Financeiro sem nenhum local liberado não vê dinheiro de nenhum local (#148)",
-    "s": 8.3,
-    "st": "passou"
-   },
-   "e2e/features/18-financeiro-por-local.feature:19": {
-    "n": "Financeiro com um local liberado vê só o dinheiro desse local (#148)",
-    "s": 9.5,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:23": {
-    "n": "Inquilino sem os dados do contrato - a locação NÃO é criada",
-    "s": 11.2,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:36": {
-    "n": "Falta só o RG do inquilino - o aviso cita só o RG e a locação NÃO é criada",
-    "s": 11.2,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:46": {
-    "n": "Depois de completar os dados do inquilino a locação é criada e o contrato abre assinado",
-    "s": 11.6,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:55": {
-    "n": "Baixar PDF gera só o contrato em um arquivo PDF",
-    "s": 20.3,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:63": {
-    "n": "O contrato é guardado sozinho nos anexos, uma única vez, e o rodapé só tem Baixar PDF e Fechar",
-    "s": 23.4,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:74": {
-    "n": "A lista de locações não tem botão de gerar contrato",
-    "s": 3.3,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:79": {
-    "n": "Locação com 2 inquilinos - contrato com os dois nomes, assinaturas na mesma linha e capa",
-    "s": 14.2,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:92": {
-    "n": "Marcou 2 inquilinos e não escolheu o segundo - a locação NÃO é criada",
-    "s": 11.8,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:101": {
-    "n": "2º inquilino sem o RG - o aviso cita o 2º inquilino e a locação NÃO é criada",
-    "s": 13.2,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:112": {
-    "n": "Lista de usuários mostra a coluna Locador? com V verde e X vermelho",
-    "s": 4,
-    "st": "passou"
-   },
-   "e2e/features/19-locacao-dados-do-contrato.feature:120": {
-    "n": "Cadastro do usuário - combo de Banco com busca, PIX ao lado da Conta e assinatura como anexo",
-    "s": 6.1,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:12": {
-    "n": "Admin deve ver todos os menus",
-    "s": 3.5,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:25": {
-    "n": "Admin pode acessar página de Imóveis",
-    "s": 5.1,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:32": {
-    "n": "Admin pode acessar página de Inquilinos",
-    "s": 4.8,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:39": {
-    "n": "Admin pode acessar página de Locações",
-    "s": 4.7,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:46": {
-    "n": "Admin pode acessar página de Pagamentos",
-    "s": 5,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:53": {
-    "n": "Admin pode acessar página Financeiro",
-    "s": 3.9,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:59": {
-    "n": "Admin pode acessar Configurações",
-    "s": 3.5,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:73": {
-    "n": "Admin pode criar usuário",
-    "s": 4.6,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:80": {
-    "n": "Admin pode editar permissões",
-    "s": 3.9,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:87": {
-    "n": "Admin abre a aba E-mails das Configurações",
-    "s": 3.7,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:93": {
-    "n": "Admin abre a aba Logs das Configurações",
-    "s": 3.7,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:101": {
-    "n": "Sair várias vezes seguidas grava um único logout (#143)",
-    "s": 9.2,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:108": {
-    "n": "A tela de Logs esconde as ações do sistema até marcar a opção (#143)",
-    "s": 6,
-    "st": "passou"
-   },
-   "e2e/features/2-permissoes-admin.feature:118": {
-    "n": "Admin cria um usuário Corretor pela tela",
-    "s": 7,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:21": {
-    "n": "Consultar o crédito pela tela, com autorização e confirmação",
-    "s": 7.4,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:34": {
-    "n": "Consultar o crédito no Novo Inquilino, antes de salvar",
-    "s": 6.8,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:47": {
-    "n": "Consulta feita no Novo Inquilino aparece no cadastro depois de salvo",
-    "s": 2.6,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:58": {
-    "n": "Consulta de CPF sem restrição pelo servidor",
-    "s": 2.4,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:68": {
-    "n": "Consulta de CNPJ de empresa pelo servidor",
-    "s": 1.9,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:77": {
-    "n": "Sem a autorização do inquilino o servidor não consulta",
-    "s": 1.9,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:86": {
-    "n": "CPF inválido não chega ao fornecedor",
-    "s": 1.8,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:95": {
-    "n": "Mesmo documento no mesmo dia não é cobrado de novo",
-    "s": 2.4,
-    "st": "passou"
-   },
-   "e2e/features/20-consulta-credito.feature:105": {
-    "n": "Usuário não liberado não consulta nem vê o histórico",
-    "s": 1.8,
-    "st": "passou"
-   },
-   "e2e/features/21-historico-taxas.feature:14": {
-    "n": "Clicar no card Taxa Adm abre o histórico no ano atual",
-    "s": 4.4,
-    "st": "passou"
-   },
-   "e2e/features/21-historico-taxas.feature:23": {
-    "n": "Valores pagos ficam gravados, somam no total e mostram a diferença para o sistema",
-    "s": 10.4,
-    "st": "passou"
-   },
-   "e2e/features/21-historico-taxas.feature:38": {
-    "n": "Taxa Ger tem histórico separado da Taxa Adm",
-    "s": 9.4,
-    "st": "passou"
-   },
-   "e2e/features/21-historico-taxas.feature:51": {
-    "n": "Quem não foi liberado não abre o histórico",
-    "s": 7.9,
-    "st": "passou"
-   },
-   "e2e/features/22-taxas-valor-fechado.feature:18": {
-    "n": "Mês a partir do início usa o valor fechado, sem olhar o recebido",
-    "s": 8.6,
-    "st": "passou"
-   },
-   "e2e/features/22-taxas-valor-fechado.feature:26": {
-    "n": "Mês antes do início continua em porcentagem",
-    "s": 8.9,
-    "st": "passou"
-   },
-   "e2e/features/22-taxas-valor-fechado.feature:34": {
-    "n": "Escolher \"Valor fechado\" em Configurações grava os valores e o mês de início",
-    "s": 5.1,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:12": {
-    "n": "Financeiro deve ver apenas menus permitidos",
-    "s": 3.8,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:27": {
-    "n": "Financeiro NÃO pode acessar Imóveis",
-    "s": 4.9,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:33": {
-    "n": "Financeiro NÃO pode acessar Inquilinos",
-    "s": 4.8,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:39": {
-    "n": "Financeiro NÃO pode acessar Locações",
-    "s": 5,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:45": {
-    "n": "Financeiro NÃO pode acessar Pagamentos",
-    "s": 4.7,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:51": {
-    "n": "Financeiro NÃO pode acessar Configurações",
-    "s": 4.8,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:57": {
-    "n": "Financeiro PODE acessar Dashboard",
-    "s": 3.7,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:68": {
-    "n": "Financeiro PODE acessar página Financeiro",
-    "s": 3.6,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:83": {
-    "n": "Financeiro bloqueado em múltiplas páginas",
-    "s": 4.6,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:84": {
-    "n": "Financeiro bloqueado em múltiplas páginas",
-    "s": 4.8,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:85": {
-    "n": "Financeiro bloqueado em múltiplas páginas",
-    "s": 4.9,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:86": {
-    "n": "Financeiro bloqueado em múltiplas páginas",
-    "s": 4.9,
-    "st": "passou"
-   },
-   "e2e/features/3-permissoes-financeiro.feature:87": {
-    "n": "Financeiro bloqueado em múltiplas páginas",
-    "s": 5,
-    "st": "passou"
-   },
-   "e2e/features/4-permissoes-corretor.feature:20": {
-    "n": "Corretor deve ver os menus operacionais e o Financeiro",
-    "s": 3.6,
-    "st": "passou"
-   },
-   "e2e/features/4-permissoes-corretor.feature:35": {
-    "n": "Corretor PODE acessar Imóveis",
-    "s": 4.6,
-    "st": "passou"
-   },
-   "e2e/features/4-permissoes-corretor.feature:42": {
-    "n": "Corretor PODE acessar Inquilinos",
-    "s": 4.7,
-    "st": "passou"
-   },
-   "e2e/features/4-permissoes-corretor.feature:49": {
-    "n": "Corretor PODE acessar Locações",
-    "s": 3.7,
-    "st": "passou"
-   },
-   "e2e/features/4-permissoes-corretor.feature:56": {
-    "n": "Corretor PODE acessar Pagamentos",
-    "s": 4.9,
-    "st": "passou"
-   },
-   "e2e/features/4-permissoes-corretor.feature:62": {
-    "n": "Corretor PODE acessar Financeiro",
-    "s": 3.4,
-    "st": "passou"
-   },
-   "e2e/features/4-permissoes-corretor.feature:68": {
-    "n": "Corretor NÃO pode acessar Configurações",
-    "s": 4.8,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:17": {
-    "n": "Visualizar lista de imóveis",
-    "s": 4.8,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:31": {
-    "n": "Alternar visualização Grid/Lista",
-    "s": 6.2,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:41": {
-    "n": "Filtrar imóveis por busca",
-    "s": 4.9,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:53": {
-    "n": "Filtrar imóveis por localização",
-    "s": 6.4,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:60": {
-    "n": "Filtrar imóveis por status",
-    "s": 6,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:67": {
-    "n": "Abrir formulário de novo imóvel",
-    "s": 5.3,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:83": {
-    "n": "Validar campo obrigatório - Local",
-    "s": 5.7,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:89": {
-    "n": "Validar campo obrigatório - Quartos",
-    "s": 5.7,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:117": {
-    "n": "A tela continua respondendo depois de criar um imóvel",
-    "s": 12.6,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:134": {
-    "n": "Editar imóvel existente",
-    "s": 10.4,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:146": {
-    "n": "Formatar a Descrição do imóvel com negrito, itálico e tamanho",
-    "s": 11.8,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:162": {
-    "n": "Editar imóvel - Foto enviada vai para o Storage, não para o banco como base64",
-    "s": 10.7,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:171": {
-    "n": "Deletar imóvel - Cancelar",
-    "s": 6.5,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:182": {
-    "n": "Deletar imóvel - Confirmar",
-    "s": 8.3,
-    "st": "passou"
-   },
-   "e2e/features/5-imoveis-crud.feature:195": {
-    "n": "Imóvel criado pela tela registra quem criou (#54)",
-    "s": 9,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:16": {
-    "n": "Visualizar lista de inquilinos",
-    "s": 4.6,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:29": {
-    "n": "Filtrar inquilinos por busca",
-    "s": 4.8,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:39": {
-    "n": "Filtrar inquilinos por status",
-    "s": 5.3,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:44": {
-    "n": "Abrir formulário de novo inquilino",
-    "s": 4.9,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:50": {
-    "n": "Validar máscara de CPF",
-    "s": 5.3,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:57": {
-    "n": "Validar máscara de CNPJ",
-    "s": 5.4,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:64": {
-    "n": "Validar máscara de Telefone",
-    "s": 5.4,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:70": {
-    "n": "Validar máscara de CEP",
-    "s": 5.4,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:76": {
-    "n": "Validar máscara de Renda Mensal",
-    "s": 6.1,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:90": {
-    "n": "Buscar CEP automaticamente",
-    "s": 6.6,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:96": {
-    "n": "Criar inquilino Pessoa Física com campos opcionais",
-    "s": 8.2,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:115": {
-    "n": "Editar inquilino e adicionar dados opcionais",
-    "s": 10.1,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:129": {
-    "n": "Validar opções de Estado Civil",
-    "s": 5,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:141": {
-    "n": "Criar inquilino sem preencher campos opcionais",
-    "s": 9,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:204": {
-    "n": "Criar inquilino Pessoa Jurídica",
-    "s": 8.1,
-    "st": "passou"
-   },
-   "e2e/features/6-inquilinos-crud.feature:223": {
-    "n": "Cadastro de inquilino não grava enquanto a checagem de e-mail não termina",
-    "s": 11.5,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:36": {
-    "n": "Pagamento proporcional - Início após vencimento (Bug corrigido)",
-    "s": 14.9,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:63": {
-    "n": "Pagamento proporcional - Início antes do vencimento",
-    "s": 14.5,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:88": {
-    "n": "Filtro de mês deve corresponder à data de vencimento",
-    "s": 7.5,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:108": {
-    "n": "Taxa de administração aparece corretamente no Dashboard Financeiro",
-    "s": 6.8,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:126": {
-    "n": "Calcular pagamento com garagem",
-    "s": 12.4,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:188": {
-    "n": "Gerar recibo de pagamento",
-    "s": 6.9,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:207": {
-    "n": "Cancelar pagamento - Confirmar",
-    "s": 10.1,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:216": {
-    "n": "Filtrar pagamentos por mês",
-    "s": 6.1,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:221": {
-    "n": "Filtrar pagamentos por ano",
-    "s": 4.7,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:226": {
-    "n": "Filtrar pagamentos por status",
-    "s": 5.4,
-    "st": "falhou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:240": {
-    "n": "Recebimento residual de locação excluída não aparece nos Recebimentos",
-    "s": 6.2,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:250": {
-    "n": "Abrir o detalhe do recebimento várias vezes sempre mostra os dados (#87)",
-    "s": 8.5,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:257": {
-    "n": "Pagamento atrasado grava aluguel mais multa e juros como valor esperado (#141)",
-    "s": 13.2,
-    "st": "passou"
-   },
-   "e2e/features/8-pagamentos-calculos.feature:266": {
-    "n": "Pagar o recebimento em duas partes - fica parcial e depois pago, com histórico (#121)",
-    "s": 27.1,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:9": {
-    "n": "Mudança em Imóveis não afeta Inquilinos",
-    "s": 6.4,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:19": {
-    "n": "Mudança em Locações não afeta Pagamentos",
-    "s": 5.5,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:29": {
-    "n": "Layout do header permanece consistente",
-    "s": 4.5,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:60": {
-    "n": "Tema escuro/claro consistente",
-    "s": 6.6,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:69": {
-    "n": "Responsividade em mobile",
-    "s": 4.3,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:82": {
-    "n": "Cards do Dashboard sempre presentes",
-    "s": 3.6,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:90": {
-    "n": "Filtros mantêm estado entre navegações",
-    "s": 6.3,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:104": {
-    "n": "Tabela de Imóveis rola para o lado no celular (#134)",
-    "s": 4.7,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:113": {
-    "n": "Card de locação no celular mantém o valor em uma linha e botões abaixo (#135)",
-    "s": 5.4,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:122": {
-    "n": "Combos e botão de Locações ficam um abaixo do outro no celular (#136)",
-    "s": 3.2,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:139": {
-    "n": "Nenhum elemento fica cortado no celular em /dashboard",
-    "s": 7.2,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:140": {
-    "n": "Nenhum elemento fica cortado no celular em /properties",
-    "s": 7.4,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:141": {
-    "n": "Nenhum elemento fica cortado no celular em /tenants",
-    "s": 7.5,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:142": {
-    "n": "Nenhum elemento fica cortado no celular em /rentals",
-    "s": 7.6,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:143": {
-    "n": "Nenhum elemento fica cortado no celular em /payments",
-    "s": 7.3,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:144": {
-    "n": "Nenhum elemento fica cortado no celular em /financial",
-    "s": 7.3,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:145": {
-    "n": "Nenhum elemento fica cortado no celular em /settings",
-    "s": 7.4,
-    "st": "passou"
-   },
-   "e2e/features/9-regressao-visual.feature:150": {
-    "n": "A página declara português e pede para o navegador não traduzir (#145)",
-    "s": 0.7,
-    "st": "passou"
-   }
-  }
- },
- {
   "runId": "50696108684",
   "runNumber": "327",
   "data": "20/12/2026, 21:22",
@@ -6868,6 +5491,1377 @@
    "e2e/features/9-regressao-visual.feature:150": {
     "n": "A página declara português e pede para o navegador não traduzir (#145)",
     "s": 1.1,
+    "st": "passou"
+   }
+  }
+ },
+ {
+  "runId": "51196977438",
+  "runNumber": "336",
+  "data": "22/12/2026, 21:06",
+  "ambiente": "DEV",
+  "branch": "develop",
+  "sha": "d0e60bb4fd5d8346fbb3d410af68fbf7d103fd86",
+  "resultado": "PASSOU",
+  "duracaoCiS": 2558.348,
+  "suites": {
+   "smoke": {
+    "total": 15,
+    "passaram": 15,
+    "falharam": 0,
+    "duracaoS": 113.34885895699999
+   },
+   "completo": {
+    "total": 254,
+    "passaram": 254,
+    "falharam": 0,
+    "duracaoS": 2033.8868506629985
+   }
+  },
+  "cenarios": {
+   "e2e/features/0-smoke.feature:18": {
+    "n": "A aplicação está no ar",
+    "s": 0.8,
+    "st": "passou"
+   },
+   "e2e/features/0-smoke.feature:22": {
+    "n": "A página pública abre sem erro",
+    "s": 1,
+    "st": "passou"
+   },
+   "e2e/features/0-smoke.feature:27": {
+    "n": "O formulário de login abre",
+    "s": 0.8,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:20": {
+    "n": "Login com sucesso - Usuário Admin",
+    "s": 3.6,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:84": {
+    "n": "Marcar parcela de caução como recebida via PIX",
+    "s": 5.8,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:105": {
+    "n": "A tela continua respondendo depois de registrar um recebimento de caução",
+    "s": 11.6,
+    "st": "passou"
+   },
+   "e2e/features/11-anuncio-publico.feature:19": {
+    "n": "Visitante sem login abre o anúncio pelo link curto",
+    "s": 1.2,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:82": {
+    "n": "A rescisão gera um recebimento só, e a devolução do caução fica fora de Locações",
+    "s": 22.1,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:186": {
+    "n": "Caução, despesas e desconto não entram na base das taxas",
+    "s": 11,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:332": {
+    "n": "Rescisão DEPOIS do vencimento com o mês PENDENTE mantém o mês e mostra os 6 campos na Rescisão",
+    "s": 16.3,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:95": {
+    "n": "Criar imóvel com sucesso",
+    "s": 7.6,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:176": {
+    "n": "A tela continua respondendo depois de fechar a mensagem de sucesso",
+    "s": 7.1,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:190": {
+    "n": "Criar inquilino Pessoa Física",
+    "s": 8.5,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:268": {
+    "n": "Criar locação - Garagem opcional",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:170": {
+    "n": "Registrar pagamento como pago",
+    "s": 11.2,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:28": {
+    "n": "Login com sucesso - Usuário Financeiro",
+    "s": 3.6,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:36": {
+    "n": "Login com credenciais inválidas",
+    "s": 1.4,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:44": {
+    "n": "Mostrar/Ocultar senha",
+    "s": 1,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:60": {
+    "n": "Recuperar senha - E-mail não cadastrado não revela isso",
+    "s": 1.7,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:84": {
+    "n": "Recuperar senha - E-mail válido",
+    "s": 3.1,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:94": {
+    "n": "Logout",
+    "s": 14.3,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:122": {
+    "n": "A senha nunca volta do servidor",
+    "s": 1.4,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:130": {
+    "n": "Senha errada não diz se o usuário existe",
+    "s": 1.6,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:150": {
+    "n": "Três senhas erradas bloqueiam a conta por 30 minutos",
+    "s": 2.2,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:179": {
+    "n": "Criar usuário pelo servidor grava de verdade no banco",
+    "s": 2.2,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:188": {
+    "n": "Quem não é admin não consegue criar usuário",
+    "s": 1.3,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:195": {
+    "n": "Editar, trocar a própria senha e excluir pelo servidor",
+    "s": 2.7,
+    "st": "passou"
+   },
+   "e2e/features/1-autenticacao.feature:206": {
+    "n": "Desbloquear usuário pelo servidor limpa o bloqueio",
+    "s": 2.5,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:15": {
+    "n": "Criar locação com caução à vista",
+    "s": 4.6,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:30": {
+    "n": "Criar locação com caução parcelado em 2x",
+    "s": 5,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:47": {
+    "n": "Criar locação com caução parcelado em 3x",
+    "s": 5,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:67": {
+    "n": "Ajuste de centavos na última parcela",
+    "s": 5.2,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:114": {
+    "n": "Editar comissão de corretor parceiro inline",
+    "s": 7,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:125": {
+    "n": "Editar comissão de corretor interno inline",
+    "s": 6.5,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:135": {
+    "n": "Editar valor da parcela inline",
+    "s": 6.3,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:145": {
+    "n": "Registrar valor devolvido em locação encerrada",
+    "s": 6.7,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:159": {
+    "n": "Registrar valor devolvido negativo em locação encerrada",
+    "s": 7.3,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:171": {
+    "n": "Filtrar cauções por status de locação",
+    "s": 6.2,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:180": {
+    "n": "Visualizar valor devolvido apenas em locações encerradas",
+    "s": 6.8,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:190": {
+    "n": "Colunas da devolução ficam no fim da tabela de cauções",
+    "s": 5.7,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:197": {
+    "n": "Registrar data e PIX do pagamento da devolução da caução",
+    "s": 8.8,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:210": {
+    "n": "Locação encerrada com rescisão em aberto aparece em Encerradas e marcada em Ativas",
+    "s": 7.2,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:219": {
+    "n": "KPIs do relatório de cauções",
+    "s": 7.6,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:238": {
+    "n": "Comissões aparecem uma única vez por locação",
+    "s": 7.1,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:248": {
+    "n": "Coloração de linhas por status de recebimento",
+    "s": 5.4,
+    "st": "passou"
+   },
+   "e2e/features/10-caucoes.feature:257": {
+    "n": "Ordenação por coluna",
+    "s": 8.7,
+    "st": "passou"
+   },
+   "e2e/features/11-anuncio-publico.feature:30": {
+    "n": "Imóvel no local Outros mostra o endereço manual no anúncio",
+    "s": 1.4,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:97": {
+    "n": "Encerrar uma locação vencida sem multa encerra a locação e libera o imóvel",
+    "s": 10.9,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:105": {
+    "n": "Saída ANTES do vencimento com o mês PENDENTE apaga o recebimento do mês e cobra o proporcional na Rescisão",
+    "s": 12,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:116": {
+    "n": "Saída NO dia do vencimento mantém o recebimento do mês e a Rescisão não tem proporcional",
+    "s": 11.9,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:125": {
+    "n": "Saída ANTES do vencimento com o mês PAGO mantém o mês e lança o crédito na Rescisão",
+    "s": 11.7,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:136": {
+    "n": "Saída ANTES do vencimento com o mês PARCIAL mantém o mês e lança o crédito na Rescisão",
+    "s": 11.3,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:143": {
+    "n": "Saída DEPOIS do vencimento com o mês PAGO mantém o mês e cobra os dias seguintes na Rescisão",
+    "s": 12.1,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:152": {
+    "n": "A multa é a da cláusula de 12 meses quando é ela a escolhida",
+    "s": 11.3,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:163": {
+    "n": "Saída no 12º mês do contrato ainda paga a multa da cláusula de 12 meses",
+    "s": 10.7,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:174": {
+    "n": "O diálogo de rescisão não tem campo de multa livre",
+    "s": 5.2,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:199": {
+    "n": "As parcelas posteriores à rescisão são apagadas",
+    "s": 15.7,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:218": {
+    "n": "A etiqueta \"Rescisão\" pertence ao Recebimento de Rescisão, nunca à parcela do mês",
+    "s": 20.3,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:232": {
+    "n": "A devolução é calculada sobre o caução PAGO, não sobre o contratado",
+    "s": 12.2,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:249": {
+    "n": "Caução nunca pago — nada a devolver",
+    "s": 11,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:262": {
+    "n": "O Recebimento de Rescisão nasce pendente",
+    "s": 11.4,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:269": {
+    "n": "Um Recebimento de Rescisão de valor zero também nasce pendente",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:284": {
+    "n": "A tela do Recebimento de Rescisão não mostra mais o VALOR TOTAL DA RESCISÃO",
+    "s": 16,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:298": {
+    "n": "A tela mostra o caução gravado na rescisão, e não o recalculado pela poupança",
+    "s": 16.9,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:319": {
+    "n": "Formação de Valores de um recebimento de aluguel comum",
+    "s": 9.8,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:359": {
+    "n": "Trocar a data da rescisão para ANTES do vencimento desfaz a anterior e deixa só uma rescisão",
+    "s": 18.7,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:368": {
+    "n": "Trocar a data da rescisão para DEPOIS do vencimento devolve a parcela do mês e deixa só uma rescisão",
+    "s": 18.8,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:383": {
+    "n": "As 4 colunas aparecem mesmo em locação ativa",
+    "s": 6.1,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:412": {
+    "n": "A coluna Valor Total soma as três anteriores",
+    "s": 6,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:413": {
+    "n": "A coluna Valor Total soma as três anteriores",
+    "s": 6.1,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:414": {
+    "n": "A coluna Valor Total soma as três anteriores",
+    "s": 6.8,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:429": {
+    "n": "Rescisão com caução pendente pergunta antes de continuar",
+    "s": 6.4,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:436": {
+    "n": "Responder \"Não\" ao aviso cancela e volta para o sistema, sem nenhum efeito",
+    "s": 7.2,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:445": {
+    "n": "Responder \"Sim\" ao aviso continua a rescisão e cancela as parcelas de caução nunca pagas",
+    "s": 11,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:459": {
+    "n": "O campo de desconto não exige digitar o sinal negativo",
+    "s": 15.2,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:474": {
+    "n": "Recibo do Recebimento de Rescisão lista cada parte do valor (#86)",
+    "s": 17.6,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:484": {
+    "n": "Devolução paga ao inquilino aparece negativa e em vermelho em Recebimentos Pagos (#170)",
+    "s": 17.1,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:495": {
+    "n": "Valor a Pagar da rescisão com devolução aparece com \"-\" e em vermelho",
+    "s": 16.2,
+    "st": "passou"
+   },
+   "e2e/features/12-rescisao-caucao.feature:507": {
+    "n": "Devolução da rescisão aparece negativa no histórico e o recibo é de rescisão paga ao inquilino (#190)",
+    "s": 18.2,
+    "st": "passou"
+   },
+   "e2e/features/13-locais-crud.feature:17": {
+    "n": "Não deve permitir cadastrar um Local com nome já existente",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/13-locais-crud.feature:31": {
+    "n": "Não deve permitir cadastrar uma Forma de Pagamento com nome já existente",
+    "s": 4.6,
+    "st": "passou"
+   },
+   "e2e/features/13-locais-crud.feature:42": {
+    "n": "O botão de salvar espera a lista carregar antes de aceitar a inclusão",
+    "s": 4.1,
+    "st": "passou"
+   },
+   "e2e/features/13-locais-crud.feature:69": {
+    "n": "Excluir um Local realmente remove ele da lista",
+    "s": 4.9,
+    "st": "passou"
+   },
+   "e2e/features/13-locais-crud.feature:79": {
+    "n": "Criar, editar e excluir uma Forma de Pagamento pela tela",
+    "s": 7.9,
+    "st": "passou"
+   },
+   "e2e/features/14-financeiro-isencoes.feature:34": {
+    "n": "Isentar um Local com recebimento pago derruba a Taxa de Gerenciamento",
+    "s": 10.4,
+    "st": "passou"
+   },
+   "e2e/features/14-financeiro-isencoes.feature:45": {
+    "n": "Isentar um Local sem recebimento pago não muda a Taxa de Gerenciamento",
+    "s": 10.2,
+    "st": "passou"
+   },
+   "e2e/features/14-financeiro-isencoes.feature:58": {
+    "n": "Digitar o Código PIX numa linha de um recebimento com 2 pagamentos (#138)",
+    "s": 13.2,
+    "st": "passou"
+   },
+   "e2e/features/14-financeiro-isencoes.feature:72": {
+    "n": "Clicar no Código PIX e sair sem digitar não salva nada nem avisa sucesso (#138)",
+    "s": 10.4,
+    "st": "passou"
+   },
+   "e2e/features/14-financeiro-isencoes.feature:84": {
+    "n": "Cada linha de um recebimento pago em 2 partes guarda o seu próprio Código PIX (#144)",
+    "s": 16,
+    "st": "passou"
+   },
+   "e2e/features/14-financeiro-isencoes.feature:106": {
+    "n": "Exportar Excel do Financeiro traz uma linha por pagamento com valores e Código PIX",
+    "s": 12.8,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:28": {
+    "n": "Exemplo do Cadu - R$ 6.000,00 em 3x a partir de 20/10/2026",
+    "s": 12.2,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:45": {
+    "n": "Rescisão completa - caução e desconto abatem, despesas somam",
+    "s": 7.4,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:61": {
+    "n": "Centavos que sobram vão para a última parcela",
+    "s": 6.6,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:75": {
+    "n": "Multa e juros de recebimento atrasado entram e ficam congelados",
+    "s": 6.6,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:87": {
+    "n": "Recebimentos de 2025 para trás não entram no acordo",
+    "s": 4.9,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:97": {
+    "n": "Só a devolução do caução não vira acordo (o saldo é a favor do inquilino)",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:106": {
+    "n": "Desfazer o acordo antes de pagar alguma parcela devolve tudo como estava",
+    "s": 12.3,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:119": {
+    "n": "Financeiro não conta o mesmo dinheiro duas vezes",
+    "s": 11.4,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:130": {
+    "n": "O desconto da rescisão pode ser digitado mesmo com total negativo",
+    "s": 9.5,
+    "st": "passou"
+   },
+   "e2e/features/15-acordo-parcelamento.feature:138": {
+    "n": "Parcela paga mantém o nome, tem recibo e cada linha do acordo abre o próprio recebimento",
+    "s": 13,
+    "st": "passou"
+   },
+   "e2e/features/16-painel-financeiro.feature:24": {
+    "n": "Recebimento de Rescisão não entra na Receita Bruta do Painel nem do Financeiro",
+    "s": 10.4,
+    "st": "passou"
+   },
+   "e2e/features/16-painel-financeiro.feature:37": {
+    "n": "Financeiro soma os meses marcados (#137)",
+    "s": 8.6,
+    "st": "passou"
+   },
+   "e2e/features/16-painel-financeiro.feature:43": {
+    "n": "Um mês só dá o mesmo resultado de antes (#137)",
+    "s": 8.4,
+    "st": "passou"
+   },
+   "e2e/features/16-painel-financeiro.feature:49": {
+    "n": "Marcar todos mostra o ano completo e vira Desmarcar todos (#137)",
+    "s": 11.8,
+    "st": "passou"
+   },
+   "e2e/features/16-painel-financeiro.feature:67": {
+    "n": "Recebimento pago em 2 partes soma uma vez só na Receita Bruta (#121)",
+    "s": 8.9,
+    "st": "passou"
+   },
+   "e2e/features/17-contas-a-pagar-local.feature:35": {
+    "n": "Conta cadastrada com o mês atual aparece na lista desse mesmo mês, sem trocar o filtro",
+    "s": 15,
+    "st": "passou"
+   },
+   "e2e/features/17-contas-a-pagar-local.feature:52": {
+    "n": "Detalhamento das Contas do Mês mostra só 1 cabeçalho com título e subtítulo",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/17-contas-a-pagar-local.feature:62": {
+    "n": "Conta a pagar com valor negativo é aceita e aparece com \"-\" e em vermelho",
+    "s": 5.8,
+    "st": "passou"
+   },
+   "e2e/features/18-financeiro-por-local.feature:11": {
+    "n": "Financeiro sem nenhum local liberado não vê dinheiro de nenhum local (#148)",
+    "s": 8.8,
+    "st": "passou"
+   },
+   "e2e/features/18-financeiro-por-local.feature:19": {
+    "n": "Financeiro com um local liberado vê só o dinheiro desse local (#148)",
+    "s": 9.8,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:23": {
+    "n": "Inquilino sem os dados do contrato - a locação NÃO é criada",
+    "s": 11,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:36": {
+    "n": "Falta só o RG do inquilino - o aviso cita só o RG e a locação NÃO é criada",
+    "s": 11,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:46": {
+    "n": "Depois de completar os dados do inquilino a locação é criada e o contrato abre assinado",
+    "s": 11.4,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:55": {
+    "n": "Baixar PDF gera só o contrato em um arquivo PDF",
+    "s": 18.6,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:63": {
+    "n": "O contrato é guardado sozinho nos anexos, uma única vez, e o rodapé só tem Baixar PDF e Fechar",
+    "s": 22.3,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:74": {
+    "n": "A lista de locações não tem botão de gerar contrato",
+    "s": 3.4,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:79": {
+    "n": "Locação com 2 inquilinos - contrato com os dois nomes, assinaturas na mesma linha e capa",
+    "s": 13.7,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:92": {
+    "n": "Marcou 2 inquilinos e não escolheu o segundo - a locação NÃO é criada",
+    "s": 11.6,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:101": {
+    "n": "2º inquilino sem o RG - o aviso cita o 2º inquilino e a locação NÃO é criada",
+    "s": 13.3,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:112": {
+    "n": "Lista de usuários mostra a coluna Locador? com V verde e X vermelho",
+    "s": 3.8,
+    "st": "passou"
+   },
+   "e2e/features/19-locacao-dados-do-contrato.feature:120": {
+    "n": "Cadastro do usuário - combo de Banco com busca, PIX ao lado da Conta e assinatura como anexo",
+    "s": 6,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:12": {
+    "n": "Admin deve ver todos os menus",
+    "s": 3.3,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:25": {
+    "n": "Admin pode acessar página de Imóveis",
+    "s": 5.1,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:32": {
+    "n": "Admin pode acessar página de Inquilinos",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:39": {
+    "n": "Admin pode acessar página de Locações",
+    "s": 4.5,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:46": {
+    "n": "Admin pode acessar página de Pagamentos",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:53": {
+    "n": "Admin pode acessar página Financeiro",
+    "s": 3.5,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:59": {
+    "n": "Admin pode acessar Configurações",
+    "s": 3.2,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:73": {
+    "n": "Admin pode criar usuário",
+    "s": 4.2,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:80": {
+    "n": "Admin pode editar permissões",
+    "s": 3.7,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:87": {
+    "n": "Admin abre a aba E-mails das Configurações",
+    "s": 3.5,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:93": {
+    "n": "Admin abre a aba Logs das Configurações",
+    "s": 3.6,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:101": {
+    "n": "Sair várias vezes seguidas grava um único logout (#143)",
+    "s": 9.1,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:108": {
+    "n": "A tela de Logs esconde as ações do sistema até marcar a opção (#143)",
+    "s": 5.8,
+    "st": "passou"
+   },
+   "e2e/features/2-permissoes-admin.feature:118": {
+    "n": "Admin cria um usuário Corretor pela tela",
+    "s": 6.8,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:21": {
+    "n": "Consultar o crédito pela tela, com autorização e confirmação",
+    "s": 7.6,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:34": {
+    "n": "Consultar o crédito no Novo Inquilino, antes de salvar",
+    "s": 6.6,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:47": {
+    "n": "Consulta feita no Novo Inquilino aparece no cadastro depois de salvo",
+    "s": 2.5,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:58": {
+    "n": "Consulta de CPF sem restrição pelo servidor",
+    "s": 2.1,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:68": {
+    "n": "Consulta de CNPJ de empresa pelo servidor",
+    "s": 2,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:77": {
+    "n": "Sem a autorização do inquilino o servidor não consulta",
+    "s": 1.6,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:86": {
+    "n": "CPF inválido não chega ao fornecedor",
+    "s": 1.7,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:95": {
+    "n": "Mesmo documento no mesmo dia não é cobrado de novo",
+    "s": 2.3,
+    "st": "passou"
+   },
+   "e2e/features/20-consulta-credito.feature:105": {
+    "n": "Usuário não liberado não consulta nem vê o histórico",
+    "s": 1.6,
+    "st": "passou"
+   },
+   "e2e/features/21-historico-taxas.feature:14": {
+    "n": "Clicar no card Taxa Adm abre o histórico no ano atual",
+    "s": 4,
+    "st": "passou"
+   },
+   "e2e/features/21-historico-taxas.feature:23": {
+    "n": "Valores pagos ficam gravados, somam no total e mostram a diferença para o sistema",
+    "s": 8.6,
+    "st": "passou"
+   },
+   "e2e/features/21-historico-taxas.feature:38": {
+    "n": "Taxa Ger tem histórico separado da Taxa Adm",
+    "s": 8.4,
+    "st": "passou"
+   },
+   "e2e/features/21-historico-taxas.feature:51": {
+    "n": "Quem não foi liberado não abre o histórico",
+    "s": 7.7,
+    "st": "passou"
+   },
+   "e2e/features/22-taxas-valor-fechado.feature:18": {
+    "n": "Mês a partir do início usa o valor fechado, sem olhar o recebido",
+    "s": 8.7,
+    "st": "passou"
+   },
+   "e2e/features/22-taxas-valor-fechado.feature:26": {
+    "n": "Mês antes do início continua em porcentagem",
+    "s": 8.7,
+    "st": "passou"
+   },
+   "e2e/features/22-taxas-valor-fechado.feature:34": {
+    "n": "Escolher \"Valor fechado\" em Configurações grava os valores e o mês de início",
+    "s": 4.9,
+    "st": "passou"
+   },
+   "e2e/features/23-assinatura-digital.feature:15": {
+    "n": "A aba Assinatura mostra a Clicksign sem revelar nenhum token",
+    "s": 3.8,
+    "st": "passou"
+   },
+   "e2e/features/23-assinatura-digital.feature:23": {
+    "n": "Só administrador vê e muda a configuração de assinatura",
+    "s": 1.5,
+    "st": "passou"
+   },
+   "e2e/features/23-assinatura-digital.feature:29": {
+    "n": "Aviso automático sem a chave secreta é recusado",
+    "s": 0.8,
+    "st": "passou"
+   },
+   "e2e/features/23-assinatura-digital.feature:34": {
+    "n": "Locação sem contrato nos anexos não pode ser enviada",
+    "s": 4.1,
+    "st": "passou"
+   },
+   "e2e/features/23-assinatura-digital.feature:42": {
+    "n": "Quando todos assinam, a situação vira \"Assinado\" e o PDF assinado entra nos anexos uma vez só",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:12": {
+    "n": "Financeiro deve ver apenas menus permitidos",
+    "s": 3.5,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:27": {
+    "n": "Financeiro NÃO pode acessar Imóveis",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:33": {
+    "n": "Financeiro NÃO pode acessar Inquilinos",
+    "s": 4.9,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:39": {
+    "n": "Financeiro NÃO pode acessar Locações",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:45": {
+    "n": "Financeiro NÃO pode acessar Pagamentos",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:51": {
+    "n": "Financeiro NÃO pode acessar Configurações",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:57": {
+    "n": "Financeiro PODE acessar Dashboard",
+    "s": 3.7,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:68": {
+    "n": "Financeiro PODE acessar página Financeiro",
+    "s": 3.5,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:83": {
+    "n": "Financeiro bloqueado em múltiplas páginas",
+    "s": 4.6,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:84": {
+    "n": "Financeiro bloqueado em múltiplas páginas",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:85": {
+    "n": "Financeiro bloqueado em múltiplas páginas",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:86": {
+    "n": "Financeiro bloqueado em múltiplas páginas",
+    "s": 5.8,
+    "st": "passou"
+   },
+   "e2e/features/3-permissoes-financeiro.feature:87": {
+    "n": "Financeiro bloqueado em múltiplas páginas",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/4-permissoes-corretor.feature:20": {
+    "n": "Corretor deve ver os menus operacionais e o Financeiro",
+    "s": 3.6,
+    "st": "passou"
+   },
+   "e2e/features/4-permissoes-corretor.feature:35": {
+    "n": "Corretor PODE acessar Imóveis",
+    "s": 5.4,
+    "st": "passou"
+   },
+   "e2e/features/4-permissoes-corretor.feature:42": {
+    "n": "Corretor PODE acessar Inquilinos",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/4-permissoes-corretor.feature:49": {
+    "n": "Corretor PODE acessar Locações",
+    "s": 3.7,
+    "st": "passou"
+   },
+   "e2e/features/4-permissoes-corretor.feature:56": {
+    "n": "Corretor PODE acessar Pagamentos",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/4-permissoes-corretor.feature:62": {
+    "n": "Corretor PODE acessar Financeiro",
+    "s": 3.4,
+    "st": "passou"
+   },
+   "e2e/features/4-permissoes-corretor.feature:68": {
+    "n": "Corretor NÃO pode acessar Configurações",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:17": {
+    "n": "Visualizar lista de imóveis",
+    "s": 4.9,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:31": {
+    "n": "Alternar visualização Grid/Lista",
+    "s": 5.9,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:41": {
+    "n": "Filtrar imóveis por busca",
+    "s": 5,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:53": {
+    "n": "Filtrar imóveis por localização",
+    "s": 6.5,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:60": {
+    "n": "Filtrar imóveis por status",
+    "s": 6,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:67": {
+    "n": "Abrir formulário de novo imóvel",
+    "s": 4.9,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:83": {
+    "n": "Validar campo obrigatório - Local",
+    "s": 5.2,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:89": {
+    "n": "Validar campo obrigatório - Quartos",
+    "s": 5.3,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:117": {
+    "n": "A tela continua respondendo depois de criar um imóvel",
+    "s": 7.7,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:134": {
+    "n": "Editar imóvel existente",
+    "s": 9,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:146": {
+    "n": "Formatar a Descrição do imóvel com negrito, itálico e tamanho",
+    "s": 11.8,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:162": {
+    "n": "Editar imóvel - Foto enviada vai para o Storage, não para o banco como base64",
+    "s": 10.3,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:171": {
+    "n": "Deletar imóvel - Cancelar",
+    "s": 6.2,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:182": {
+    "n": "Deletar imóvel - Confirmar",
+    "s": 8.2,
+    "st": "passou"
+   },
+   "e2e/features/5-imoveis-crud.feature:195": {
+    "n": "Imóvel criado pela tela registra quem criou (#54)",
+    "s": 8.8,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:16": {
+    "n": "Visualizar lista de inquilinos",
+    "s": 4.5,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:29": {
+    "n": "Filtrar inquilinos por busca",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:39": {
+    "n": "Filtrar inquilinos por status",
+    "s": 5.1,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:44": {
+    "n": "Abrir formulário de novo inquilino",
+    "s": 4.7,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:50": {
+    "n": "Validar máscara de CPF",
+    "s": 6.2,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:57": {
+    "n": "Validar máscara de CNPJ",
+    "s": 6.1,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:64": {
+    "n": "Validar máscara de Telefone",
+    "s": 6.1,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:70": {
+    "n": "Validar máscara de CEP",
+    "s": 5.3,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:76": {
+    "n": "Validar máscara de Renda Mensal",
+    "s": 6.2,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:90": {
+    "n": "Buscar CEP automaticamente",
+    "s": 6.5,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:96": {
+    "n": "Criar inquilino Pessoa Física com campos opcionais",
+    "s": 7.8,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:115": {
+    "n": "Editar inquilino e adicionar dados opcionais",
+    "s": 9.9,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:129": {
+    "n": "Validar opções de Estado Civil",
+    "s": 4.9,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:141": {
+    "n": "Criar inquilino sem preencher campos opcionais",
+    "s": 9,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:204": {
+    "n": "Criar inquilino Pessoa Jurídica",
+    "s": 7.8,
+    "st": "passou"
+   },
+   "e2e/features/6-inquilinos-crud.feature:223": {
+    "n": "Cadastro de inquilino não grava enquanto a checagem de e-mail não termina",
+    "s": 12.2,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:18": {
+    "n": "Filtro de Status da lista respeita o status real da locação",
+    "s": 7,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:40": {
+    "n": "Criar locação - Imóvel ocupado não aparece para seleção",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:59": {
+    "n": "Criar locação - Data Fim obrigatória",
+    "s": 8.5,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:80": {
+    "n": "Criar locação sem preencher a caução - a locação NÃO é criada",
+    "s": 11.4,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:90": {
+    "n": "Criar locação - Parcelamento de caução (3 parcelas)",
+    "s": 15.2,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:130": {
+    "n": "Criar locação - Data Pagamento da 1ª parcela vira o vencimento, mas ela nasce pendente",
+    "s": 25.1,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:156": {
+    "n": "Renovar contrato cria os recebimentos até a nova data fim",
+    "s": 9.7,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:170": {
+    "n": "Renovar contrato mantém a parcela regular atrasada e move só o fim de contrato",
+    "s": 9.6,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:187": {
+    "n": "Locação com a data fim vencida continua ativa e com os botões de ação",
+    "s": 6.1,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:202": {
+    "n": "Locação Encerrada continua com os botões de ação disponíveis",
+    "s": 5.6,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:223": {
+    "n": "Visualizar locação - Carregar dados de caução da tabela",
+    "s": 6.3,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:255": {
+    "n": "Criar locação - Caução integral",
+    "s": 13.3,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:287": {
+    "n": "Criar locação - Corretor parceiro",
+    "s": 13.1,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:337": {
+    "n": "Criar locação - Gerar pagamentos automaticamente",
+    "s": 13.2,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:373": {
+    "n": "Editar locação - Atualizar valor do aluguel",
+    "s": 11.1,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:388": {
+    "n": "Locação encerrada mantém o próprio valor quando o imóvel muda de valor",
+    "s": 10.7,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:409": {
+    "n": "Editar locação - Preservar snapshot em pagamentos pagos",
+    "s": 19.3,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:453": {
+    "n": "Editar locação - Não atualizar pagamentos passados pendentes",
+    "s": 11.3,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:470": {
+    "n": "Editar locação - Corrigir data de início recalcula parcela já criada",
+    "s": 11.1,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:500": {
+    "n": "Locação com garagem - valor do card soma aluguel e garagem",
+    "s": 11.2,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:518": {
+    "n": "Encerrar locação antecipadamente",
+    "s": 10.1,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:534": {
+    "n": "1 - Dia mais tarde: o recebimento atrasado do mês atual recebe a cobrança dos dias",
+    "s": 12.3,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:550": {
+    "n": "2 - Dia mais tarde com 3 meses atrasados: a cobrança vai para o mês atual e os atrasados não mudam",
+    "s": 19.8,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:568": {
+    "n": "3 - Dia mais tarde com o mês atual já pago: a cobrança vai para o mês seguinte",
+    "s": 14.3,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:583": {
+    "n": "4 - Dia mais cedo: o recebimento do mês atual recebe o desconto dos dias já pagos",
+    "s": 11.7,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:598": {
+    "n": "5 - Dia mais cedo com 3 meses atrasados: o desconto vai para o mês atual e os atrasados não mudam",
+    "s": 20.1,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:616": {
+    "n": "6 - Dia mais cedo com o mês atual já pago: o desconto vai para o mês seguinte",
+    "s": 13.9,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:631": {
+    "n": "7 - Mês atual e o seguinte já pagos: a cobrança vai para o primeiro mês em aberto",
+    "s": 12.1,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:647": {
+    "n": "8 - O proporcional de fim de contrato é refeito com o dia novo",
+    "s": 13.6,
+    "st": "passou"
+   },
+   "e2e/features/7-locacoes-regras.feature:661": {
+    "n": "9 - Se o último vencimento deixa de caber no contrato, sai o valor cheio e fica só o proporcional",
+    "s": 11.6,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:36": {
+    "n": "Pagamento proporcional - Início após vencimento (Bug corrigido)",
+    "s": 16.5,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:63": {
+    "n": "Pagamento proporcional - Início antes do vencimento",
+    "s": 15.8,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:88": {
+    "n": "Filtro de mês deve corresponder à data de vencimento",
+    "s": 8.1,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:108": {
+    "n": "Taxa de administração aparece corretamente no Dashboard Financeiro",
+    "s": 6.8,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:126": {
+    "n": "Calcular pagamento com garagem",
+    "s": 13.5,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:188": {
+    "n": "Gerar recibo de pagamento",
+    "s": 7.3,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:207": {
+    "n": "Cancelar pagamento - Confirmar",
+    "s": 10.4,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:216": {
+    "n": "Filtrar pagamentos por mês",
+    "s": 6,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:221": {
+    "n": "Filtrar pagamentos por ano",
+    "s": 5.1,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:226": {
+    "n": "Filtrar pagamentos por status",
+    "s": 6,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:240": {
+    "n": "Recebimento residual de locação excluída não aparece nos Recebimentos",
+    "s": 6.3,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:250": {
+    "n": "Abrir o detalhe do recebimento várias vezes sempre mostra os dados (#87)",
+    "s": 8.5,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:257": {
+    "n": "Pagamento atrasado grava aluguel mais multa e juros como valor esperado (#141)",
+    "s": 13.7,
+    "st": "passou"
+   },
+   "e2e/features/8-pagamentos-calculos.feature:266": {
+    "n": "Pagar o recebimento em duas partes - fica parcial e depois pago, com histórico (#121)",
+    "s": 31.3,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:9": {
+    "n": "Mudança em Imóveis não afeta Inquilinos",
+    "s": 6.9,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:19": {
+    "n": "Mudança em Locações não afeta Pagamentos",
+    "s": 5.9,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:29": {
+    "n": "Layout do header permanece consistente",
+    "s": 4.1,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:60": {
+    "n": "Tema escuro/claro consistente",
+    "s": 6.6,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:69": {
+    "n": "Responsividade em mobile",
+    "s": 4.2,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:82": {
+    "n": "Cards do Dashboard sempre presentes",
+    "s": 3.7,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:90": {
+    "n": "Filtros mantêm estado entre navegações",
+    "s": 6.3,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:104": {
+    "n": "Tabela de Imóveis rola para o lado no celular (#134)",
+    "s": 4.8,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:113": {
+    "n": "Card de locação no celular mantém o valor em uma linha e botões abaixo (#135)",
+    "s": 5.4,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:122": {
+    "n": "Combos e botão de Locações ficam um abaixo do outro no celular (#136)",
+    "s": 3.3,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:139": {
+    "n": "Nenhum elemento fica cortado no celular em /dashboard",
+    "s": 7.2,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:140": {
+    "n": "Nenhum elemento fica cortado no celular em /properties",
+    "s": 7.3,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:141": {
+    "n": "Nenhum elemento fica cortado no celular em /tenants",
+    "s": 7.3,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:142": {
+    "n": "Nenhum elemento fica cortado no celular em /rentals",
+    "s": 7.5,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:143": {
+    "n": "Nenhum elemento fica cortado no celular em /payments",
+    "s": 7.2,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:144": {
+    "n": "Nenhum elemento fica cortado no celular em /financial",
+    "s": 7.3,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:145": {
+    "n": "Nenhum elemento fica cortado no celular em /settings",
+    "s": 7.3,
+    "st": "passou"
+   },
+   "e2e/features/9-regressao-visual.feature:150": {
+    "n": "A página declara português e pede para o navegador não traduzir (#145)",
+    "s": 0.6,
     "st": "passou"
    }
   }
