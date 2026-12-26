@@ -34,7 +34,7 @@ O trabalho do dia a dia vai para a `develop`. A `main` só recebe o que passou n
 | **Smoke** | o caminho que não pode quebrar, em todo push | `npm run test:smoke` |
 | **Produção** | confere o site publicado depois do deploy da `main` | (automático no CI) |
 
-No GitHub Actions (`smoke.yml`), cada push roda primeiro o smoke (o "portão"); só se ele passar vem a suíte completa, começando pelas telas mexidas no pacote. Depois do deploy da `main` o CI confere a produção depois do deploy e manda **um e-mail por sequência de pushes** com os indicadores e o histórico. A suíte completa também pode ser disparada à mão (Actions → E2E Tests → Run workflow).
+No GitHub Actions (`smoke.yml`), cada push roda primeiro o smoke (o "portão"); só se ele passar vem a suíte completa, começando pelas telas mexidas no pacote. Depois do deploy da `main` o CI confere a produção. No fim, manda **um e-mail por sequência de pushes** com os indicadores e o histórico. A suíte completa também pode ser disparada à mão (Actions → E2E Tests → Run workflow).
 
 📚 **[Guia de testes no GitHub Actions](./docs/GITHUB_ACTIONS_TESTES.md)**
 
