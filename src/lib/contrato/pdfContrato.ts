@@ -30,8 +30,11 @@ export async function gerarPdfDeElemento(el: HTMLElement, nomeArquivo: string): 
   const opt: any = {
     margin: [15, 15, 15, 15],
     filename: nomeArquivo,
-    image: { type: "jpeg", quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true },
+    // Páginas viram imagem JPEG dentro do PDF. Com scale 2 / qualidade 0.98 cada contrato
+    // pesava ~5,4 MB (dez/2026: 1,25 GB só de contratos no Storage de DEV e saída de dados
+    // estourada). 1.5 / 0.8 mantém o texto nítido e deixa o arquivo em ~1 MB.
+    image: { type: "jpeg", quality: 0.8 },
+    html2canvas: { scale: 1.5, useCORS: true },
     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     pagebreak: { mode: ["css", "legacy"] },
   };
