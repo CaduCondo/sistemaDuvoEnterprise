@@ -281,7 +281,7 @@ Cada rodada (smoke e sistema completo) faz isto:
 
 1. **Antes dos testes:** `scripts/ci/massa.js salvar` conta as linhas de todas as tabelas e os arquivos do Storage.
 2. **Durante:** todo dado criado leva o selo `[E2E]` e é apagado ao fim (e no começo da rodada seguinte, caso a anterior tenha sido cortada).
-3. **Depois (sempre, mesmo se os testes falharem):** `npm run limpar:restos` apaga o que o selo não alcança (usuários descartáveis `…e2e…@teste.*` e o histórico de auditoria das contas de teste).
+3. **Depois (sempre, mesmo se os testes falharem):** `npm run limpar:restos` apaga o que o selo não alcança: usuários descartáveis `…e2e…@teste.*`, auditoria e liberações das contas de teste, auditoria automática (sem usuário) e arquivos do Storage nascidos durante a rodada.
 4. **Conferência:** `scripts/ci/massa.js comparar` mostra a tabela "antes x depois" no resumo da rodada no GitHub. Se alguma tabela ou o Storage **cresceu**, o passo fica vermelho.
 
 Só roda contra o banco de DEV (trava em `supabase-environments.json`). Produção nunca é tocada.
