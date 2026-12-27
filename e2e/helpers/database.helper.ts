@@ -1149,6 +1149,59 @@ export class DatabaseHelper {
 
     return total;
   }
+
+  /**
+   * Limpeza FINAL da rodada, rodada UMA vez, depois que todos os cenários
+   * terminaram (passo do CI "Limpar sobras da rodada", 27/dez/2026).
+   *
+   * Pega o que o selo [E2E] não alcança:
+   *   - usuários descartáveis que os cenários criam (e-mail com "e2e" no
+   *     domínio @teste.*), quando o cenário morreu antes de apagá-los;
+   *   - registros de auditoria (audit_logs) gerados pelos usuários de teste
+   *     (os 3 fixos e os descartáveis) -- só eles usam essas contas;
+   *   - consultas de crédito feitas por essas contas.
+   *
+   * Por que só no fim e não no começo de cada worker: com 2 workers em
+   * paralelo, uma limpeza de auditoria no começo apagaria o log que o outro
+   * worker acabou de gerar e vai conferir.
+   *
+   * Nunca toca em usuário real: só e-mails de teste conhecidos.
+   */
+  static async limparRestosDaRodada() {
+    let total = await this.limparPeloSeloDeTeste();
+
+    const { data: contas } = await supabaseAdmin
+      .from('system_users')
+      .select('id, email')
+      .or('email.ilike.%e2e%@teste.%,email.in.(admin@teste.com,financeiro@teste.com,gestao@teste.com)');
+    const ids = (contas ?? []).map((c: any) => c.id);
+
+    if (ids.length > 0) {
+      const { data: logs } = await supabaseAdmin
+        .from('audit_logs').delete().in('user_id', ids).select('id');
+      console.log(`   • registros de auditoria das contas de teste: ${logs?.length ?? 0}`);
+      total += logs?.length ?? 0;
+
+      const { data: consultas } = await supabaseAdmin
+        .from('credit_checks').delete().in('requested_by', ids).select('id');
+      console.log(`   • consultas de crédito das contas de teste: ${consultas?.length ?? 0}`);
+      total += consultas?.length ?? 0;
+    }
+
+    // Só os descartáveis (os 3 fixos ficam: os próximos cenários usam).
+    const descartaveis = (contas ?? [])
+      .filter((c: any) => /e2e/i.test(c.email) && !/^(admin|financeiro|gestao)@teste\.com$/.test(c.email))
+      .map((c: any) => c.id);
+    if (descartaveis.length > 0) {
+      const { data: usuarios } = await supabaseAdmin
+        .from('system_users').delete().in('id', descartaveis).select('id');
+      console.log(`   • usuários descartáveis de teste: ${usuarios?.length ?? 0}`);
+      total += usuarios?.length ?? 0;
+    }
+
+    console.log(`   ↳ limpeza final: ${total} registro(s) removidos.`);
+    return total;
+  }
 }
 
 export default DatabaseHelper;
