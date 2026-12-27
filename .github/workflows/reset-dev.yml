@@ -53,3 +53,11 @@ jobs:
 
       - name: Resetar o DEV
         run: bash scripts/reset-dev/reset-dev.sh
+
+      # Anexos do Storage de DEV ficam orfaos depois do reset (o banco volta
+      # sem eles). Apagar mantem o DEV dentro do limite gratis de 1 GB.
+      - name: Limpar anexos orfaos do Storage de DEV
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/reset-dev/limpar-storage-dev.cjs
