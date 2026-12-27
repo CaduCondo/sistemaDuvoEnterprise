@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,12 +46,19 @@ export function PropertyPublicCard({ property, priority = false, index = 0 }: Pr
   const [firstImage, setFirstImage] = useState<string | null>(null);
   const [allImages, setAllImages] = useState<string[]>([]);
   const [loadingImages, setLoadingImages] = useState(false);
+  // Marca "já tentei buscar" para NUNCA repetir a busca. Antes, o efeito dependia de
+  // loadingImages: ao terminar a busca de um imóvel SEM foto, loadingImages voltava a
+  // false, o efeito rodava de novo e a tela pedia as imagens ao banco sem parar
+  // (dez/2026: ~14 mil pedidos por imóvel, estourando a saída de dados do Supabase).
+  const tentouPrimeira = useRef(false);
+  const tentouTodas = useRef(false);
 
   // 🔥 Carregar primeira imagem quando o card for montado
   useEffect(() => {
     async function loadFirstImage() {
-      if (firstImage || loadingImages) return;
-      
+      if (firstImage || tentouPrimeira.current) return;
+      tentouPrimeira.current = true;
+
       setLoadingImages(true);
       try {
         const { data, error } = await supabase
@@ -77,13 +84,14 @@ export function PropertyPublicCard({ property, priority = false, index = 0 }: Pr
     }
 
     loadFirstImage();
-  }, [property.id, firstImage, loadingImages]);
+  }, [property.id, firstImage]);
 
   // 🔥 Carregar todas as imagens quando abrir o dialog de detalhes
   useEffect(() => {
     async function loadAllImages() {
-      if (!showDetails || allImages.length > 0 || loadingImages) return;
-      
+      if (!showDetails || allImages.length > 0 || tentouTodas.current) return;
+      tentouTodas.current = true;
+
       setLoadingImages(true);
       try {
         const { data, error } = await supabase
@@ -113,7 +121,7 @@ export function PropertyPublicCard({ property, priority = false, index = 0 }: Pr
     }
 
     loadAllImages();
-  }, [showDetails, property.id, allImages.length, loadingImages]);
+  }, [showDetails, property.id, allImages.length]);
 
   const images = allImages.length > 0 ? allImages : (property.allImages || property.images || []);
   const totalMonthly = property.value;
