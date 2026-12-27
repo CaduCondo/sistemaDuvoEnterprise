@@ -73,7 +73,9 @@ jobs:
         run: npm test
 
       - name: Contar a massa do banco (antes dos testes)
-        run: node scripts/ci/massa.js salvar "$RUNNER_TEMP/massa-antes.json"
+        run: |
+          echo "MASSA_DESDE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          node scripts/ci/massa.js salvar "$RUNNER_TEMP/massa-antes.json"
 
       - name: Instalar o navegador de teste
         run: npx playwright install --with-deps chromium
@@ -172,7 +174,9 @@ jobs:
           fi
 
       - name: Contar a massa do banco (antes dos testes)
-        run: node scripts/ci/massa.js salvar "$RUNNER_TEMP/massa-antes.json"
+        run: |
+          echo "MASSA_DESDE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          node scripts/ci/massa.js salvar "$RUNNER_TEMP/massa-antes.json"
 
       - name: Instalar o navegador de teste
         run: npx playwright install --with-deps chromium

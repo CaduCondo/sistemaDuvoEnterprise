@@ -20,7 +20,8 @@ async function main() {
     console.error('[limpar-restos] RECUSADO: a URL não é a do banco de DEV.');
     process.exit(2);
   }
-  await DatabaseHelper.limparRestosDaRodada();
+  // MASSA_DESDE = momento (ISO) em que a rodada começou, gravado pelo CI.
+  await DatabaseHelper.limparRestosDaRodada(process.env.MASSA_DESDE || undefined);
 }
 
 main().catch((e) => {
