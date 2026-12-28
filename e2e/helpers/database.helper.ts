@@ -1149,6 +1149,109 @@ export class DatabaseHelper {
 
     return total;
   }
+
+  /**
+   * Limpeza FINAL da rodada, rodada UMA vez, depois que todos os cenários
+   * terminaram (passo do CI "Limpar sobras da rodada", 27/dez/2026).
+   *
+   * Pega o que o selo [E2E] não alcança:
+   *   - usuários descartáveis que os cenários criam (e-mail com "e2e" no
+   *     domínio @teste.*), quando o cenário morreu antes de apagá-los;
+   *   - registros de auditoria (audit_logs) gerados pelos usuários de teste
+   *     (os 3 fixos e os descartáveis) -- só eles usam essas contas;
+   *   - consultas de crédito feitas por essas contas.
+   *
+   * Por que só no fim e não no começo de cada worker: com 2 workers em
+   * paralelo, uma limpeza de auditoria no começo apagaria o log que o outro
+   * worker acabou de gerar e vai conferir.
+   *
+   * Nunca toca em usuário real: só e-mails de teste conhecidos.
+   */
+  static async limparRestosDaRodada(desde?: string) {
+    let total = await this.limparPeloSeloDeTeste();
+
+    const { data: contas } = await supabaseAdmin
+      .from('system_users')
+      .select('id, email')
+      .or('email.ilike.%e2e%@teste.%,email.in.(admin@teste.com,financeiro@teste.com,gestao@teste.com)');
+    const ids = (contas ?? []).map((c: any) => c.id);
+
+    if (ids.length > 0) {
+      const { data: logs } = await supabaseAdmin
+        .from('audit_logs').delete().in('user_id', ids).select('id');
+      console.log(`   • registros de auditoria das contas de teste: ${logs?.length ?? 0}`);
+      total += logs?.length ?? 0;
+
+      const { data: consultas } = await supabaseAdmin
+        .from('credit_checks').delete().in('requested_by', ids).select('id');
+      console.log(`   • consultas de crédito das contas de teste: ${consultas?.length ?? 0}`);
+      total += consultas?.length ?? 0;
+
+      // Liberações dadas às contas de teste (ex.: ver o histórico das taxas).
+      // Ficam durante a rodada de propósito (cenários em paralelo) e saem no fim.
+      for (const tabela of ['fee_history_authorized_users', 'credit_check_authorized_users']) {
+        const { data: lib } = await supabaseAdmin.from(tabela).delete().in('user_id', ids).select('user_id');
+        console.log(`   • ${tabela}: ${lib?.length ?? 0}`);
+        total += lib?.length ?? 0;
+      }
+    }
+
+    if (desde) total += await this.limparRastroDaJanelaDaRodada(desde);
+
+    // Só os descartáveis (os 3 fixos ficam: os próximos cenários usam).
+    const descartaveis = (contas ?? [])
+      .filter((c: any) => /e2e/i.test(c.email) && !/^(admin|financeiro|gestao)@teste\.com$/.test(c.email))
+      .map((c: any) => c.id);
+    if (descartaveis.length > 0) {
+      const { data: usuarios } = await supabaseAdmin
+        .from('system_users').delete().in('id', descartaveis).select('id');
+      console.log(`   • usuários descartáveis de teste: ${usuarios?.length ?? 0}`);
+      total += usuarios?.length ?? 0;
+    }
+
+    console.log(`   ↳ limpeza final: ${total} registro(s) removidos.`);
+    return total;
+  }
+
+  /**
+   * Rastro que não tem dono de teste identificável, mas só nasceu DURANTE a
+   * rodada (a partir de `desde`, ISO) -- medido no CI de 27/dez/2026:
+   *
+   *   - audit_logs SEM usuário: os gatilhos do banco gravam "criou/apagou
+   *     imóvel, inquilino, pagamento..." quando o teste (chave de serviço,
+   *     sem usuário) cria e apaga massa. Foram +1.514 linhas numa rodada.
+   *     Pessoa de verdade sempre deixa o usuário no log, então só caem os
+   *     logs de ações automáticas feitas dentro da janela.
+   *   - arquivos no Storage (anexo de locação, assinatura, foto de imóvel)
+   *     enviados pelos cenários e que ficaram órfãos.
+   *
+   * Só vale para o banco de DEV (o CLI recusa outro) e só para o que nasceu
+   * depois de `desde`; nada anterior é tocado.
+   */
+  static async limparRastroDaJanelaDaRodada(desde: string) {
+    let total = 0;
+
+    const { data: logs } = await supabaseAdmin
+      .from('audit_logs').delete().is('user_id', null).gte('created_at', desde).select('id');
+    console.log(`   • registros de auditoria automáticos da rodada: ${logs?.length ?? 0}`);
+    total += logs?.length ?? 0;
+
+    const pastas = ['rental-attachments', 'payment-attachments', 'deposit-attachments', 'property-images', 'user-signatures'];
+    const limite = new Date(desde).getTime();
+    let arquivos = 0;
+    for (const pasta of pastas) {
+      const { data: itens } = await supabaseAdmin.storage.from('uploads').list(pasta, { limit: 1000 });
+      const novos = (itens ?? [])
+        .filter((i: any) => i.id && i.created_at && new Date(i.created_at).getTime() >= limite)
+        .map((i: any) => `${pasta}/${i.name}`);
+      if (novos.length > 0) {
+        await supabaseAdmin.storage.from('uploads').remove(novos);
+        arquivos += novos.length;
+      }
+    }
+    console.log(`   • arquivos de teste no Storage: ${arquivos}`);
+    return total + arquivos;
+  }
 }
 
 export default DatabaseHelper;

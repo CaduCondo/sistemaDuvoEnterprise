@@ -25,7 +25,8 @@ inquilinos.
 | E-mail do inquilino | `inquilino.xxxx@exemplo.test` (falso, não recebe e-mail) |
 | Rua do inquilino | `Rua de Teste` |
 | Usuários do sistema (você, sua irmã, seu pai) | **Iguais a produção** (mesmo e-mail, usuário e senha — não são alterados). Se você trocar a senha em produção, a do DEV muda junto no próximo domingo |
-| Anexos (contratos, comprovantes) | Removidos (eles apontam para arquivos reais de produção) |
+| Anexos (contratos, comprovantes) | Removidos (eles apontam para arquivos reais de produção). Os arquivos antigos que sobraram no Storage de DEV também são apagados no fim do reset (para não estourar o 1 GB grátis) |
+| Configuração de **assinatura** (provedor, token de teste do Clicksign) | **Preservada do próprio DEV**; a de produção nunca é copiada |
 | Histórico de auditoria | Apagado (guarda cópias antigas dos dados pessoais) |
 
 Cada registro recebe sempre o mesmo dado falso (dois resets seguidos geram

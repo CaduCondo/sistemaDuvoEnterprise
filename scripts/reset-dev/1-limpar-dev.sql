@@ -34,6 +34,14 @@ SELECT pg_get_triggerdef(t.oid) AS definicao,
    AND cn.nspname <> 'public'
    AND NOT t.tgisinternal;
 
+-- (23/dez/2026) A configuracao de ASSINATURA do DEV (provedor, token do
+-- Clicksign do ambiente de teste, chave do webhook) e do proprio DEV e nao
+-- pode ser trocada pela de PRODUCAO (token de PROD nunca entra no DEV). Guarda
+-- aqui; o passo 6 (6-restaurar-assinatura.sql) devolve depois da copia.
+CREATE TEMP TABLE reset_dev_assinatura ON COMMIT DROP AS
+SELECT provider, sandbox, webhook_key, credentials_encrypted
+  FROM public.signature_settings WHERE id = 1;
+
 DO $$
 DECLARE
   comandos text[];

@@ -22,6 +22,7 @@
     "prebuild": "node scripts/check-supabase-env.js",
     "check:env": "node scripts/check-supabase-env.js",
     "check:env:test": "node scripts/check-supabase-env.js --self-test",
+    "limpar:restos": "ts-node --transpile-only -P e2e/tsconfig.json e2e/helpers/limpar-restos.cli.ts",
     "check:e2e": "tsc -p e2e/tsconfig.json --noEmit",
     "check:tudo": "npm run check:e2e && tsc --noEmit && npm run test:bdd:dry"
   },

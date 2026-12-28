@@ -6,36 +6,37 @@ Sistema completo para gestão de locações de imóveis com controle financeiro,
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)
 ![Supabase](https://img.shields.io/badge/Supabase-Latest-green?style=flat-square&logo=supabase)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38bdf8?style=flat-square&logo=tailwind-css)
-![E2E Tests](https://github.com/CaduCondo/sistemaDuvoEnterprise/workflows/E2E%20Tests/badge.svg)
+![Smoke Test](https://github.com/CaduCondo/sistemaDuvoEnterprise/actions/workflows/smoke.yml/badge.svg?branch=develop)
 
 ---
 
 ## 💻 Fluxo de desenvolvimento
 
-Desenvolvimento é feito localmente (VS Code + Claude Code), com push direto para o GitHub. O Vercel publica automaticamente em produção a cada push na branch `main` — não há mais etapa de sincronização manual.
+Dois ambientes, cada um com o seu banco no Supabase:
+
+| Branch | Ambiente | Banco |
+|---|---|---|
+| `develop` | DEV online (faixa amarela "AMBIENTE DE TESTE") | Supabase de DEV |
+| `main` | Produção | Supabase de PROD |
+
+O trabalho do dia a dia vai para a `develop`. A `main` só recebe o que passou no CI e foi conferido no DEV online, por pull request `develop` → `main`. A Vercel publica sozinha nas duas branches. Uma trava no CI (`trava-ambiente.yml`) impede que um ambiente fale com o banco do outro, e o banco de DEV pode ser zerado por um workflow próprio (`reset-dev.yml`).
 
 👉 Veja [SETUP_AMBIENTE_LOCAL.md](./SETUP_AMBIENTE_LOCAL.md) para configurar o ambiente local.
 
 ---
 
-## 🧪 Testes Automatizados (GitHub Actions)
+## 🧪 Testes automatizados
 
-**Testes E2E rodam AUTOMATICAMENTE em cada push/PR:**
+| Camada | O que cobre | Comando |
+|---|---|---|
+| **Unitários** (Vitest) | cerca de 320 testes de cálculos, regras e componentes | `npm test` |
+| **BDD** (Cucumber + Playwright, em português) | 25 features e 266 cenários: login, permissões, imóveis, inquilinos, locações, recebimentos, cauções, rescisão, acordos, taxas, assinatura digital, regressão visual | `npm run test:bdd` |
+| **Smoke** | o caminho que não pode quebrar, em todo push | `npm run test:smoke` |
+| **Produção** | confere o site publicado depois do deploy da `main` | (automático no CI) |
 
-```bash
-git push origin main  →  Testes rodam automaticamente ✅
-```
+No GitHub Actions (`smoke.yml`), cada push roda primeiro o smoke (o "portão"); só se ele passar vem a suíte completa, começando pelas telas mexidas no pacote. Depois do deploy da `main` o CI confere a produção. No fim, manda **um e-mail por sequência de pushes** com os indicadores e o histórico. A suíte completa também pode ser disparada à mão (Actions → E2E Tests → Run workflow).
 
-**Ou rode manualmente:**
-```
-Actions → E2E Tests → Run workflow
-```
-
-📚 **[Guia Completo de Testes no GitHub Actions](./docs/GITHUB_ACTIONS_TESTES.md)**
-
-**Configuração necessária:**
-- 3 secrets do Supabase (Settings → Secrets)
-- Instruções completas no guia
+📚 **[Guia de testes no GitHub Actions](./docs/GITHUB_ACTIONS_TESTES.md)**
 
 ---
 
@@ -115,6 +116,9 @@ Sistema desenvolvido em **Next.js 15** com **TypeScript** e **Supabase** para ge
 - ✅ Rescisão de contrato com cálculo proporcional
 - ✅ Renovação de contratos
 - ✅ Reativação de locações encerradas com recriação de pagamentos
+- ✅ Rescisão em um único recebimento, com multa proporcional aos 12 meses e Recibo de Rescisão
+- ✅ Assinatura digital do contrato (Clicksign, DocuSign ou Autentique), com testemunhas e aviso por e-mail
+- ✅ Locação encerrada preserva os valores da época, mesmo se o valor do imóvel mudar
 
 ### 💰 Gestão Financeira
 - ✅ Controle de recebimentos com status (pago, pendente, atrasado)
@@ -123,6 +127,10 @@ Sistema desenvolvido em **Next.js 15** com **TypeScript** e **Supabase** para ge
 - ✅ Comissão de corretor
 - ✅ Despesas de localização
 - ✅ Isenção de taxa administrativa
+- ✅ Taxas administrativa e de gerenciamento em valor fechado mensal, com histórico
+- ✅ Devolução da caução com valor devolvido, data e PIX do pagamento
+- ✅ Acordos de parcelamento e contas a pagar por local
+- ✅ Campos de valor aceitam negativo (sinal e cor vermelha)
 - ✅ Geração de recibos em PDF
 - ✅ Alertas centralizados (exibidos no meio da tela)
 
@@ -317,8 +325,10 @@ npm run supabase:generate-types
 ### Testes
 
 ```bash
-npm run test:e2e     # Executa testes E2E
-npm run test:e2e:ci  # Testes E2E em modo headless
+npm test             # Testes unitários (Vitest)
+npm run test:smoke   # Smoke (BDD)
+npm run test:bdd     # Suíte BDD completa
+npm run test:e2e     # Testes Playwright
 ```
 
 ### Produção
