@@ -1,0 +1,44 @@
+name: Limpar branches
+
+# Regra do processo (CaDu, 28/dez/2026): depois que uma branch foi
+# implementada, ela é apagada sozinha. Duas formas:
+#  1) ao fechar um PR com merge, apaga a branch dele;
+#  2) toda semana, apaga qualquer branch já 100% contida na main.
+# Nunca apaga as branches fixas abaixo.
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FIXAS: main develop demonstrativos ci-historico
+    steps:
+      - name: Apagar a branch do PR mesclado
+        if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          B="${{ github.event.pull_request.head.ref }}"
+          case " $FIXAS " in *" $B "*) echo "Branch fixa, mantida: $B"; exit 0;; esac
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$B" && echo "Apagada: $B"
+
+      - name: Varredura semanal (branches já contidas na main)
+        if: github.event_name != 'pull_request'
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/branches?per_page=100" -q '.[].name' | while read -r B; do
+            case " $FIXAS " in *" $B "*) continue;; esac
+            # PR aberto usando a branch? mantém.
+            ABERTOS=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY%%/*}:$B" -q 'length')
+            [ "$ABERTOS" != "0" ] && { echo "PR aberto, mantida: $B"; continue; }
+            AHEAD=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$B" -q '.ahead_by')
+            if [ "$AHEAD" = "0" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$B" && echo "Apagada: $B"
+            else echo "Tem $AHEAD commit(s) fora da main, mantida: $B"; fi
+          done

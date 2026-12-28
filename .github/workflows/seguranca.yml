@@ -1,0 +1,73 @@
+name: Seguranca
+
+# Segurança básica (auditoria de testes, 28/dez/2026): dependências com falha
+# conhecida (npm audit) e segredos esquecidos no código (Gitleaks).
+# Roda em push/PR e toda segunda-feira (falha nova aparece mesmo sem commit).
+# Não usa banco nem secrets do projeto. Cada passo grava uma "seção" no formato
+# padrão do relatório (scripts/ci/lib/secao.cjs) e sobe como artefato.
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seguranca:
+    name: Dependencias e segredos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # Gitleaks varre o histórico inteiro
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Por enquanto só avisa (há falhas antigas a corrigir). Quando zerar,
+      # trocar AUDIT_BARRAR para "sim" e a falha passa a barrar.
+      - name: Auditar dependencias (npm audit)
+        env:
+          AUDIT_BARRAR: 'nao'
+        run: node scripts/ci/auditar-dependencias.cjs relatorios/secoes/seguranca-dependencias.json
+
+      - name: Procurar segredos no codigo e no historico (Gitleaks)
+        run: |
+          VERSAO=8.21.2
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}/gitleaks_${VERSAO}_linux_x64.tar.gz" | tar -xz gitleaks
+          mkdir -p relatorios/secoes
+          set +e
+          ./gitleaks detect --source . --redact --report-format json --report-path relatorios/gitleaks.json --exit-code 1
+          CODIGO=$?
+          set -e
+          node -e '
+            const fs=require("fs");const {criarSecao}=require("./scripts/ci/lib/secao.cjs");
+            const achados=fs.existsSync("relatorios/gitleaks.json")?JSON.parse(fs.readFileSync("relatorios/gitleaks.json","utf8")):[];
+            const s=criarSecao({secao:"seguranca-segredos",titulo:"Segurança — segredos no código",
+              status:process.argv[1]==="0"?"passou":"falhou",
+              resumo:achados.length+" possíveis segredos",numeros:{total:achados.length,falhas:achados.length},
+              detalhes:achados.slice(0,20).map(a=>({nome:a.RuleID,status:"falhou",mensagem:a.File+":"+a.StartLine}))});
+            fs.writeFileSync("relatorios/secoes/seguranca-segredos.json",JSON.stringify(s,null,2));
+          ' "$CODIGO"
+          exit $CODIGO
+
+      - name: Resumo na tela do Actions
+        if: always()
+        run: |
+          for f in relatorios/secoes/*.json; do
+            node -e 'const s=require("./"+process.argv[1]);console.log(`### ${s.titulo}: ${s.status}\n${s.resumo}\n`)' "$f" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secoes-seguranca
+          path: relatorios/secoes/

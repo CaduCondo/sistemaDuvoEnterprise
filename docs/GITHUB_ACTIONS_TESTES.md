@@ -14,6 +14,15 @@
 | **E2E Tests (suíte completa - manual)** | `e2e-tests.yml` | A suíte Playwright completa (permissões, segurança, performance, stress — fora do BDD). Fica manual porque cobre um tipo de teste diferente do BDD e ainda não foi toda revisada. | **Só manual** (Actions → Run workflow) | 10-60 min |
 | **Reset do banco de DEV** | `reset-dev.yml` | Substitui o banco de DEV por uma cópia de produção com os dados pessoais mascarados (issue #36). Precisa dos secrets `PROD_DB_URL` e `DEV_DB_URL` — passo a passo em [RESET_DEV.md](./RESET_DEV.md). | Domingo às 3h (Brasília) ou manual | poucos min |
 
+### Segurança e limpeza (28/dez/2026, auditoria dos testes)
+
+| Workflow | Arquivo | O que faz | Quando roda |
+|---|---|---|---|
+| **Seguranca** | `seguranca.yml` | `npm audit` (dependências de produção) e Gitleaks (segredos no código e no histórico). Cada passo grava uma "seção" em JSON (`scripts/ci/lib/secao.cjs`), o formato padrão do relatório. Por enquanto a auditoria só **avisa** (há falhas antigas a corrigir); com `AUDIT_BARRAR=sim` ela passa a barrar. Segredo achado sempre falha. | Push/PR em `main`/`develop` e toda segunda |
+| **CodeQL** | `codeql.yml` | Análise estática do código (SAST). Resultado em Security > Code scanning. | Push, PR para `main` e toda segunda |
+| **Limpar branches** | `limpar-branches.yml` | Apaga a branch de um PR logo depois do merge e, toda segunda, qualquer branch já contida na `main`. Nunca apaga `main`, `develop`, `demonstrativos`, `ci-historico`. | PR fechado e toda segunda |
+| **Dependabot** | `dependabot.yml` | Abre PR para `develop` com atualizações de dependências (agrupadas, semanal). | Semanal |
+
 Os quatro são independentes e podem rodar ao mesmo tempo (atenção: se o
 reset do DEV rodar junto com os testes, os testes daquele push podem falhar —
 é só rodar de novo), exceto os dois jobs
