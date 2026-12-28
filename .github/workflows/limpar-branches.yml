@@ -1,0 +1,38 @@
+# Apaga sozinho as branches que já chegaram na produção (main).
+# Regra do CaDu (28/dez/2026): depois que o código está na main, a branch de trabalho
+# não serve mais e deve ser apagada sem ninguém pedir.
+# Critério: a branch não tem NENHUM commit que a main não tenha (ahead_by = 0).
+# Branch com trabalho ainda não incorporado nunca é apagada.
+name: Limpar branches já incorporadas
+
+on:
+  push:
+    branches: [main]          # logo depois de cada publicação em produção
+  schedule:
+    - cron: '0 6 * * *'       # e uma varredura diária de segurança
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Apagar branches incorporadas na main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # Nunca apagar: produção, desenvolvimento, Demonstrativos (#128) e histórico do CI.
+          PROTEGIDAS: main develop demonstrativos ci-historico
+        run: |
+          gh api "repos/$REPO/branches?per_page=100" --paginate --jq '.[].name' | while read -r b; do
+            case " $PROTEGIDAS " in *" $b "*) continue;; esac
+            enc=$(printf %s "$b" | sed 's#/#%2F#g')
+            ahead=$(gh api "repos/$REPO/compare/main...$enc" --jq .ahead_by 2>/dev/null || echo erro)
+            if [ "$ahead" = "0" ]; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$b" && echo "apagada: $b"
+            else
+              echo "mantida: $b (ahead=$ahead)"
+            fi
+          done
