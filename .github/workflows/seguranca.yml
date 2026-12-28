@@ -39,25 +39,13 @@ jobs:
           AUDIT_BARRAR: 'nao'
         run: node scripts/ci/auditar-dependencias.cjs relatorios/secoes/seguranca-dependencias.json
 
+      # Arquivos de hoje com segredo = falha. Segredo só no histórico antigo =
+      # aviso (não dá para apagar do histórico; a saída é trocar a chave).
       - name: Procurar segredos no codigo e no historico (Gitleaks)
         run: |
           VERSAO=8.21.2
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}/gitleaks_${VERSAO}_linux_x64.tar.gz" | tar -xz gitleaks
-          mkdir -p relatorios/secoes
-          set +e
-          ./gitleaks detect --source . --redact --report-format json --report-path relatorios/gitleaks.json --exit-code 1
-          CODIGO=$?
-          set -e
-          node -e '
-            const fs=require("fs");const {criarSecao}=require("./scripts/ci/lib/secao.cjs");
-            const achados=fs.existsSync("relatorios/gitleaks.json")?JSON.parse(fs.readFileSync("relatorios/gitleaks.json","utf8")):[];
-            const s=criarSecao({secao:"seguranca-segredos",titulo:"Segurança — segredos no código",
-              status:process.argv[1]==="0"?"passou":"falhou",
-              resumo:achados.length+" possíveis segredos",numeros:{total:achados.length,falhas:achados.length},
-              detalhes:achados.slice(0,20).map(a=>({nome:a.RuleID,status:"falhou",mensagem:a.File+":"+a.StartLine}))});
-            fs.writeFileSync("relatorios/secoes/seguranca-segredos.json",JSON.stringify(s,null,2));
-          ' "$CODIGO"
-          exit $CODIGO
+          node scripts/ci/varrer-segredos.cjs ./gitleaks relatorios/secoes/seguranca-segredos.json
 
       - name: Resumo na tela do Actions
         if: always()

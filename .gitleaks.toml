@@ -1,0 +1,14 @@
+# Configuração do Gitleaks (varredura de segredos do CI).
+# Usa as regras padrão e só ignora 2 exemplos de documentação, conferidos em
+# 28/dez/2026: não são segredos reais (chave truncada de exemplo e uma senha
+# temporária de exemplo na resposta da API). Qualquer outro achado barra o CI.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exemplos de documentação (não são segredos reais)"
+regexTarget = "line"
+regexes = [
+  '''NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ[A-Za-z0-9]{0,40}\.\.\.\s*$''',
+  '''temporaryPassword: "Ab3kT9mN2pQ1"''',
+]
