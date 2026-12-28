@@ -1,0 +1,50 @@
+name: Qualidade
+
+# Qualidade do código (auditoria de testes, 28/dez/2026): lint, tipos e
+# cobertura dos testes unitários. Rápido (~2 min), sem banco nem secrets.
+# Cada item grava uma "seção" no formato padrão do relatório.
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualidade:
+    name: Lint, tipos e cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Sobe aos poucos: hoje só mede. Quando houver meta, subir este número.
+      COBERTURA_MINIMA: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+
+      - name: Rodar lint, tipos e testes unitarios com cobertura
+        run: |
+          mkdir -p relatorios/secoes
+          npm run lint > relatorios/lint.txt 2>&1; echo $? > relatorios/lint.codigo
+          npm run tipos > relatorios/tipos.txt 2>&1; echo $? > relatorios/tipos.codigo
+          npm run test:cobertura > relatorios/unitarios.txt 2>&1; echo $? > relatorios/unitarios.codigo
+          cat relatorios/unitarios.txt | tail -15
+
+      - name: Montar as secoes do relatorio
+        run: |
+          node scripts/ci/qualidade.cjs relatorios/lint.txt relatorios/tipos.txt "$(cat relatorios/lint.codigo)" "$(cat relatorios/tipos.codigo)" relatorios/secoes | tee -a "$GITHUB_STEP_SUMMARY"
+          # Teste unitário que falha também falha a rodada.
+          [ "$(cat relatorios/unitarios.codigo)" = "0" ]
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secoes-qualidade
+          path: relatorios/secoes/

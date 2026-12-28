@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-// @ts-expect-error módulo CommonJS do CI
-import { secaoDeAuditoria } from "../lib/auditoriaDependencias.cjs";
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { secaoDeAuditoria } = require("../lib/auditoriaDependencias.cjs");
 
 const v = (o: object) => ({ metadata: { vulnerabilities: { low: 0, moderate: 0, high: 0, critical: 0, total: 0, ...o } }, vulnerabilities: {} });
 

@@ -19,6 +19,7 @@
 | Workflow | Arquivo | O que faz | Quando roda |
 |---|---|---|---|
 | **Seguranca** | `seguranca.yml` | `npm audit` (dependências de produção) e Gitleaks (segredos no código e no histórico). Cada passo grava uma "seção" em JSON (`scripts/ci/lib/secao.cjs`), o formato padrão do relatório. Por enquanto a auditoria só **avisa** (há falhas antigas a corrigir); com `AUDIT_BARRAR=sim` ela passa a barrar. Segredo achado sempre falha. | Push/PR em `main`/`develop` e toda segunda |
+| **Qualidade** | `qualidade.yml` | `npm run lint`, `npm run tipos` (tsc) e os testes unitários com cobertura (`npm run test:cobertura`). Lint com aviso só avisa; erro de lint, de tipo ou teste unitário falhando barra. A cobertura hoje só mede (linhas ~24% em `src/lib` + `src/services`, ramos ~78%); a meta mínima fica em `COBERTURA_MINIMA`. | Push/PR em `main`/`develop` |
 | **CodeQL** | `codeql.yml` | Análise estática do código (SAST). Resultado em Security > Code scanning. | Push, PR para `main` e toda segunda |
 | **Dependabot** | `dependabot.yml` | Abre PR para `develop` com atualizações de dependências (agrupadas, semanal). | Semanal |
 

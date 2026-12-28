@@ -15,6 +15,14 @@ export default defineConfig({
     environment: "node",
     // scripts/ci: regras puras do CI (sanity, histórico, e-mail) -- issue #157.
     include: ["src/**/__tests__/**/*.test.ts", "scripts/**/__tests__/**/*.test.ts"],
+    // Cobertura (28/dez/2026): mede o que os testes unitários tocam nas pastas
+    // de regra de negócio. Só mede e relata; ainda não barra por percentual.
+    coverage: {
+      provider: "v8",
+      include: ["src/lib/**/*.ts", "src/services/**/*.ts"],
+      exclude: ["**/__tests__/**"],
+      reporter: ["text-summary", "json-summary"],
+    },
     // Endereço falso: os testes unitários nunca falam com o banco, mas
     // alguns arquivos criam o cliente do Supabase só por serem importados.
     env: {
