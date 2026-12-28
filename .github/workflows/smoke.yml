@@ -72,6 +72,11 @@ jobs:
       - name: Rodar os testes unitarios
         run: npm test
 
+      - name: Contar a massa do banco (antes dos testes)
+        run: |
+          echo "MASSA_DESDE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          node scripts/ci/massa.js salvar "$RUNNER_TEMP/massa-antes.json"
+
       - name: Instalar o navegador de teste
         run: npx playwright install --with-deps chromium
 
@@ -88,6 +93,16 @@ jobs:
       - name: Rodar o smoke test (BDD)
         timeout-minutes: 5
         run: npm run test:smoke
+
+      # Limpeza e prova de que a rodada não deixou resíduo (27/dez/2026):
+      # roda mesmo se os testes falharem ou forem cortados no meio.
+      - name: Limpar sobras da rodada
+        if: always()
+        run: npm run limpar:restos
+
+      - name: Conferir que nada ficou para trás (antes x depois)
+        if: always()
+        run: node scripts/ci/massa.js comparar "$RUNNER_TEMP/massa-antes.json"
 
       # Relatório completo (com fotos e vídeos) para quem quiser o detalhe.
       - name: Guardar o relatorio
@@ -157,6 +172,11 @@ jobs:
             echo "" | node scripts/ci/telas-afetadas.js
           fi
 
+      - name: Contar a massa do banco (antes dos testes)
+        run: |
+          echo "MASSA_DESDE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          node scripts/ci/massa.js salvar "$RUNNER_TEMP/massa-antes.json"
+
       - name: Instalar o navegador de teste
         run: npx playwright install --with-deps chromium
 
@@ -177,6 +197,16 @@ jobs:
           CUCUMBER_TAGS: ${{ steps.telas.outputs.restante }}
           RELATORIO_NOME: sistema-completo
         run: npm run test:completo
+
+      # Limpeza e prova de que a rodada não deixou resíduo (27/dez/2026):
+      # roda mesmo se os testes falharem ou forem cortados no meio.
+      - name: Limpar sobras da rodada
+        if: always()
+        run: npm run limpar:restos
+
+      - name: Conferir que nada ficou para trás (antes x depois)
+        if: always()
+        run: node scripts/ci/massa.js comparar "$RUNNER_TEMP/massa-antes.json"
 
       - name: Guardar o relatorio
         uses: actions/upload-artifact@v4
