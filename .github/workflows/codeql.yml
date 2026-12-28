@@ -1,0 +1,25 @@
+name: CodeQL
+
+# Análise estática de segurança do código (SAST), grátis em repositório público.
+# Semanal e em PR para a main; resultado aparece em Security > Code scanning.
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '30 9 * * 1'
+
+jobs:
+  analisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v3
