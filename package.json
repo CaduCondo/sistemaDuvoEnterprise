@@ -24,7 +24,9 @@
     "check:env:test": "node scripts/check-supabase-env.js --self-test",
     "limpar:restos": "ts-node --transpile-only -P e2e/tsconfig.json e2e/helpers/limpar-restos.cli.ts",
     "check:e2e": "tsc -p e2e/tsconfig.json --noEmit",
-    "check:tudo": "npm run check:e2e && tsc --noEmit && npm run test:bdd:dry"
+    "check:tudo": "npm run check:e2e && tsc --noEmit && npm run test:bdd:dry",
+    "test:cobertura": "vitest run --coverage",
+    "tipos": "tsc --noEmit"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -93,6 +95,7 @@
     "@types/node": "^22",
     "@types/react": "^18",
     "@types/react-dom": "^18",
+    "@vitest/coverage-v8": "^3.2.7",
     "eslint": "^9.27.0",
     "eslint-config-next": "^15.2.8",
     "postcss": "^8",

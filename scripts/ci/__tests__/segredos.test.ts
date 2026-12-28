@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-// @ts-expect-error módulo CommonJS do CI
-import { secaoDeSegredos } from "../lib/segredos.cjs";
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { secaoDeSegredos } = require("../lib/segredos.cjs");
 
 const achado = (f: string) => ({ RuleID: "jwt", File: "a.js", StartLine: 1, Commit: "abcdef123", Fingerprint: f });
 
