@@ -59,3 +59,43 @@ jobs:
         with:
           name: secoes-seguranca
           path: relatorios/secoes/
+
+  # Segurança do banco (RLS): só lê o catálogo do Postgres (nenhum dado de
+  # ninguém). Compara com o secret privado RLS_EXCECOES: problema novo barra,
+  # exceção antiga (issues #94 e #123) só avisa. Sem o secret = "nao-rodou".
+  rls:
+    name: Seguranca do banco (RLS) - ${{ matrix.ambiente }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        ambiente: [DEV, PROD]
+    env:
+      CI_AMBIENTE: ${{ matrix.ambiente }}
+      DB_URL: ${{ matrix.ambiente == 'DEV' && secrets.DEV_DB_URL || secrets.PROD_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # A lista de exceções fica no secret privado RLS_EXCECOES (repositório
+      # público). Os logs só trazem contagens, nunca nomes de tabela.
+      - name: Ler o estado de seguranca do banco e avaliar
+        env:
+          RLS_EXCECOES: ${{ secrets.RLS_EXCECOES }}
+        run: |
+          mkdir -p relatorios/secoes
+          if [ -z "$DB_URL" ]; then
+            node -e 'const {criarSecao}=require("./scripts/ci/lib/secao.cjs");require("fs").writeFileSync("relatorios/secoes/seguranca-rls.json",JSON.stringify(criarSecao({secao:"seguranca-rls",titulo:"Segurança — banco (RLS)",status:"nao-rodou",resumo:"secret do banco não configurado"}),null,2))'
+            echo "Sem secret do banco: seção marcada como nao-rodou." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          psql "$DB_URL" -At -f scripts/ci/rls.sql > relatorios/rls.json
+          node scripts/ci/avaliar-rls.cjs relatorios/rls.json relatorios/secoes/seguranca-rls.json | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f relatorios/rls.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secoes-rls-${{ matrix.ambiente }}
+          path: relatorios/secoes/
