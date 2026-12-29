@@ -3,11 +3,10 @@ name: Qualidade
 # Qualidade do código (auditoria de testes, 28/dez/2026): lint, tipos e
 # cobertura dos testes unitários. Rápido (~2 min), sem banco nem secrets.
 # Cada item grava uma "seção" no formato padrão do relatório.
+# Em push/PR roda DENTRO do smoke.yml (workflow_call), para entrar no relatório
+# final da mesma rodada. Sozinho, só manualmente.
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main, develop ]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
