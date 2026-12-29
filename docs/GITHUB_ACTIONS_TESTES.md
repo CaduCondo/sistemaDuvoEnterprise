@@ -14,6 +14,16 @@
 | **E2E Tests (suíte completa - manual)** | `e2e-tests.yml` | A suíte Playwright completa (permissões, segurança, performance, stress — fora do BDD). Fica manual porque cobre um tipo de teste diferente do BDD e ainda não foi toda revisada. | **Só manual** (Actions → Run workflow) | 10-60 min |
 | **Reset do banco de DEV** | `reset-dev.yml` | Substitui o banco de DEV por uma cópia de produção com os dados pessoais mascarados (issue #36). Precisa dos secrets `PROD_DB_URL` e `DEV_DB_URL` — passo a passo em [RESET_DEV.md](./RESET_DEV.md). | Domingo às 3h (Brasília) ou manual | poucos min |
 
+### Relatório final padronizado (28/dez/2026)
+
+O e-mail e o Summary do CI agora trazem, além das rodadas de tela, um quadro **"Qualidade, segurança e outros testes"**. Como funciona (e como reaproveitar em outros projetos):
+
+1. Cada tipo de teste grava um JSON pequeno no formato de `scripts/ci/lib/secao.cjs` (`secao`, `titulo`, `status`, `resumo`, `numeros`, `detalhes`, `ambiente`, `commit`, `run`). Status possíveis: `passou`, `falhou`, `aviso`, `nao-rodou`, `cancelado-por-limite`, `nao-se-aplica`.
+2. `qualidade.yml` e `seguranca.yml` são chamados pelo `smoke.yml` (workflow reutilizável), então entram na **mesma rodada** e o job `relatorio` baixa os JSONs (`secoes-*`).
+3. `scripts/ci/lib/secoes.cjs` define a lista fixa de seções. Seção fixa que não gerou resultado aparece **cinza ("não rodou")**, nunca some; as ainda não implementadas vão numa linha só ("Ainda não implementados"); carga/stress avisam "não se aplica a PROD".
+4. Seção `falhou` deixa o pacote **FALHOU** (assunto do e-mail, issue e barreira para a `main`). `aviso` não barra.
+5. Para outro projeto: copiar `scripts/ci/lib/secao.cjs` + `secoes.cjs`, ajustar a lista `SECOES_PADRAO` e fazer cada workflow gravar o JSON e subir o artefato `secoes-<nome>`.
+
 ### Segurança (28/dez/2026, auditoria dos testes)
 
 | Workflow | Arquivo | O que faz | Quando roda |

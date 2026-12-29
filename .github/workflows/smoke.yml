@@ -42,6 +42,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Qualidade e segurança entram na MESMA rodada (workflows reutilizáveis), para
+  # aparecerem no relatório/e-mail final junto com os testes de tela.
+  qualidade:
+    name: Qualidade
+    uses: ./.github/workflows/qualidade.yml
+
+  seguranca:
+    name: Seguranca
+    uses: ./.github/workflows/seguranca.yml
+    secrets: inherit
+
   smoke:
     name: Smoke
     runs-on: ubuntu-latest
@@ -308,7 +319,7 @@ jobs:
   # Relatório: issues das falhas + UM e-mail. Roda sempre que o ciclo termina.
   relatorio:
     name: Relatorio (issues + e-mail)
-    needs: [smoke, sistema_completo, producao]
+    needs: [smoke, sistema_completo, producao, qualidade, seguranca]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -363,6 +374,15 @@ jobs:
           cp relatorios-brutos/json-completo/*.json relatorios/completo/ 2>/dev/null || true
           cp relatorios-brutos/json-producao/*.json relatorios/producao/ 2>/dev/null || true
           ls -la relatorios/*
+
+      # Seções de qualidade e segurança (formato padrão: scripts/ci/lib/secao.cjs).
+      - name: Baixar as secoes do relatorio padrao
+        if: steps.ciclo.outputs.enviar == 'sim'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: secoes-*
+          path: relatorios/secoes
 
       - name: Preparar o Node
         if: steps.ciclo.outputs.enviar == 'sim'

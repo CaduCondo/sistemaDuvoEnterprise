@@ -25,6 +25,7 @@ const fs = require("fs");
 const storage = require("./ci/lib/storage.cjs");
 const { adicionarRodada, rodadaParaGuardar, compararCenarios, avaliarDesempenho, resumoDesempenho } = require("./ci/lib/historico.cjs");
 const { assunto, ambienteDaBranch, montarEmail, montarPagina } = require("./ci/lib/email.cjs");
+const secoesLib = require("./ci/lib/secoes.cjs");
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const PARA = process.env.PARA || "stefcadu@gmail.com";
@@ -98,7 +99,12 @@ async function principal() {
 
   // PASSOU só se TODAS as rodadas que deviam rodar passaram. Completa "não
   // rodou" porque o smoke falhou = FALHOU (o smoke já falhou).
+  // Seções do relatório padrão (segurança, qualidade...): uma que FALHOU também barra.
+  const recebidasSecoes = secoesLib.carregarSecoes("relatorios/secoes");
+  const quadroSecoes = secoesLib.montarQuadro(recebidasSecoes, { ambiente: AMBIENTE });
+
   const passou =
+    !secoesLib.temFalha(recebidasSecoes) &&
     R.smoke === "success" &&
     R.completo === "success" &&
     (R.producao === "success" || R.producao === "skipped") &&
@@ -134,7 +140,7 @@ async function principal() {
 
   const dados = {
     ambiente: AMBIENTE, passou, branch: BRANCH, sha: SHA, runNumber: RUN_NUMBER, runUrl: RUN_URL, repoUrl: REPO_URL,
-    dataHora, rodadas, cenarios, issues, commits, historico, historicoAnterior: anteriores, comparacao, desempenho, duracaoCiS,
+    dataHora, rodadas, cenarios, issues, secoes: quadroSecoes, commits, historico, historicoAnterior: anteriores, comparacao, desempenho, duracaoCiS,
   };
 
   // 3. Página com todos os cenários (servida por /api/ci-reports/{runId}, ver #75)
@@ -168,6 +174,8 @@ async function principal() {
       ...rodadas.map((r) => (r.rodou ? `- ${r.falharam ? "❌" : "✅"} **${r.nome}:** ${r.passaram}/${r.total} passaram (${Math.round(r.duracaoS)}s)` : `- ⏭️ **${r.nome}:** não rodou`)),
       "",
       resumoDesempenho(desempenho),
+      "",
+      secoesLib.resumoMd(quadroSecoes),
       "",
       ...issues.map((i) => `- 🐞 [#${i.numero}](${i.url}) ${i.cenario}`),
       "",

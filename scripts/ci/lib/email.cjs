@@ -16,6 +16,8 @@ const AMARELO = "#d97706";
 const CINZA = "#64748b";
 
 /** "✅ Projeto D'Uvo Enterprise - DEV - PASSOU" (formato pedido pelo Cadu). */
+const { blocoHtml: blocoSecoes } = require("./secoes.cjs");
+
 function assunto(ambiente, passou) {
   return `${passou ? "✅" : "❌"} ${PROJETO} - ${ambiente} - ${passou ? "PASSOU" : "FALHOU"}`;
 }
@@ -218,6 +220,7 @@ ${blocoIssues(d.issues, falhos)}
 ${instaveisHtml}
 ${blocoHistorico(d.historico)}
 ${blocoDesempenho(d.desempenho)}
+${d.secoes ? blocoSecoes(d.secoes) : ""}
 ${tabelaComparacao(maisLentos, "🐢 Os 10 cenários mais lentos", "Tempo de hoje e a diferença para a rodada anterior (▲ vermelho = ficou mais lento).")}
 ${tabelaComparacao(piorou, "⏫ Os que mais ficaram lentos", "Maior aumento de tempo em relação à rodada anterior.")}
 ${tabelaComparacao(melhorou, "⏬ Os que mais ficaram rápidos", "Maior ganho de tempo em relação à rodada anterior.")}

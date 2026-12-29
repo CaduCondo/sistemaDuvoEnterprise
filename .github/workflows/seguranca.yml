@@ -6,11 +6,11 @@ name: Seguranca
 # Não usa banco nem secrets do projeto. Cada passo grava uma "seção" no formato
 # padrão do relatório (scripts/ci/lib/secao.cjs) e sobe como artefato.
 
+# Em push/PR este workflow roda DENTRO do smoke.yml (workflow_call), para o
+# resultado entrar no relatório final da mesma rodada. Sozinho, só na agenda
+# semanal e manualmente.
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main, develop ]
+  workflow_call:
   schedule:
     - cron: '0 9 * * 1'
   workflow_dispatch:
